@@ -1,5 +1,4 @@
-// The sidebar of the workspace (PRD FR-2, FR-7): it takes the place of the bar, and collapses
-// to an icon rail. The tests of the parts of the bar (flags, inbox, teams) run with it too.
+// The sidebar of the workspace (PRD FR-2, FR-7): its parts, its rows, and the icon rail.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, find, findAll, settled, visit } from '@ember/test-helpers'
@@ -12,13 +11,11 @@ import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 
-const V2 = { 'kb.viewer-v2': true }
-
 module('Acceptance | workspace sidebar', function (hooks) {
   setupApplicationTest(hooks)
 
   module('signed in', function (hooks) {
-    const kb = setupKb(hooks, { flags: V2 })
+    const kb = setupKb(hooks)
 
     test('the sidebar has the links, the user and the sync state, and the app has no bar', async function (assert) {
       await visit('/ember-workbench')
@@ -225,7 +222,7 @@ module('Acceptance | workspace sidebar', function (hooks) {
   })
 
   module('signed out', function (hooks) {
-    setupKb(hooks, { me: null, flags: V2 })
+    setupKb(hooks, { me: null })
 
     test('the sidebar has the sign-in, and no inbox and no user', async function (assert) {
       await visit('/ember-workbench')

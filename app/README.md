@@ -22,7 +22,7 @@ The app and the server have one origin. In development, Vite serves the app and 
    pnpm start
    ```
 
-3. Open the URL that Vite prints. Use **Dev sign-in** in the top bar to sign in as a login
+3. Open the URL that Vite prints. Use **Dev sign-in** in the sidebar to sign in as a login
    that is an editor (for example `ana`).
 
 Another server address: `KB_SERVER=http://localhost:5000 pnpm start`.
@@ -57,7 +57,7 @@ there, or else the Chrome that testem finds.
 | `/notes/<id>`      | The note: its details, the editor (live, with the cursors of the others), the threads on its text, and **Publish**.                                                                                                                                                                                  |
 | `/settings/livery` | The team livery, for owners (the flag `kb.team-livery`): the name, the mark, the colours with a live contrast check (4.5:1; Save is off while it fails), the logo upload, **Use the repo livery** and a preview. Others get no menu item, and the route says that only owners can change the livery. |
 
-The top bar has the sign-in (or the user menu) and the inbox: a bell with the notifications of
+The sidebar has the sign-in (or the user menu) and the inbox, with the notifications of
 the user (a comment on a thread of theirs, a reply, a resolve).
 
 ### Comments
@@ -68,7 +68,7 @@ the user (a comment on a thread of theirs, a reply, a resolve).
   server: keep the two the same.
 - A person can change and delete only their own comments. A thread can be resolved and opened
   again.
-- With no network, a new comment waits in a queue, and the badge in the top bar counts it. It is
+- With no network, a new comment waits in a queue, and the sidebar counts it. It is
   sent when the network is back.
 - When the page changes and the text of a thread is not there any more, the thread is
   **outdated**. It stays in the margin, under its section.
@@ -84,30 +84,13 @@ the user (a comment on a thread of theirs, a reply, a resolve).
 
 ### Flags
 
-The server gives four flags (`GET /api/flags`, with Benchdog):
+The server gives three flags (`GET /api/flags`, with Benchdog):
 
-- `kb.comments`: with it off, the pages have no comments, the top bar has no Comments link, and
+- `kb.comments`: with it off, the pages have no comments, the sidebar has no Comments link, and
   `/comments` says that the comments are off.
-- `kb.editing`: with it off, the top bar has no Notes link, and `/notes` says that the notes are
+- `kb.editing`: with it off, the sidebar has no Notes link, and `/notes` says that the notes are
   off.
-- `kb.viewer-v2`: the workspace of the re-skin (off by default). With it on, a sidebar
-  (`WorkspaceSidebar`) takes the place of the top bar: the name of the app with the team (the
-  team menu), the search, the links with the inbox, the page tree, the user with the sync state,
-  a collapse button and a theme button. The sync state is one word, `Saved`, and it speaks up
-  when the app is offline. The sidebar collapses to an icon rail. The home page is the index of the pages: one filter, a section for each project and
-  a row for each page. The recent changes and the open comments are at its side. The one search
-  and the tree are in the sidebar. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
-  head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
-  margin), Outline and Details. A click on a passage opens the Comments tab at its thread.
-  When the app is less than 768px wide, the sidebar and the inspector are drawers over the page
-  (Esc, a link or a click out of the drawer closes it). A bar at the top has the name, the search
-  and the menu, which opens the sidebar. The app has no horizontal scroll at 320px. A date is
-  relative up to a week, then it is as `Nov 20` (`app/lib/time.ts`). The app
-  uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
-  panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
-  opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when
-  `KB_FLAGS` has it; with no value, it is off.
-- `kb.team-livery`: the livery of the team (it needs `kb.viewer-v2`; off by default). The app reads
+- `kb.team-livery`: the livery of the team (off by default). The app reads
   `GET /api/orgs/<org>/livery` with the team, and again on each page that it opens, so a member
   gets a change on the next page. The livery service (`app/services/livery.ts`) puts the accent,
   the paper and the dark accent on the livery tokens, and the highlights take the accent. The
@@ -115,6 +98,30 @@ The server gives four flags (`GET /api/flags`, with Benchdog):
   and the team name. Each page in the frame gets `--accent` and `--paper` in a style sheet of its
   document (`adoptedStyleSheets`); the page file does not change. The CSS comes only from the
   colours that are `#rrggbb`.
+
+### The workspace
+
+The app is a workspace. A sidebar (`WorkspaceSidebar`) has the name of the app with the team (the
+team menu), the search, the links with the inbox, the page tree, the user with the sync state, a
+collapse button and a theme button. The sync state is one word, `Saved`, and it speaks up when the
+app is offline. The sidebar collapses to an icon rail.
+
+The home page is the index of the pages: one filter, a section for each project and a row for each
+page. The recent changes and the open comments are at its side. The one search and the tree are in
+the sidebar.
+
+A page has a toolbar (the breadcrumb, the badges, the published page) and an inspector in the
+AppShell Aside region, with the tabs Comments (the comment margin), Outline and Details. A click on a
+passage opens the Comments tab at its thread.
+
+When the app is less than 768px wide, the sidebar and the inspector are drawers over the page (Esc,
+a link or a click out of the drawer closes it). A bar at the top has the name, the search and the
+menu, which opens the sidebar. The app has no horizontal scroll at 320px.
+
+The app uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the
+state of its panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
+opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. A date is relative up to a week, then it
+is as `Nov 20` (`app/lib/time.ts`).
 
 ## How it is made
 
@@ -141,7 +148,7 @@ The server gives four flags (`GET /api/flags`, with Benchdog):
 | Millwork   | `../contract/openapi.json` to the WarpDrive schemas, the enums, the validators and the mocks (`pnpm codegen`).                                                                                                                 |
 | WarpDrive  | The store of the records.                                                                                                                                                                                                      |
 | Lattice    | The table of the open comments, the table of the notes and the board of the notes.                                                                                                                                             |
-| Scribe     | The search on the home page and the command palette (⌘K), with the in-browser index.                                                                                                                                           |
+| Scribe     | The command palette (⌘K), with the in-browser index.                                                                                                                                                                           |
 | Benchdog   | The flags `kb.comments` and `kb.editing`.                                                                                                                                                                                      |
 | Harnessed  | The harnesses of the tests (`tests/harnesses`).                                                                                                                                                                                |
 | Jig        | The stories (`stories/`), the stories page (`jig/`) and the story tests.                                                                                                                                                       |

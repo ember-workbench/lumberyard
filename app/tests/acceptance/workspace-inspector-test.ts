@@ -12,7 +12,7 @@ import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { dateLabel } from 'kb/lib/time'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
-const V2 = { 'kb.viewer-v2': true }
+const V2 = {}
 
 async function openPage(): Promise<{ view: PageViewHarness; inspector: InspectorHarness }> {
   await visit(`/ember-workbench/p/${CODEGEN}`)
@@ -25,7 +25,7 @@ module('Acceptance | workspace inspector', function (hooks) {
   setupApplicationTest(hooks)
 
   module('comments on', function (hooks) {
-    const kb = setupKb(hooks, { flags: V2 })
+    const kb = setupKb(hooks)
 
     test('the inspector is in the Aside region, with three tabs', async function (assert) {
       const { inspector } = await openPage()

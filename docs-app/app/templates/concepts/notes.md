@@ -4,7 +4,7 @@ A note is a document that people write in the app. An agent skill does not write
 
 ## Write a note
 
-1. Open **Notes** in the top bar.
+1. Open **Notes** in the sidebar.
 2. Click to make a new note, and fill in the form.
 3. Write in the editor.
 

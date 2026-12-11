@@ -34,7 +34,7 @@ export default class SidebarFoot extends Component<SidebarFootSignature> {
   <template>
     <div class='kb-side-foot'>
       {{#if this.session.signedIn}}
-        <UserMenu @workspace={{true}} />
+        <UserMenu />
         <div class='kb-side-who'>
           <span class='kb-side-name' data-test-sidebar-user>{{this.session.user.name}}</span>
           <SyncWord />

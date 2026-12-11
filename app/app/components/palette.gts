@@ -3,9 +3,7 @@
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { service } from '@ember/service'
-import { on } from '@ember/modifier'
 import type RouterService from '@ember/routing/router-service'
-import { Button, Kbd } from '@ember-joinery/ember'
 import type { Hit, SearchProvider } from '@scribe-ts/core'
 import { CommandPalette, PaletteMachine, contexts, defineCommand } from '@scribe-ts/palette'
 import type { Option } from '@scribe-ts/palette'
@@ -28,12 +26,7 @@ export function hitOption(hit: Hit): Option {
   }
 }
 
-export interface PaletteSignature {
-  /** In the workspace, the buttons are `SearchButton` and the bar of a phone: here is no button. */
-  Args: { workspace?: boolean }
-}
-
-export default class Palette extends Component<PaletteSignature> {
+export default class Palette extends Component {
   @service declare router: RouterService
   @service declare session: SessionService
   @service declare kb: KbService
@@ -47,10 +40,10 @@ export default class Palette extends Component<PaletteSignature> {
   /** The search of the index now: the palette can be there before the index of the team loads. */
   readonly #search: SearchProvider
 
-  constructor(owner: Owner, args: PaletteSignature['Args']) {
+  constructor(owner: Owner, args: object) {
     super(owner, args)
     const { kb } = this
-    if (args.workspace) this.layout.openPalette = this.open
+    this.layout.openPalette = this.open
     this.#search = {
       get name() {
         return kb.search.name
@@ -154,19 +147,6 @@ export default class Palette extends Component<PaletteSignature> {
   }
 
   <template>
-    {{#unless @workspace}}
-      <Button
-        @variant='ghost'
-        @size='sm'
-        class='kb-palette-button'
-        aria-label='Search and commands'
-        data-test-palette-open
-        {{on 'click' this.open}}
-      >
-        <span class='wide-only'>Search</span>
-        <Kbd>⌘K</Kbd>
-      </Button>
-    {{/unless}}
     <CommandPalette
       @palette={{this.palette}}
       @placeholder='Search pages, or type a command'

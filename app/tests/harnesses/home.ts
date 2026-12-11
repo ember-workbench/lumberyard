@@ -1,4 +1,4 @@
-// The home page: the index of the pages, the tree of the sidebar, the recent changes and the search.
+// The home page: the index of the pages, the tree of the sidebar, and the recent changes.
 import { ComponentHarness, role, testId, text } from '@harnessed-ts/core'
 import { host } from './host.ts'
 
@@ -163,33 +163,3 @@ export class RecentChangesHarness extends ComponentHarness {
   }
 }
 host(RecentChangesHarness, testId('recent-changes'))
-
-/** The search of the pages and their sections (`components/page-search.gts`). */
-export class PageSearchHarness extends ComponentHarness {
-  async search(query: string): Promise<void> {
-    await this.elementBy(testId('search-input')).fill(query)
-  }
-
-  /** The title of each hit. */
-  async titles(): Promise<string[]> {
-    return (await this.elementBy(testId('search-title')).texts()).map(t => t.trim())
-  }
-
-  /** The page title of each section hit. */
-  async pageTitles(): Promise<string[]> {
-    return (await this.elementBy(testId('search-page')).texts()).map(t => t.trim())
-  }
-
-  /** True when the search says that nothing matches. */
-  async isEmpty(): Promise<boolean> {
-    return (await this.elementBy(text('No page or section matches.')).count()) > 0
-  }
-
-  /** Opens the first hit with this title. */
-  async open(title: string): Promise<void> {
-    const index = (await this.titles()).indexOf(title)
-    if (index < 0) throw new Error(`No hit has the title ${title}.`)
-    await this.elementBy(testId('search-title')).nth(index).click()
-  }
-}
-host(PageSearchHarness, testId('search'))

@@ -500,7 +500,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
 <section id="current-state">
   <h2 data-state="current">Current state</h2>
-  <p>The application template puts the bar and the content in Joinery's <code>AppShell</code> with no sidebar region (<code class="path">app/app/templates/application.gts:5</code>). The bar has the near-black <code>--kb-bar</code> colour in both themes (<code class="path">app/app/styles/app.css:45</code>). The page tree shows only on the home page (<code class="path">app/app/templates/org/index.gts:47</code>), from <code>PageTree</code> (<code class="path">app/app/components/page-tree.gts:39</code>). The page view writes its own head with the title and the meta above the frame (<code class="path">app/app/components/page-view.gts:39</code>). The reader body is a grid with a fixed 22rem comment column (<code class="path">app/app/styles/app.css:332</code>). The fixture pages of the demo have one short style block (<code class="path">app/fake/fixtures.ts:232</code>), so the demo frame looks unstyled.</p>
+  <p>The application template puts the bar and the content in Joinery's <code>AppShell</code> with no sidebar region (<code class="path">app/app/templates/application.gts:5</code>). The bar has the near-black <code>--kb-bar</code> colour in both themes (<code class="path">app/app/styles/app.css:45</code>). The page tree shows only on the home page (<code class="path">app/app/templates/org/index.gts:47</code>), from <code>PageTree</code> (<code class="path">app/app/components/page-tree.gts:39</code>). The page view writes its own head with the title and the meta above the frame (<code class="path">app/app/components/page-view.gts:39</code>). The reader body is a grid with a fixed 22rem comment column (<code class="path">app/app/styles/app.css:212</code>). The fixture pages of the demo have one short style block (<code class="path">app/fake/fixtures.ts:232</code>), so the demo frame looks unstyled.</p>
   <figure class="uml" id="fig-current-layout" data-title="The layout today">
     <script type="text/x-mermaid">
       flowchart TB
@@ -512,11 +512,11 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     </script>
     <script type="application/json" class="uml-details">
       {"Shell": {"title": "AppShell", "summary": "Joinery's app frame.", "body": "Fullscreen, with a header and a main region. It has a sidebar region that the app does not use.", "paths": ["app/app/templates/application.gts:5"]},
-       "Bar": {"title": "AppHeader", "summary": "The near-black bar.", "body": "Brand, team menu, links, search, sync state, inbox and user, on --kb-bar.", "paths": ["app/app/components/app-header.gts:30", "app/app/styles/app.css:45"]},
+       "Bar": {"title": "AppHeader", "summary": "The near-black bar.", "body": "Brand, team menu, links, search, sync state, inbox and user, on --kb-bar.", "paths": ["app/app/components/workspace-sidebar.gts:1", "app/app/styles/app.css:45"]},
        "Main": {"title": "Main", "summary": "The route outlet.", "body": "Each route draws its own layout in it."},
        "Home": {"title": "Home", "summary": "The only place with the tree.", "body": "The search field and the full page tree.", "paths": ["app/app/templates/org/index.gts:47"]},
        "View": {"title": "PageView", "summary": "Repeats the page head.", "body": "Breadcrumb, title, kind, status, owner and date above the frame.", "paths": ["app/app/components/page-view.gts:39"]},
-       "Reader": {"title": "PageReader", "summary": "Frame and a 22rem comment column.", "body": "The frame of the page and the comment margin in a two-column grid.", "paths": ["app/app/components/page-reader.gts:58", "app/app/styles/app.css:332"]}}
+       "Reader": {"title": "PageReader", "summary": "Frame and a 22rem comment column.", "body": "The frame of the page and the comment margin in a two-column grid.", "paths": ["app/app/components/page-reader.gts:58", "app/app/styles/app.css:212"]}}
     </script>
   </figure>
   <p>The server reads <code>.skillsaw/config.json</code> of each repo (<code class="path">server/src/repo-index.ts:29</code>), but <code>configOf</code> takes only the folders and the pages URL (<code class="path">server/src/repo-index.ts:85</code>). The <code>tenants</code> table has no brand fields (<code class="path">server/src/migrations.ts:96</code>). The roles are <code>owner</code>, <code>editor</code> and <code>member</code> (<code class="path">server/src/access.ts:7</code>). The routes of a team mount in <code>tenantApi</code> (<code class="path">server/src/app.ts:507</code>). The app already writes styles into the page document of the frame for the highlights (<code class="path">app/app/lib/highlights.ts:33</code>). The server has no file store.</p>
@@ -565,7 +565,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     </script>
     <script type="application/json" class="uml-details">
       {"Shell": {"title": "AppShell", "summary": "Three regions, no header.", "body": "Renders Sidebar, Main and Aside. The Header region goes away.", "paths": ["app/app/templates/application.gts:5"]},
-       "Bar": {"title": "AppHeader", "summary": "Removed.", "body": "Its brand, team menu, links, search, sync state, inbox and user move into the sidebar.", "reqs": ["FR-2"], "paths": ["app/app/components/app-header.gts:30"]},
+       "Bar": {"title": "AppHeader", "summary": "Removed.", "body": "Its brand, team menu, links, search, sync state, inbox and user move into the sidebar.", "reqs": ["FR-2"], "paths": ["app/app/components/workspace-sidebar.gts:1"]},
        "Side": {"title": "WorkspaceSidebar (new)", "summary": "The global pane.", "body": "Team switcher, search, Pages, Comments, Notes and Inbox, the page tree, and the user with the sync state and the theme. It collapses to an icon rail.", "reqs": ["FR-2", "FR-7", "FR-8"]},
        "Tree": {"title": "PageTree", "summary": "Sticky headers and the active page.", "body": "Project and group headers are sticky. The active page has aria-current. Each project collapses.", "reqs": ["FR-3", "FR-4"], "paths": ["app/app/components/page-tree.gts:39"]},
        "Main": {"title": "Main", "summary": "No change.", "body": "The route outlet."},
@@ -1161,7 +1161,7 @@ Content-Type: image/svg+xml
           PageView --> PageReader
       </script>
       <script type="application/json" class="uml-details">
-        {"AppHeader": {"title": "AppHeader", "summary": "Removed in WI-7.", "body": "The bar of today. Its parts move into WorkspaceSidebar.", "why": "Option B has no top bar.", "paths": ["app/app/components/app-header.gts:30"]},
+        {"AppHeader": {"title": "AppHeader", "summary": "Removed in WI-7.", "body": "The bar of today. Its parts move into WorkspaceSidebar.", "why": "Option B has no top bar.", "paths": ["app/app/components/workspace-sidebar.gts:1"]},
          "LayoutService": {"title": "LayoutService (new)", "summary": "Pane, tab and theme state.", "body": "Tracked state kept in localStorage (kb.sidebar, kb.inspector, kb.tab, kb.theme). Registers Cmd+B and Cmd+period.", "why": "The sidebar, the toolbar and the inspector are in three regions of the shell and need one shared state.", "reqs": ["FR-2", "FR-7", "FR-9"]},
          "WorkspaceSidebar": {"title": "WorkspaceSidebar (new)", "summary": "Replaces AppHeader.", "body": "Team switcher, search, links, tree, user, sync state, inbox and theme in the AppShell Sidebar region.", "why": "Option B has no top bar.", "reqs": ["FR-2", "FR-7"]},
          "PageTree": {"title": "PageTree", "summary": "Gets activeId and disclosures.", "body": "Sticky project and group headers, aria-current on the active page, a disclosure for each project.", "why": "FR-3 and FR-4.", "reqs": ["FR-3", "FR-4"]},
@@ -1261,6 +1261,7 @@ Content-Type: image/svg+xml
   </article><article class="work" id="WI-7" data-depends="WI-6" data-reqs="FR-1" data-estimate="1" data-team="Frontend" data-issue="">
     <h3><span class="work-id">WI-7</span>Remove the old layout and the flag</h3>
     <p>After the flag is on for all teams for one release. Remove <code>AppHeader</code>, the old reader grid and <code>--kb-bar</code>.</p>
+    <p>Prepared on 2026-12-11 as a draft PR: <code>AppHeader</code>, the old reader head, the bar styles and <code>--kb-bar</code> are gone, and the flag <code>kb.viewer-v2</code> is gone. It waits for one release with the flag on for all teams.</p>
   </article>
   <article class="work" id="WI-8" data-depends="" data-reqs="FR-11 FR-15" data-estimate="2" data-team="Backend" data-issue="">
     <h3><span class="work-id">WI-8</span>Read the repo livery and resolve the effective livery</h3>
@@ -1439,7 +1440,8 @@ Content-Type: image/svg+xml
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-10 depends on WI-9: the logo is stored in the tenant_livery table.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>FR-13: the paper must give 4.5:1 under the muted text (the review of WI-11 and WI-12 found that a dark paper broke NFR-1). FR-16: the brand logo has an empty alt text, so a screen reader reads the team name one time.</td></tr>
       <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>DEC-7: the page in the frame takes the theme of the workspace (the decision of the owner of 2026-12-09). FW-2 is done, and its open question is closed.</td></tr>
       <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>ADR-0009 records DEC-5 and DEC-6. The open question about an ADR is closed.</td></tr>
-      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>WI-13: the guide page Workspace and livery is written. The removal of the flags waits.</td></tr></tbody>
+      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>WI-13: the guide page Workspace and livery is written. The removal of the flags waits.</td></tr>
+      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>WI-7 is ready as a draft PR. It waits for the owner.</td></tr></tbody>
   </table></div>
 </section>
 

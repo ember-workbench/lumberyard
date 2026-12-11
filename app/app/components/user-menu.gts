@@ -5,12 +5,7 @@ import { Avatar, Button, DropdownMenu } from '@ember-joinery/ember'
 import { initialsOf } from 'kb/lib/text'
 import type SessionService from 'kb/services/session'
 
-export interface UserMenuSignature {
-  /** In the sidebar of the workspace: the name does not come from an `aria-label`. */
-  Args: { workspace?: boolean }
-}
-
-export default class UserMenu extends Component<UserMenuSignature> {
+export default class UserMenu extends Component {
   @service declare session: SessionService
 
   get initials(): string {
@@ -25,22 +20,13 @@ export default class UserMenu extends Component<UserMenuSignature> {
 
   <template>
     <DropdownMenu @name='user' as |m|>
-      <Button
-        @variant='ghost'
-        @size='icon'
-        class='kb-user'
-        aria-label={{if @workspace null this.label}}
-        data-test-user-menu
-        {{m.trigger}}
-      >
+      <Button @variant='ghost' @size='icon' class='kb-user' data-test-user-menu {{m.trigger}}>
         <Avatar @size='sm' @src={{this.session.user.avatarUrl}} as |a|>
           <a.Image alt='' />
           <a.Fallback>{{this.initials}}</a.Fallback>
         </Avatar>
-        {{#if @workspace}}
-          {{! The name comes from the content: the initials when they show, then this text. }}
-          <span class='kb-visually-hidden'>{{this.label}}</span>
-        {{/if}}
+        {{! The name comes from the content: the initials when they show, then this text. }}
+        <span class='kb-visually-hidden'>{{this.label}}</span>
       </Button>
       <m.Content>
         <m.Label data-test-user-name>{{this.session.user.name}}

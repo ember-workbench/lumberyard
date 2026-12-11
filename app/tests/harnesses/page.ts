@@ -56,9 +56,12 @@ export class PageViewHarness extends ComponentHarness {
     return this.childHarness(FramePageHarness, { frame: testId('page-frame') })
   }
 
-  /** The comment margin. */
+  /**
+   * The comment margin of the page. It is in the Comments tab of the inspector, in the Aside
+   * region and not in the page view, so the harness looks for it in the whole app.
+   */
   get margin(): MarginHarness {
-    return this.childHarness(MarginHarness)
+    return new MarginHarness(this._env)
   }
 
   /** True when the "Add comment" button shows (on a selection in the page). */
@@ -78,7 +81,7 @@ export class PageViewHarness extends ComponentHarness {
 
   /** True when the page has a comment margin (the `kb.comments` flag). */
   async hasMargin(): Promise<boolean> {
-    return (await this.elementBy(testId('margin')).count()) > 0
+    return (await this.margin.count()) > 0
   }
 }
 host(PageViewHarness, testId('page-view'))

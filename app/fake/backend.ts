@@ -45,8 +45,7 @@ import {
   userRef,
 } from './records.ts'
 
-export type FlagKey =
-  'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery' | 'lumberyard.storage-modes'
+export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.team-livery' | 'lumberyard.storage-modes'
 
 /** The team database of the configured team (`tenant_databases`), as `GET /storage` gives it. */
 export interface FakeTeamDatabase {
@@ -280,7 +279,6 @@ function peopleOf(options: FakeBackendOptions) {
 const FLAGS: Record<FlagKey, boolean> = {
   'kb.comments': true,
   'kb.editing': true,
-  'kb.viewer-v2': false,
   'kb.team-livery': false,
   'lumberyard.storage-modes': false,
 }

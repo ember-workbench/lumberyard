@@ -18,7 +18,7 @@ import { orgApi } from 'kb/lib/org'
 import { kbRoom, nameOf } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
 import { cut } from 'kb/lib/text'
-import when from 'kb/helpers/when'
+import { dateLabel } from 'kb/lib/time'
 import type ApiService from 'kb/services/api'
 import type CommentsService from 'kb/services/comments'
 import type KbService from 'kb/services/kb'
@@ -203,7 +203,7 @@ export default class OpenComments extends Component {
             <g.Column @id='quote' @label='Quote' @flex={{2}} />
             <g.Column @id='author' @label='Author' @sortable={{true}} @flex={{1}} />
             <g.Column @id='createdAt' @label='Age' @sortable={{true}} @size={{110}}>
-              <:cell as |c|>{{when c.value}}</:cell>
+              <:cell as |c|>{{dateLabel c.data.createdAt}}</:cell>
             </g.Column>
             <g.Column @id='state' @label='State' @size={{120}}>
               <:cell as |c|>

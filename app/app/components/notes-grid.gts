@@ -7,7 +7,7 @@ import type RouterService from '@ember/routing/router-service'
 import { Badge } from '@ember-joinery/ember'
 import { LatticeGrid } from '@ember-lattice/ember'
 import type { GridRow } from '@ember-lattice/ember'
-import when from 'kb/helpers/when'
+import { dateLabel } from 'kb/lib/time'
 import type { NoteRow } from './notes-list.gts'
 
 const rowId = (row: NoteRow): string => row.id
@@ -49,7 +49,7 @@ export default class NotesGrid extends Component<{ Args: { rows: NoteRow[] } }> 
         </g.Column>
         <g.Column @id='owner' @label='Owner' @sortable={{true}} @flex={{1}} />
         <g.Column @id='updatedAt' @label='Changed' @sortable={{true}} @size={{120}}>
-          <:cell as |c|>{{when c.value}}</:cell>
+          <:cell as |c|>{{dateLabel c.data.updatedAt}}</:cell>
         </g.Column>
         <g.Column @id='publish' @label='Publish' @size={{170}}>
           <:cell as |c|>

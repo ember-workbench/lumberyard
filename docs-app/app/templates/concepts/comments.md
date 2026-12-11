@@ -23,7 +23,7 @@ The route `/<slug>/comments` shows the open threads of all the pages of the team
 The comments of a page are in the Dovetail room `page:<page id>`. Each reader of the page is a
 member of the room, so each change shows at once in each browser.
 
-With no network, a new comment waits in a queue, and the badge in the top bar counts it. The app
+With no network, a new comment waits in a queue, and the sidebar counts it. The app
 sends it when the network is back.
 
 ## The records
