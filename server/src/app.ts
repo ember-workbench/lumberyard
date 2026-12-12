@@ -420,6 +420,21 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   app.use('/api/*', auth.sameOrigin())
   app.use('/auth/*', auth.sameOrigin())
 
+  // The health check of the host (ADR-0010). It reads only the database: a configured index
+  // that does not load must not stop a deploy. The answer gives no detail of an error.
+  app.get('/api/health', async c => {
+    c.header('cache-control', 'no-store')
+    try {
+      const { rows } = await db.query<{ version: number | null }>(
+        'select max(version) as version from kb_migrations',
+      )
+      return c.json({ status: 'ok', migration: rows[0]?.version ?? null })
+    } catch (error) {
+      onError(error)
+      return c.json({ status: 'error' }, 503)
+    }
+  })
+
   app.get('/api/me', async c => {
     const user = await auth.user(c)
     if (!user) return fail(c, 401, 'Sign in first')
