@@ -168,10 +168,10 @@ server compares the hashes in constant time.
 
 ## Deploy
 
-You can deploy in two ways: one Node process, or a Vercel Function (ADR-0007). Both need one
-Postgres database.
+You can deploy in three ways: on Railway (ADR-0010, the hosted deploy), as one Node process on
+another host, or as a Vercel Function (ADR-0007). Each needs one Postgres database.
 
-These steps are the same for both:
+These steps are the same for each:
 
 1. Make a Postgres database. Set `DATABASE_URL`. The server makes and updates its tables at the
    start.
@@ -186,6 +186,39 @@ These steps are the same for both:
    write). Set `GITHUB_TOKEN`.
 4. Set `KB_PUBLIC_URL`, `KB_SECRET` (for example `openssl rand -base64 48`), `KB_INDEX`,
    `KB_EDITORS` and `NODE_ENV=production`.
+
+### Railway
+
+The hosted deploy at `https://lumberyard.ember-workbench.dev` (ADR-0010). Two files at the root
+of the repo describe it:
+
+- `railway.json`: Railway builds the `Dockerfile` and checks `GET /api/health` before it sends
+  traffic to a new deploy.
+- `railyard.json`: the spec of the project for [Railyard](https://github.com/joegaudet/railyard).
+  It has the services `postgres` and `lumberyard`, the volume, the domain, and each setting that
+  is not a secret. Put each secret into Railway only.
+
+The steps:
+
+1. Make the Railway project `lumberyard`. Put its ID and the ID of its environment `production`
+   in `railyard.json`.
+2. Run `RAILWAY_API_TOKEN=… railyard deploy railyard.json`. Railyard makes the two services, the
+   volume and the domains. The first deploys stop, because the secrets are not set yet. Until
+   `@railyard-ts/core` is on npm, build the CLI from a checkout of Railyard (`pnpm install` and
+   `pnpm build`), and run `node packages/core/dist/cli.js deploy <path of railyard.json>`.
+3. In Railway, set `POSTGRES_PASSWORD` on the service `postgres` (for example
+   `openssl rand -hex 24`). On the service `lumberyard`, set `KB_SECRET`, the settings of the
+   GitHub App and `GITHUB_TOKEN` (steps 2 to 4 above). Then deploy the two services again.
+4. Add the DNS records that Railway shows for `lumberyard.ember-workbench.dev`: a CNAME, and a
+   TXT record for the check of the domain. Wait for the certificate.
+5. Set the backups of the volume of `postgres` in Railway.
+6. Check the deploy: `GET https://lumberyard.ember-workbench.dev/api/health` gives
+   `{"status":"ok","migration":<n>}`. Then run the smoke test on the deploy (see "The load
+   test").
+
+Keep one replica. The timers do the timed work, and `KB_BUS` stays off. Two or more replicas
+need the bus and the cron routes (ADR-0010, OPT-3). A second run of `railyard deploy` with the
+same spec changes nothing.
 
 ### One Node process
 

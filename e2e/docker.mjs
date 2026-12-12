@@ -137,6 +137,12 @@ async function main() {
   await waitFor(`${BASE}/api/index`)
   const migrations = Number(psql('select count(*) from kb_migrations'))
   check(migrations >= 5, `the server ran the migrations (${migrations})`)
+  // ADR-0010: the health check of Railway (railway.json) gives the last migration.
+  const health = await (await fetch(`${BASE}/api/health`)).json()
+  check(
+    health.status === 'ok' && health.migration === migrations,
+    `GET /api/health gives the last migration (${JSON.stringify(health)})`,
+  )
   const app = await fetch(`${BASE}/ember-workbench`)
   check(app.ok && (await app.text()).includes('<html'), 'the server serves the built app')
   check(docker('exec', APP, 'id', '-u') !== '0', 'the server runs as a user that is not root')

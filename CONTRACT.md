@@ -6,7 +6,8 @@ sides. The code keeps the short name `kb`: the `KB_*` settings, the `kb/` module
 and the `kb` room. Lumberyard was the folder `ember-workbench/_kb` of `joegaudet.github.io` until
 2026-12-06; its history came with it.
 
-Lumberyard runs at `https://lumberyard.ember-workbench.dev` (planned).
+Lumberyard runs at `https://lumberyard.ember-workbench.dev` (planned), as one process on Railway
+(ADR-0010).
 
 The app adds two things to the Workbench knowledge base:
 
@@ -241,6 +242,7 @@ installed tenant").
 
 | Route                                                                                          | Answer                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                                                                              | `{ "status": "ok", "migration": <the last migration> }`, or 503 and `{ "status": "error" }` when the database does not answer. No cache. It does not wait for the index. The health check of Railway (ADR-0010).                                                                                                                                     |
 | `GET /api/index`                                                                               | `index.json`.                                                                                                                                                                                                                                                                                                                                        |
 | `GET /api/pages/<page id>`                                                                     | The HTML of the page, from its `url`, with a `<base href>` so that its relative files load. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`.                                                                                              |
 | `GET /api/files/<page id>/<path>`                                                              | A file in the folder of a local page (the `<base href>` of a local page).                                                                                                                                                                                                                                                                            |
