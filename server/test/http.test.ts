@@ -348,7 +348,7 @@ describe('the documents and the publish', () => {
 
   it('publishes with 202, and the note shows the merge of its pull request', async () => {
     const gh = new FakeGitHub()
-    gh.addRepo('joegaudet/millwork')
+    gh.addRepo('ember-workbench/millwork')
     const { kb, errors } = await testKb(db, { GITHUB_TOKEN: gh.token }, { fetch: gh.fetch })
     const id = await note(kb, 'Text.')
 
@@ -361,7 +361,7 @@ describe('the documents and the publish', () => {
 
     const open = await json(await call(kb, `/api/documents/${id}`, BO))
     assert.equal(publish(open).state, 'open')
-    gh.merge('joegaudet/millwork', 1)
+    gh.merge('ember-workbench/millwork', 1)
     const merged = await json(await call(kb, `/api/documents/${id}`, BO))
     assert.equal(publish(merged).state, 'merged', 'a GET checks the open pull request')
     assert.deepEqual(errors, [])

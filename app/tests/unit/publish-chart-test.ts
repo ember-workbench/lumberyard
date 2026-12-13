@@ -3,7 +3,7 @@
 import { module, test } from 'qunit'
 import { PublishChart, PublishFlow } from 'kb/lib/charts'
 
-const PR = 'https://github.com/joegaudet/millwork/pull/7'
+const PR = 'https://github.com/ember-workbench/millwork/pull/7'
 
 module('Unit | publish chart', function () {
   test('a publish goes none → pending → open → merged', function (assert) {

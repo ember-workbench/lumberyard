@@ -471,7 +471,7 @@ body { background: var(--paper); color: var(--text); font-family: var(--font-san
     </div>
 
     <div class="source" id="source" aria-live="polite">
-      <span>Now from: <b id="src-name">the repo joegaudet/lumberyard</b></span>
+      <span>Now from: <b id="src-name">the repo ember-workbench/lumberyard</b></span>
       <code id="src-path">.skillsaw/config.json › livery</code>
     </div>
 
@@ -544,7 +544,7 @@ body { background: var(--paper); color: var(--text); font-family: var(--font-san
     if (livery.logo) { const i = document.createElement('img'); i.src = livery.logo; i.alt = ''; prev.append(i); } else prev.textContent = livery.mark;
     prev.style.background = livery.accent;
     $('logo-remove').hidden = !livery.logo;
-    $('src-name').textContent = fromTeam ? 'this team (saved here)' : 'the repo joegaudet/lumberyard';
+    $('src-name').textContent = fromTeam ? 'this team (saved here)' : 'the repo ember-workbench/lumberyard';
     $('src-path').textContent = fromTeam ? 'Lumberyard › team settings' : '.skillsaw/config.json › livery';
     const rows = [['Accent on white', ratio(livery.accent, '#ffffff')], ['Dark accent on the dark page', ratio(livery.accentDark, '#1f1f23')]];
     let ok = true;

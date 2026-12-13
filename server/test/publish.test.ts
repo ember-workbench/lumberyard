@@ -21,7 +21,7 @@ import { testDb } from './helpers.ts'
 import { ANA, BO, world } from './world.ts'
 import type { World } from './world.ts'
 
-const MILLWORK = 'joegaudet/millwork'
+const MILLWORK = 'ember-workbench/millwork'
 const SITE = 'joegaudet/joegaudet.github.io'
 const FILE = 'docs/notes/2026-12-01-release-plan/index.html'
 

@@ -1,5 +1,5 @@
 {
-  "repo": "joegaudet/lumberyard",
+  "repo": "ember-workbench/lumberyard",
   "node": "24",
   "npm": { "packages": "packages/*", "legalFiles": ["LICENSE"] },
   "pages": false

@@ -7,7 +7,7 @@
   "projects": [
     {
       "slug": "millwork",
-      "repo": "joegaudet/millwork",
+      "repo": "ember-workbench/millwork",
       "name": "Millwork",
       "docs": "https://joegaudet.com/millwork/",
       "pagesUrl": "https://joegaudet.com/millwork/docs/",
@@ -24,7 +24,7 @@
     },
     {
       "slug": "benchdog",
-      "repo": "joegaudet/benchdog",
+      "repo": "ember-workbench/benchdog",
       "name": "Benchdog",
       "docs": "",
       "pagesUrl": "",

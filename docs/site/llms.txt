@@ -12,7 +12,7 @@ TypeScript, `.gts`). `CONTRACT.md` is the contract between the server and the ap
 Guide: https://ember-workbench.dev/lumberyard/guide/
 Stories: https://ember-workbench.dev/lumberyard/stories/
 Plan and decisions: https://ember-workbench.dev/lumberyard/docs/
-Source: https://github.com/joegaudet/lumberyard
+Source: https://github.com/ember-workbench/lumberyard
 
 ## Facts for agents
 
@@ -30,5 +30,5 @@ Source: https://github.com/joegaudet/lumberyard
    instances through Postgres LISTEN and NOTIFY.
 7. A tenant has one of four storage modes (ADR-0008): Postgres is hosted or the team's own, and
    Postgres or Claude keeps the pages and the notes. No mode uses an AI API key.
-8. A team can run Lumberyard from the Docker image `ghcr.io/joegaudet/lumberyard` (port 8787,
+8. A team can run Lumberyard from the Docker image `ghcr.io/ember-workbench/lumberyard` (port 8787,
    `DATABASE_URL` is necessary), or link its own Postgres to a hosted tenant.
