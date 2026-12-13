@@ -20,7 +20,7 @@ const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)'
       <a href={{SITE}}>Home</a>
       <a class='wide-only' href='https://ember-workbench.dev/lumberyard/docs/'>Plan and decisions</a>
       <a class='wide-only' href='https://ember-workbench.dev/lumberyard/stories/'>Stories</a>
-      <a href='https://github.com/joegaudet/lumberyard'>GitHub</a>
+      <a href='https://github.com/ember-workbench/lumberyard'>GitHub</a>
     </nav>
   </header>
 

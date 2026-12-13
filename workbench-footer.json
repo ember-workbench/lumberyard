@@ -6,7 +6,7 @@
     ["Docs", "docs/"],
     ["Stories", "stories/"],
     ["Demo", "demo/"],
-    ["GitHub", "https://github.com/joegaudet/lumberyard"],
+    ["GitHub", "https://github.com/ember-workbench/lumberyard"],
     ["llms.txt", "llms.txt"]
   ],
   "targets": [
