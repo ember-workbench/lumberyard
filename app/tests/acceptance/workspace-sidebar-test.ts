@@ -12,7 +12,7 @@ import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 
-const V2 = { 'kb.viewer-v2': true }
+const V2 = {}
 
 module('Acceptance | workspace sidebar', function (hooks) {
   setupApplicationTest(hooks)

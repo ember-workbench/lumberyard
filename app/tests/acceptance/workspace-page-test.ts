@@ -16,7 +16,7 @@ const inApp = (text: string) =>
 
 module('Acceptance | workspace page', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+  setupKb(hooks, { flags: {} })
 
   test('the title shows only in the last breadcrumb item, and the toolbar links the published page (FR-5)', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)

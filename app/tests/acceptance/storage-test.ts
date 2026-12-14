@@ -9,7 +9,7 @@ import { setupKb } from '../helpers/kb.ts'
 import { TeamListHarness, TeamMenuHarness } from '../harnesses/app.ts'
 import { StorageDialogHarness } from '../harnesses/storage.ts'
 
-const ON = { 'kb.viewer-v2': true, 'lumberyard.storage-modes': true }
+const ON = { 'lumberyard.storage-modes': true }
 const URL = 'postgres://team:secret@db.example.com:5432/lumberyard'
 
 async function openDialog(): Promise<StorageDialogHarness> {
@@ -136,7 +136,7 @@ module('Acceptance | storage', function (hooks) {
   })
 
   module('the flag off', function (hooks) {
-    setupKb(hooks, { flags: { 'kb.viewer-v2': true }, owners: ['ana'] })
+    setupKb(hooks, { flags: {}, owners: ['ana'] })
 
     test('the team menu has no Storage item', async function () {
       await visit('/ember-workbench')

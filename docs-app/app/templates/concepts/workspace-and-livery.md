@@ -1,9 +1,8 @@
 # Workspace and livery
 
 The workspace is the layout of the app: a sidebar, the page, and an inspector. The team livery gives
-the workspace and the pages the name, the colours and the logo of a team. Two flags turn them on:
-`kb.viewer-v2` for the workspace, and `kb.team-livery` for the livery. The livery needs the
-workspace.
+the workspace and the pages the name, the colours and the logo of a team. The flag `kb.team-livery`
+turns on the livery.
 
 ## The workspace
 

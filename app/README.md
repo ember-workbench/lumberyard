@@ -84,27 +84,30 @@ the user (a comment on a thread of theirs, a reply, a resolve).
 
 ### Flags
 
-The server gives four flags (`GET /api/flags`, with Benchdog):
+The server gives three flags (`GET /api/flags`, with Benchdog):
 
-- `kb.comments`: with it off, the pages have no comments, the top bar has no Comments link, and
+- `kb.comments`: with it off, the pages have no comments, the sidebar has no Comments link, and
   `/comments` says that the comments are off.
-- `kb.editing`: with it off, the top bar has no Notes link, and `/notes` says that the notes are
+- `kb.editing`: with it off, the sidebar has no Notes link, and `/notes` says that the notes are
   off.
-- `kb.viewer-v2`: the workspace of the re-skin (off by default). With it on, a sidebar
-  (`WorkspaceSidebar`) takes the place of the top bar: the team, the search, the links, the
-  inbox, the page tree, the user with the sync state, and a theme button. It collapses to an
-  icon rail. The home page shows the search and the recent changes; the tree is in the sidebar
-  only. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
-  head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
-  margin), Outline and Details. A click on a passage opens the Comments tab at its thread.
-  When the app is less than 768px wide, the sidebar and the inspector are drawers over the page
-  (a menu button opens the sidebar; Esc, a link or a click out of the drawer closes it), and the
-  app has no horizontal scroll at 320px. The app
-  uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
-  panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
-  opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when
-  `KB_FLAGS` has it; with no value, it is off.
-- `kb.team-livery`: the livery of the team (it needs `kb.viewer-v2`; off by default). The app reads
+
+The app is a workspace (the re-skin; WI-7 removed the old layout and its flag `kb.viewer-v2`).
+A sidebar (`WorkspaceSidebar`) has the team, the search, the links, the
+inbox, the page tree, the user with the sync state, and a theme button. It collapses to an
+icon rail. The home page shows the search and the recent changes; the tree is in the sidebar
+only. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
+head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
+margin), Outline and Details. A click on a passage opens the Comments tab at its thread.
+When the app is less than 768px wide, the sidebar and the inspector are drawers over the page
+(a menu button opens the sidebar; Esc, a link or a click out of the drawer closes it), and the
+app has no horizontal scroll at 320px. The app
+uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
+panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
+opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector.
+
+The flag of the livery:
+
+- `kb.team-livery`: the livery of the team (off by default). The app reads
   `GET /api/orgs/<org>/livery` with the team, and again on each page that it opens, so a member
   gets a change on the next page. The livery service (`app/services/livery.ts`) puts the accent,
   the paper and the dark accent on the livery tokens, and the highlights take the accent. The

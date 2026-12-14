@@ -19,7 +19,7 @@ export const story = {
   parameters: { order: 10 },
   setup: [
     ...liveSetup(undefined, {
-      flags: { 'kb.viewer-v2': true, 'kb.team-livery': true },
+      flags: { 'kb.team-livery': true },
       owners: ['ana'],
       livery: ACME_LIVERY,
       repoLivery: {

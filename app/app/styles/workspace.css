@@ -1,5 +1,5 @@
-/* The styles of the workspace (the flag `kb.viewer-v2`). A rule for a part of the old layout is
-   under `[data-kb-workspace]`, so the app with the flag off is as before. The other rules are for
+/* The styles of the workspace. A rule for a part that the app had before the workspace (WI-7 of
+   the re-skin removed the old layout) is under `[data-kb-workspace]`. The other rules are for
    the classes of the workspace parts (`.kb-side`, `.kb-tree--side`, `.kb-toolbar`, `.kb-inspector`
    and the rest), which only the workspace renders. Use only the tokens of livery.css: no colour
    value (scripts/livery-colours.test.mjs checks it). */

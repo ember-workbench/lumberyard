@@ -61,10 +61,10 @@ module('Acceptance | page', function (hooks) {
     )
   })
 
-  module('in the workspace (kb.viewer-v2)', function (hooks) {
+  module('in the workspace', function (hooks) {
     hooks.beforeEach(clearLayout)
     hooks.afterEach(clearLayout)
-    setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+    setupKb(hooks, { flags: {} })
 
     test('the page in the frame gets the dark theme that the reader chose', async function () {
       localStorage.setItem(LAYOUT_KEYS.theme, 'dark')
