@@ -12,7 +12,7 @@ TypeScript, `.gts`). `CONTRACT.md` is the contract between the server and the ap
 Guide: https://ember-workbench.dev/lumberyard/guide/
 Stories: https://ember-workbench.dev/lumberyard/stories/
 Plan and decisions: https://ember-workbench.dev/lumberyard/docs/
-Source: https://github.com/joegaudet/lumberyard
+Source: https://github.com/ember-workbench/lumberyard
 
 ## Facts for agents
 

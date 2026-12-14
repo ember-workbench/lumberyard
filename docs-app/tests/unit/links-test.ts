@@ -26,7 +26,7 @@ module('Unit | routablePath', function () {
     assert.strictEqual(routablePath('/lumberyard/stories/', HERE, ROOT), undefined, 'the stories')
     assert.strictEqual(routablePath('/real-enums/', HERE, ROOT), undefined)
     assert.strictEqual(
-      routablePath('https://github.com/joegaudet/lumberyard', HERE, ROOT),
+      routablePath('https://github.com/ember-workbench/lumberyard', HERE, ROOT),
       undefined,
     )
   })

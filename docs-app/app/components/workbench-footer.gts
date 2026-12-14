@@ -10,7 +10,7 @@ const WorkbenchFooter = <template>
 <li><a href="https://ember-workbench.dev/lumberyard/docs/">Docs</a></li>
 <li><a href="https://ember-workbench.dev/lumberyard/stories/">Stories</a></li>
 <li><a href="https://ember-workbench.dev/lumberyard/demo/">Demo</a></li>
-<li><a href="https://github.com/joegaudet/lumberyard">GitHub</a></li>
+<li><a href="https://github.com/ember-workbench/lumberyard">GitHub</a></li>
 <li><a href="https://ember-workbench.dev/lumberyard/llms.txt">llms.txt</a></li>
 </ul>
 </div>
