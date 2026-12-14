@@ -47,6 +47,6 @@ node scripts/release-kit/claim.mjs @lumberyard-ts/<name>         # dry run
 node scripts/release-kit/claim.mjs @lumberyard-ts/<name> --yes   # claim the name, set trust
 ```
 
-The trusted publisher is the repository `joegaudet/lumberyard` and the workflow `release.yml`.
+The trusted publisher is the repository `ember-workbench/lumberyard` and the workflow `release.yml`.
 To add PyPI or RubyGems.org, add `pypi` or `rubygems` to `release-kit.json`, and add a pending
 trusted publisher on the registry with the same repository and workflow.

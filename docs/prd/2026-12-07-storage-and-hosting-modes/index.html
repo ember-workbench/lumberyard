@@ -629,7 +629,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="req" id="FR-3">
     <h3><span class="req-id">FR-3</span>A Docker image of Lumberyard</h3>
-    <p>Each release pushes <code>ghcr.io/joegaudet/lumberyard</code> with the version tag and <code>latest</code>. The image runs the server and the built app.</p>
+    <p>Each release pushes <code>ghcr.io/ember-workbench/lumberyard</code> with the version tag and <code>latest</code>. The image runs the server and the built app.</p>
     <ul class="ac">
       <li><b>Given</b> the image and a Postgres URL<br><b>When</b> an admin runs the container with <code>DATABASE_URL</code>, <code>KB_SECRET</code>, <code>KB_INDEX</code>, <code>KB_PUBLIC_URL</code>, the <code>GITHUB_APP_*</code> values and <code>KB_FLAGS</code><br><b>Then</b> the server runs the migrations and serves the app on port 8787, as a user that is not root<br></li>
       <li><b>Given</b> the image with no <code>DATABASE_URL</code><br><b>When</b> the container starts<br><b>Then</b> it stops with exit code 1 and a message that names <code>DATABASE_URL</code><br></li>
@@ -1158,7 +1158,7 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
       <tr><td>Which Kiln documents does Claude keep?</td><td>FW-1 decides it.</td><td>User</td></tr>
       <tr><td>Does a link move the rows of the tenant?</td><td>Yes, and a remove moves them back.</td><td>Assumption: the owner expects the data to follow the database.</td></tr>
       <tr><td>Can an owner change the mode later?</td><td>Yes, between M-1 and M-2. Postgres keeps a live copy in M-2, so the change loses nothing.</td><td>Assumption, from DEC-3 of the teams PRD.</td></tr>
-      <tr><td>Where does the image go?</td><td>GHCR, at <code>ghcr.io/joegaudet/lumberyard</code>, because it is free for a public repo.</td><td>Assumption</td></tr>
+      <tr><td>Where does the image go?</td><td>GHCR, at <code>ghcr.io/ember-workbench/lumberyard</code>, because it is free for a public repo.</td><td>Assumption</td></tr>
       <tr><td>What does the screen look like?</td><td>A sketch, because the repo has no design system config.</td><td>Assumption</td></tr>
     </tbody>
   </table></div>
