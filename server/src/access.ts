@@ -1,7 +1,8 @@
 // Who can read and write in a tenant (CONTRACT.md, "Identity and sign-in" and "Dovetail rooms").
 // A request first gets the grant of its user in the tenant: a role, or none. The rules below then
-// decide from the grant. The configured tenant gives its roles from KB_EDITORS (`Access`), and an
-// installed tenant from its memberships (tenants.ts).
+// decide from the grant. The configured tenant gives its roles from the teams of a GitHub org
+// (`Access`, ADR-0010), and an installed tenant from its memberships (tenants.ts).
+import type { RoleSource } from './org-roles.ts'
 import type { KbUser } from './types.ts'
 
 export const ROLES = ['owner', 'editor', 'member'] as const
@@ -58,39 +59,53 @@ export function authorizeRoom(
 }
 
 export interface AccessOptions {
-  /** `KB_EDITORS`: GitHub logins, any case. */
-  editors: ReadonlySet<string>
+  /** The roles of the configured tenant: the teams of the GitHub org (ADR-0010). Null: no role. */
+  roles: RoleSource | null
   /** `KB_PUBLIC_COMMENTS=1`. */
   publicComments: boolean
+  /** Gets each error of the role source. The user then gets no role. */
+  onError?: (error: unknown) => void
 }
 
-/** The grants of the configured tenant: KB_EDITORS are editors, and the pages are public. */
+/**
+ * The grants of the configured tenant: the role of the role source, and public pages. When the
+ * role source fails, the user gets no role (fail closed) and keeps only the public read.
+ */
 export class Access {
-  readonly #editors: Set<string>
+  readonly #roles: RoleSource | null
+  readonly #onError: (error: unknown) => void
   readonly publicComments: boolean
 
   constructor(options: AccessOptions) {
-    this.#editors = new Set([...options.editors].map(l => l.toLowerCase()))
+    this.#roles = options.roles
+    this.#onError = options.onError ?? (() => {})
     this.publicComments = options.publicComments
   }
 
-  grant(user: KbUser | null): Grant {
-    const role: Role | null =
-      user !== null && this.#editors.has(user.login.toLowerCase()) ? 'editor' : null
+  async grant(user: KbUser | null): Promise<Grant> {
+    let role: Role | null = null
+    if (user !== null && this.#roles !== null) {
+      try {
+        role = await this.#roles.roleFor(user)
+      } catch (error) {
+        this.#onError(error)
+        role = null
+      }
+    }
     return { role, publicRead: true, publicComments: this.publicComments }
   }
 
-  isEditor(user: KbUser | null): boolean {
-    return isEditor(user, this.grant(user))
+  async isEditor(user: KbUser | null): Promise<boolean> {
+    return isEditor(user, await this.grant(user))
   }
 
-  canRead(user: KbUser | null): boolean {
-    return canRead(user, this.grant(user))
+  async canRead(user: KbUser | null): Promise<boolean> {
+    return canRead(user, await this.grant(user))
   }
 
   /** The `authorize` rule, with the user room. */
-  authorize(user: KbUser | null, room: string, action: 'join' | 'write'): boolean {
+  async authorize(user: KbUser | null, room: string, action: 'join' | 'write'): Promise<boolean> {
     if (user && room === `user:${user.id}`) return true
-    return authorizeRoom(user, this.grant(user), room, action)
+    return authorizeRoom(user, await this.grant(user), room, action)
   }
 }

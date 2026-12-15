@@ -6,6 +6,7 @@ import type { NotifyPayload } from '@dovetail-ts/server'
 import type { DovetailServer } from '@dovetail-ts/server'
 import type { JsonObject } from '@dovetail-ts/protocol'
 import { Access } from '../src/access.ts'
+import { fixedRoles } from '../src/org-roles.ts'
 import type { Kb } from '../src/app.ts'
 import { APP_ROLE, tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
@@ -341,7 +342,7 @@ describe('the rooms of a tenant', () => {
       store,
       configured: {
         slug: 'ember-workbench',
-        access: new Access({ editors: new Set(['ana']), publicComments: false }),
+        access: new Access({ roles: fixedRoles({ ana: 'editor' }), publicComments: false }),
         index: w.index,
         people: () => w.people,
         github: null,

@@ -32,5 +32,6 @@ To continue, copy the change into the note, or remove the change in git. Then pu
 
 ## What a publish needs
 
-The server writes with `GITHUB_TOKEN`. Without it, a publish answers 503. See
-[Config and secrets](../deploy/config.md).
+The server writes with `GITHUB_TOKEN`. Without it, the server writes with a token of the GitHub
+App, for one repo of the org or of the owner of the Workbench repo. With no token and no app, a
+publish answers 503. See [GitHub App](../deploy/github-app.md).

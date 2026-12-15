@@ -511,9 +511,12 @@ importers:
 
   server:
     dependencies:
+      '@benchdog-ts/authz':
+        specifier: ^0.9.0
+        version: 0.9.0
       '@benchdog-ts/core':
-        specifier: ^0.5.0
-        version: 0.5.0
+        specifier: ^0.9.0
+        version: 0.9.0
       '@dovetail-ts/protocol':
         specifier: ^1.1.0
         version: 1.1.0
@@ -1129,12 +1132,20 @@ packages:
     resolution: {integrity: sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q==}
     engines: {node: '>=6.9.0'}
 
+  '@benchdog-ts/authz@0.9.0':
+    resolution: {integrity: sha512-xVAbE0I+uYZw99R0ETTKyspLWAcrv2aD+o32OSR8plUYTULR7+azWarL0ofhB33+niroIJsYb3JvE1maZ90SLg==}
+    engines: {node: '>=22.12.0'}
+
   '@benchdog-ts/client@0.5.0':
     resolution: {integrity: sha512-JODq0oCnuQFneHsekLnhc0YyWxlcgBiZ+kzus0unpxqyKz4uqHoLmkIrZwT0Ai8UTn137ZIT/4e0IlTEJd8ZNA==}
     engines: {node: '>=22.12.0'}
 
   '@benchdog-ts/core@0.5.0':
     resolution: {integrity: sha512-Adg59RB4su/vcT84zKSIsqN7hv/5fVWM9EWuDJKAOg5tWQgCBYLNczK/X3hQ4nc5+LXnT3I6oyZy50oMukuvhQ==}
+    engines: {node: '>=22.12.0'}
+
+  '@benchdog-ts/core@0.9.0':
+    resolution: {integrity: sha512-PYE/lfPpClWB1tkTL61l+2vtc+S/FYsRxye7OSwaW0ar7QvBvHlt5YCwloCcO0HDl4cnSv3UmMj88YmK9wXmtg==}
     engines: {node: '>=22.12.0'}
 
   '@benchdog-ts/ember@0.5.0':
@@ -8207,11 +8218,17 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
+  '@benchdog-ts/authz@0.9.0':
+    dependencies:
+      '@benchdog-ts/core': 0.9.0
+
   '@benchdog-ts/client@0.5.0':
     dependencies:
       '@benchdog-ts/core': 0.5.0
 
   '@benchdog-ts/core@0.5.0': {}
+
+  '@benchdog-ts/core@0.9.0': {}
 
   '@benchdog-ts/ember@0.5.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(ember-source@7.3.1(@glimmer/component@2.2.1))(esbuild@0.28.2)(typescript@6.0.3)':
     dependencies:

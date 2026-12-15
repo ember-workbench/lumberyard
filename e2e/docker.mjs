@@ -49,7 +49,6 @@ const SETTINGS = [
   ['KB_SECRET', SECRET],
   ['KB_INDEX', '/srv/fixtures/index.json'],
   ['KB_PUBLIC_URL', BASE],
-  ['KB_EDITORS', 'ana'],
   ['KB_FLAGS', '{"flags":{}}'],
 ]
 const envArgs = settings => settings.flatMap(([k, v]) => ['-e', `${k}=${v}`])

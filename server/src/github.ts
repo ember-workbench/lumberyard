@@ -24,12 +24,15 @@ export function blobSha(bytes: Uint8Array): string {
 
 const path = (file: string) => file.split('/').map(encodeURIComponent).join('/')
 
+/** The token of the calls on a repo: one token (`GITHUB_TOKEN`), or a token for each repo. */
+export type GitHubToken = string | ((repo: string) => Promise<string>)
+
 export class GitHub {
-  readonly #token: string
+  readonly #token: GitHubToken
   readonly #fetch: typeof fetch
   readonly #api: string
 
-  constructor(options: { token: string; fetch?: typeof fetch; api?: string }) {
+  constructor(options: { token: GitHubToken; fetch?: typeof fetch; api?: string }) {
     this.#token = options.token
     this.#fetch = options.fetch ?? fetch
     this.#api = options.api ?? 'https://api.github.com'
@@ -41,11 +44,14 @@ export class GitHub {
     body?: object,
     accept = 'application/vnd.github+json',
   ): Promise<Response> {
+    // Each route starts with /repos/<owner>/<name>/.
+    const repo = (route.split('?')[0] ?? '').split('/').slice(2, 4).join('/')
+    const token = typeof this.#token === 'string' ? this.#token : await this.#token(repo)
     const response = await this.#fetch(`${this.#api}${route}`, {
       method,
       headers: {
         accept,
-        authorization: `Bearer ${this.#token}`,
+        authorization: `Bearer ${token}`,
         'x-github-api-version': '2022-11-28',
         'user-agent': 'ember-workbench-kb',
         ...(body ? { 'content-type': 'application/json' } : {}),

@@ -21,7 +21,10 @@ export interface Config {
   /** The folder that each local page must be in. Null: the folder of `index.json`. */
   pagesRoot: string | null
   people: string | null
-  editors: Set<string>
+  /** `KB_GITHUB_ORG`: the GitHub org whose teams give the roles of the configured tenant. */
+  githubOrg: string
+  /** `KB_TEAM_PREFIX`: the start of the team slugs of Lumberyard in that org. */
+  teamPrefix: string
   /** `KB_API_TOKENS`: the read-only tokens of the agents (their sha256). */
   apiTokens: ApiToken[]
   publicComments: boolean
@@ -78,6 +81,8 @@ export type Env = Record<string, string | undefined>
 const SERVER_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const DEFAULT_APP_DIST = resolve(SERVER_DIR, '../app/dist')
 export const DEFAULT_WORKBENCH_REPO = 'joegaudet/joegaudet.github.io'
+export const DEFAULT_GITHUB_ORG = 'Ember-Workbench'
+export const DEFAULT_TEAM_PREFIX = 'lumberyard-'
 
 const text = (value: string | undefined): string | null => {
   const trimmed = value?.trim()
@@ -101,6 +106,20 @@ function tenantSlug(value: string | undefined): string {
   if (!SLUG.test(given)) throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
   if (RESERVED_SLUGS.has(given))
     throw new Error(`KB_TENANT cannot be ${given}: the server or the app has this path.`)
+  return given
+}
+
+function githubOrg(value: string | undefined): string {
+  const given = text(value) ?? DEFAULT_GITHUB_ORG
+  if (!SLUG.test(given.toLowerCase()))
+    throw new Error('KB_GITHUB_ORG must be a GitHub org login: letters, digits and -.')
+  return given
+}
+
+function teamPrefix(value: string | undefined): string {
+  const given = text(value)?.toLowerCase() ?? DEFAULT_TEAM_PREFIX
+  if (!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(given))
+    throw new Error('KB_TEAM_PREFIX must be the start of a team slug: letters, digits, - and _.')
   return given
 }
 
@@ -161,13 +180,15 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
   if (workbenchDir.split('/').some(part => part === '..' || part === '.'))
     throw new Error('KB_WORKBENCH_DIR must be a folder of the repo, with no . or .. in it.')
 
-  const editors = new Set(
-    (env['KB_EDITORS'] ?? '')
-      .split(',')
-      .map(login => login.trim().toLowerCase())
-      .filter(Boolean),
-  )
-  if (editors.size === 0) warn('KB_EDITORS is empty: nobody can write.')
+  // ADR-0010: the roles come from the teams of the org. An old deploy must not keep a second list.
+  if (env['KB_EDITORS'] !== undefined)
+    throw new Error(
+      'Remove KB_EDITORS. The roles of the configured tenant come from the teams of the GitHub ' +
+        'org KB_GITHUB_ORG (ADR-0010): add each editor to the team <KB_TEAM_PREFIX>editors, ' +
+        'for example lumberyard-editors.',
+    )
+  const org = githubOrg(env['KB_GITHUB_ORG'])
+  const prefix = teamPrefix(env['KB_TEAM_PREFIX'])
 
   const github = {
     clientId: text(env['GITHUB_CLIENT_ID']),
@@ -186,9 +207,14 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     appId !== null && privateKey !== null
       ? { appId, privateKey, slug: text(env['GITHUB_APP_SLUG']) }
       : null
-  if (githubApp === null) warn('GITHUB_APP_ID is not set: the roles come from the database only.')
+  if (githubApp === null)
+    warn(
+      'GITHUB_APP_ID is not set: the server cannot read the teams of KB_GITHUB_ORG, and the ' +
+        'roles of the installed tenants come from the database only.',
+    )
   const githubToken = text(env['GITHUB_TOKEN'])
-  if (githubToken === null) warn('GITHUB_TOKEN is not set: a publish answers 503.')
+  if (githubToken === null && githubApp === null)
+    warn('GITHUB_TOKEN is not set: a publish answers 503.')
 
   return {
     port: whole('PORT', env['PORT'], 8787, 65535),
@@ -199,7 +225,8 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     index,
     pagesRoot: text(env['KB_PAGES_ROOT']),
     people: text(env['KB_PEOPLE']),
-    editors,
+    githubOrg: org,
+    teamPrefix: prefix,
     apiTokens: parseApiTokens(env['KB_API_TOKENS']),
     publicComments: flag(env['KB_PUBLIC_COMMENTS']),
     devLogin,

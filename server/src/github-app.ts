@@ -28,6 +28,15 @@ export interface GitHubPerson {
 /** The repos that the role check reads at most, so one check makes a known number of calls. */
 export const MAX_ROLE_REPOS = 50
 
+/** How long the app keeps the id of the install of an org or a repo. */
+const INSTALL_CACHE_MS = 60 * 60_000
+
+/** The repos and the permissions of a token that has less than its install. */
+export interface TokenScope {
+  repositories?: string[]
+  permissions?: Record<string, 'read' | 'write'>
+}
+
 /** The largest file that `contents` gives. */
 export const MAX_CONTENTS_BYTES = 20 * 1024 * 1024
 
@@ -42,7 +51,9 @@ export class GitHubApp {
   readonly #fetch: typeof fetch
   readonly #api: string
   readonly #now: () => number
-  readonly #tokens = new Map<number, { token: string; expires: number }>()
+  readonly #tokens = new Map<string, { token: string; expires: number }>()
+  /** The install of an org or a repo (lower case), and the time of the lookup. */
+  readonly #installs = new Map<string, { id: number; at: number }>()
 
   constructor(options: GitHubAppOptions) {
     this.appId = options.appId
@@ -74,6 +85,7 @@ export class GitHubApp {
     token: string,
     accept = 'application/vnd.github+json',
     redirect: RequestRedirect = 'follow',
+    body?: object,
   ): Promise<Response> {
     return this.#fetch(`${this.#api}${route}`, {
       method,
@@ -83,7 +95,9 @@ export class GitHubApp {
         authorization: `Bearer ${token}`,
         'x-github-api-version': '2022-11-28',
         'user-agent': 'lumberyard',
+        ...(body ? { 'content-type': 'application/json' } : {}),
       },
+      ...(body ? { body: JSON.stringify(body) } : {}),
     })
   }
 
@@ -96,24 +110,82 @@ export class GitHubApp {
     return data as Record<string, unknown>
   }
 
-  /** A token of an install, for one hour. The app keeps it until 5 minutes before its end. */
-  async installationToken(installationId: number): Promise<string> {
-    const cached = this.#tokens.get(installationId)
+  /**
+   * A token of an install, for one hour. The app keeps it until 5 minutes before its end. With a
+   * scope, the token has only those repos and permissions (GitHub refuses more than the install).
+   */
+  async installationToken(installationId: number, scope?: TokenScope): Promise<string> {
+    const key = `${installationId}:${scope ? JSON.stringify(scope) : ''}`
+    const cached = this.#tokens.get(key)
     if (cached && cached.expires - 5 * 60_000 > this.#now()) return cached.token
     const response = await this.#request(
       'POST',
       `/app/installations/${installationId}/access_tokens`,
       this.jwt(),
+      undefined,
+      undefined,
+      scope,
     )
     const data = await this.#json(response, 'an install token')
     const token = data['token']
     if (typeof token !== 'string') throw new GitHubError(502, 'GitHub gave no install token.')
     const at = typeof data['expires_at'] === 'string' ? Date.parse(data['expires_at']) : NaN
-    this.#tokens.set(installationId, {
+    this.#tokens.set(key, {
       token,
       expires: Number.isFinite(at) ? at : this.#now() + 3_600_000,
     })
     return token
+  }
+
+  /** The id of the install at `route` (with the app JWT). It is kept for one hour. */
+  async #installOf(route: string, what: string): Promise<number> {
+    const key = route.toLowerCase()
+    const cached = this.#installs.get(key)
+    if (cached && this.#now() - cached.at < INSTALL_CACHE_MS) return cached.id
+    const response = await this.#request('GET', route, this.jwt())
+    if (response.status === 404)
+      throw new GitHubError(404, `The app has no install on ${what}. Install it there.`)
+    const id = (await this.#json(response, `the install on ${what}`))['id']
+    if (typeof id !== 'number') throw new GitHubError(502, `GitHub gave no install on ${what}.`)
+    this.#installs.set(key, { id, at: this.#now() })
+    return id
+  }
+
+  /** Forgets the install of a route, so that the next token looks it up again. */
+  #forget(route: string): void {
+    this.#installs.delete(route.toLowerCase())
+  }
+
+  /**
+   * A token of the install of the app on an organization, with only the permission Members
+   * (read): for the roles from the teams of the org (ADR-0010).
+   */
+  async orgToken(org: string): Promise<string> {
+    const route = `/orgs/${segment(org)}/installation`
+    const id = await this.#installOf(route, `the org ${org}`)
+    try {
+      return await this.installationToken(id, { permissions: { members: 'read' } })
+    } catch (error) {
+      this.#forget(route)
+      throw error
+    }
+  }
+
+  /**
+   * A token of the install of the app that has the repo, for that one repo and these permissions
+   * only: for a publish with no `GITHUB_TOKEN`.
+   */
+  async repoToken(repo: string, permissions: Record<string, 'read' | 'write'>): Promise<string> {
+    const name = repo.split('/')[1]
+    if (!name || !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new GitHubError(400, `No repo ${repo}.`)
+    const route = `/repos/${repoPath(repo)}/installation`
+    const id = await this.#installOf(route, `the repo ${repo}`)
+    try {
+      return await this.installationToken(id, { repositories: [name], permissions })
+    } catch (error) {
+      this.#forget(route)
+      throw error
+    }
   }
 
   /**
@@ -248,5 +320,26 @@ export class GitHubApp {
       if ((permission === 'read' || permission === 'triage') && repo.private) member = true
     }
     return member ? 'member' : null
+  }
+}
+
+/** The permissions of a publish: a branch, a file and a pull request. */
+export const PUBLISH_PERMISSIONS = { contents: 'write', pull_requests: 'write' } as const
+
+/**
+ * The token of a publish with the app (no `GITHUB_TOKEN`): a token of one repo, with Contents and
+ * Pull requests (write). Only the repos of `owners` (the org and the owner of the Workbench repo):
+ * the app is on the accounts of other teams too, and a publish of this tenant must not write there.
+ */
+export function publishToken(app: GitHubApp, owners: string[]): (repo: string) => Promise<string> {
+  const allowed = new Set(owners.map(owner => owner.toLowerCase()))
+  return async repo => {
+    const owner = repo.split('/')[0]?.toLowerCase() ?? ''
+    if (!allowed.has(owner))
+      throw new GitHubError(
+        403,
+        `The app publishes only to the repos of ${[...allowed].join(', ')}. Set GITHUB_TOKEN to publish to ${repo}.`,
+      )
+    return app.repoToken(repo, { ...PUBLISH_PERMISSIONS })
   }
 }
