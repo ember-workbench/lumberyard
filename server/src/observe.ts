@@ -59,8 +59,8 @@ export function observeSettings(env: Env): ObserveSettings {
     if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:'))
       throw new Error('KB_OTLP_ENDPOINT must be an http or https URL.')
     // The server logs the endpoint: a password in it must not go to the log.
-    if (url.username || url.password)
-      throw new Error('KB_OTLP_ENDPOINT must not have a user or a password.')
+    if (url.username || url.password || url.search || url.hash)
+      throw new Error('KB_OTLP_ENDPOINT must not have a user, a password, a query or a hash.')
     endpoint = given.replace(/\/+$/, '')
   }
   const environment = text(env['KB_OTLP_ENVIRONMENT']) ?? 'production'
@@ -93,14 +93,28 @@ export const OBSERVE_RULES: ObserveRules = {
         'url.query',
         'db.statement.parameters',
         'db.query.parameter',
+        // The IP address and the user agent identify a reader.
+        'http.client_ip',
+        'net.peer.ip',
+        'client.address',
+        'network.peer.address',
+        'http.user_agent',
+        'user_agent.original',
+        // The host, the options and the user of a database (a team can link its own).
+        'db.connection_string',
+        'db.user',
+        'net.peer.name',
+        'server.address',
       ],
       action: 'drop',
     },
     { id: 'keys', detect: ['jwt', 'api_key', 'email'], action: 'mask' },
-    // The value of a secret in a query string or a form: `code=…`, `token=…`.
+    // The value of a secret in a query string or a form: `code=…`, `token=…`, and the signature
+    // of a signed URL (`X-Amz-Signature=…`), in the message of an error.
     {
       id: 'query',
-      pattern: '(?:code|state|token|access_token|refresh_token|secret|key|password)=[^&#\\s"]+',
+      pattern:
+        '(?:code|state|token|access_token|refresh_token|secret|key|password|sig|signature|Signature|Credential|Security-Token)=[^&#\\s"]+',
       action: 'mask',
     },
   ],

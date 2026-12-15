@@ -64,7 +64,12 @@ describe('Observe in the process', () => {
 
   it('redacts a secret in the message of an error', async () => {
     const token = `ghp_${'a1B2c3D4e5'.repeat(4)}`
-    reportError(new Error(`GitHub refused ${token} for https://kb.test/cb?code=c0de-SECRET&x=1`))
+    reportError(
+      new Error(
+        `GitHub refused ${token} for https://kb.test/cb?code=c0de-SECRET&x=1, ` +
+          'GET https://bucket.example/index.json?X-Amz-Signature=s1gn-SECRET: 403',
+      ),
+    )
     await observe.flush()
     await receiver.until('the issue', () =>
       receiver
@@ -74,6 +79,7 @@ describe('Observe in the process', () => {
     const sent = receiver.bodies.join('\n')
     assert.ok(!sent.includes(token), 'the receiver got the token')
     assert.ok(!sent.includes('c0de-SECRET'), 'the receiver got the code')
+    assert.ok(!sent.includes('s1gn-SECRET'), 'the receiver got the signature of a URL')
   })
 
   it('adds the trace ids to a log line in a span, and nothing out of a span', () => {

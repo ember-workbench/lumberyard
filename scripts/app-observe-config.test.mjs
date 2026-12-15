@@ -71,3 +71,14 @@ it('the release is KB_RELEASE, else the git sha of the build, else none', () => 
     '2.0',
   )
 })
+
+it('refuses a KB_RUM_ENDPOINT that is not a plain http or https URL: it goes in the public bundle', () => {
+  for (const bad of [
+    'otel.example',
+    'ftp://otel.example',
+    'https://user:pass@otel.example',
+    'https://otel.example/?api_key=x',
+    'https://otel.example/#x',
+  ])
+    assert.throws(() => observe('production', { KB_RUM_ENDPOINT: bad }), /KB_RUM_ENDPOINT/, bad)
+})

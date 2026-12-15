@@ -14,7 +14,23 @@ function rumEndpoint(environment) {
   if (environment !== 'production') return ''
   if (process.env.LUMBERYARD_DEMO || process.env.JIG_BUILD) return ''
   const given = process.env.KB_RUM_ENDPOINT
-  return (given === undefined ? COLLECTOR : given.trim()).replace(/\/+$/, '')
+  if (given === undefined) return COLLECTOR
+  const value = given.trim()
+  if (value === '') return ''
+  // The endpoint goes in the public bundle: no user, password, query or hash.
+  const url = URL.canParse(value) ? new URL(value) : null
+  if (
+    !url ||
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw new Error(
+      'KB_RUM_ENDPOINT must be an http or https URL with no user, password, query or hash.',
+    )
+  return value.replace(/\/+$/, '')
 }
 
 module.exports = function (environment) {

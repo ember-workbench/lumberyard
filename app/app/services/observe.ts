@@ -22,7 +22,8 @@ export default class ObserveService extends Service {
     this.rum = startRum(config.observe)
     const rum = this.rum
     if (!rum) return
-    // The route names, not the URLs: a URL has the name of a page or of a team.
+    // The route spans have the route names. The page view records have the path (`url.path`,
+    // no query string): it has the slug of the team and the id of the page, not a secret.
     this.router.on('routeWillChange', (transition: Transition) => {
       if (!transition.to) return
       this.#endRoute?.()

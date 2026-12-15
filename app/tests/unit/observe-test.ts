@@ -105,7 +105,9 @@ module('Unit | observe', function (hooks) {
       assert.true(all.includes(`"stringValue":"${RUM_SERVICE}"`), 'service.name')
       assert.true(all.includes('"stringValue":"production"'), 'the environment')
       assert.true(all.includes('"stringValue":"r9"'), 'the release')
-      assert.true(all.includes('the page failed'), 'the error')
+      // The error goes out, with its message masked (RUM_RULES).
+      assert.true(all.includes('"stringValue":"error"'), 'the error')
+      assert.false(all.includes('the page failed'), 'the message is masked')
       for (const key of ['session.id', 'benchdog.anonymous_id', 'user.id'])
         assert.false(all.includes(`"${key}"`), `no ${key}`)
       // Spans need analytics consent: the cookieless mode sends none.
@@ -115,6 +117,26 @@ module('Unit | observe', function (hooks) {
       )
       assert.deepEqual(benchdogKeys(localStorage), [])
       assert.deepEqual(benchdogKeys(sessionStorage), [])
+    } finally {
+      rum!.stop()
+    }
+  })
+
+  test('an error report has no text of the page: the message is masked', async function (assert) {
+    const sent: Sent[] = []
+    const rum = startRum(
+      { endpoint: 'https://otel.example', environment: 'production' },
+      { transport: (path, body) => void sent.push({ path, body }), flushIntervalMs: 0 },
+    )
+    try {
+      // ProseMirror puts 50 characters of the content of a note in this message.
+      rum!.error(new RangeError('Invalid content for node paragraph: the SECRET text of a note'))
+      rum!.error(new Error('GET /api/x?token=t0k-SECRET failed'))
+      await rum!.settled()
+      rum!.flush()
+      const all = sent.map(s => s.body).join('\n')
+      assert.true(all.includes('RangeError'), 'the type of the error')
+      assert.false(all.includes('SECRET'), all)
     } finally {
       rum!.stop()
     }

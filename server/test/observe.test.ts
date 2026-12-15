@@ -55,6 +55,15 @@ describe('the Observe settings', () => {
       /KB_OTLP_ENDPOINT/,
     )
     assert.throws(() => observeSettings({ KB_OTLP_ENVIRONMENT: 'a b' }), /KB_OTLP_ENVIRONMENT/)
+    // A query string or a hash can hold a key, and the server logs the endpoint.
+    assert.throws(
+      () => observeSettings({ KB_OTLP_ENDPOINT: 'https://otel.example/?api_key=x' }),
+      /KB_OTLP_ENDPOINT/,
+    )
+    assert.throws(
+      () => observeSettings({ KB_OTLP_ENDPOINT: 'https://otel.example/#x' }),
+      /KB_OTLP_ENDPOINT/,
+    )
   })
 
   it('the release is KB_RELEASE, else the git sha of the build, else the package version', () => {
@@ -295,12 +304,17 @@ describe('a server with KB_OTLP_ENDPOINT', () => {
       code: 'oauth-code-SECRET-5e6f',
       state: 'oauth-state-SECRET-7a8b',
       body: 'The text of a comment, SECRET-9c0d',
+      ip: '203.0.113.77',
+      agent: 'agent-of-a-reader-SECRET-e1f2',
     }
     const { cookie } = await signIn(server.base, 'ana')
     await fetch(`${server.base}/api/me`, {
       headers: {
         cookie: `kb_session=${SECRETS.cookie}`,
         authorization: `Bearer ${SECRETS.bearer}`,
+        // The IP address and the user agent of a reader identify the reader.
+        'x-forwarded-for': SECRETS.ip,
+        'user-agent': SECRETS.agent,
       },
     })
     await fetch(`${server.base}/auth/github/callback?code=${SECRETS.code}&state=${SECRETS.state}`, {

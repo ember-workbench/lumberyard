@@ -29,6 +29,25 @@ export interface ObserveConfig {
 }
 
 /**
+ * The redaction rules of RUM (OBSERVE.md section 4). An error message can hold the text of a page
+ * or a note (ProseMirror puts 50 characters of the content in some messages), so the message is
+ * masked, and so is the first line of the stack (`TypeError: <message>`). The type and the frames
+ * stay. The other rules mask tokens, keys and email addresses in each value.
+ */
+export const RUM_RULES: NonNullable<RumOptions['rules']> = {
+  redact: [
+    { id: 'message', keys: ['message'], action: 'mask' },
+    { id: 'stack-message', pattern: '[A-Za-z]*(?:Error|Exception): [^\\n]*', action: 'mask' },
+    { id: 'keys', detect: ['jwt', 'api_key', 'email'], action: 'mask' },
+    {
+      id: 'query',
+      pattern: '(?:code|state|token|access_token|secret|key|password|sig|signature)=[^&#\\s"]+',
+      action: 'mask',
+    },
+  ],
+}
+
+/**
  * The consent of each reader: the cookieless mode, always. It reads and keeps no choice (no
  * storage), sends nothing to a consent log, and does not call Google Consent Mode.
  */
@@ -57,6 +76,7 @@ export function startRum(config: ObserveConfig, options: Partial<RumOptions> = {
     environment: config.environment,
     ...(config.release ? { release: config.release } : {}),
     consent: cookielessConsent(),
+    rules: RUM_RULES,
     ...options,
   })
 }

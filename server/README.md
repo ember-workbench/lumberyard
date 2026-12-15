@@ -291,8 +291,11 @@ data.
 - **Logs.** A log line in a request gets `trace_id=… span_id=…` at its end.
 - **No secrets.** A span has no header, no query string and no SQL parameter. The exporter also
   redacts each attribute and each record (`OBSERVE_RULES`): tokens, cookies, JWTs, API keys, email
-  addresses and the values of `code=`, `state=`, `token=` and similar. The text of a note or a
-  comment goes over the WebSocket, which has no span. `test/observe.test.ts` checks this.
+  addresses, the values of `code=`, `state=`, `token=`, `signature=` and similar, the IP address
+  and the user agent of the client, and the host and the user of a database. The text of a note or
+  a comment goes over the WebSocket, which has no span. In the browser, RUM masks the message of an
+  error (it can hold the text of a note), and keeps the type and the frames (`RUM_RULES`).
+  `test/observe.test.ts` and `app/tests/unit/observe-test.ts` check this.
 - **CORS.** The server has no CORS headers: the app and the API have one origin. Thus the trace
   headers (`traceparent`, `tracestate`, `baggage`) need no allow list.
 
