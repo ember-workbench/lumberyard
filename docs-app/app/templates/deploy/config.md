@@ -36,6 +36,26 @@ come from the teams of a GitHub org. See [Roles from GitHub teams](#roles-from-g
 
 The variables of the GitHub App are on the [GitHub App](github-app.md) page.
 
+## Benchdog Observe
+
+The server can send its traces and its errors to an OTel Collector of Benchdog Observe. Without
+`KB_OTLP_ENDPOINT`, the server sends nothing.
+
+| Variable              | Value                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `KB_OTLP_ENDPOINT`    | The OTLP/HTTP URL of the Collector, for example `http://collector.railway.internal:4318`. No value: no telemetry. |
+| `KB_OTLP_ENVIRONMENT` | The Benchdog environment of each record. Default `production`.                                                    |
+| `KB_RELEASE`          | The release of each record. Default: the git sha of the build (`RAILWAY_GIT_COMMIT_SHA`), else the version.       |
+
+The app sends its page views, web vitals and errors from the browser. A production build sends
+them to `https://otel.ember-workbench.dev`, but only from `https://lumberyard.ember-workbench.dev`.
+On another origin, it sends nothing. To change the URL, set `KB_RUM_ENDPOINT` when you build
+the app. To stop it, build with `KB_RUM_ENDPOINT=` (empty). The app keeps no id of the reader and
+shows no consent banner.
+
+The spans and the log lines do not have a token, a cookie, a query string or the text of a note or
+a comment.
+
 ## Roles from GitHub teams
 
 The roles of the configured tenant come from the teams of the org `KB_GITHUB_ORG`:

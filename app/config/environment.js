@@ -1,5 +1,22 @@
 'use strict'
 
+/** The public Collector of Benchdog Observe (the OTLP/HTTP endpoint of RUM). */
+const COLLECTOR = 'https://otel.ember-workbench.dev'
+/** The only origin that sends to COLLECTOR: the Ember Workbench deploy of Lumberyard. */
+const COLLECTOR_ORIGIN = 'https://lumberyard.ember-workbench.dev'
+
+/**
+ * The RUM endpoint of a build. A production build of the app sends to the public Collector, and
+ * `KB_RUM_ENDPOINT` changes it (empty: RUM is off). A test, a development run, the demo of the
+ * site and the stories page have no endpoint: they send nothing.
+ */
+function rumEndpoint(environment) {
+  if (environment !== 'production') return ''
+  if (process.env.LUMBERYARD_DEMO || process.env.JIG_BUILD) return ''
+  const given = process.env.KB_RUM_ENDPOINT
+  return (given === undefined ? COLLECTOR : given.trim()).replace(/\/+$/, '')
+}
+
 module.exports = function (environment) {
   const ENV = {
     modulePrefix: 'kb',
@@ -16,6 +33,20 @@ module.exports = function (environment) {
     // The app reads the flags from `GET /api/flags` (see app/services/flags.ts), not from the
     // Benchdog API. `live: false`: the server has no Benchdog stream.
     benchdog: { live: false },
+
+    // Benchdog Observe in the browser (app/lib/observe.ts). No endpoint: RUM is off.
+    observe: {
+      endpoint: rumEndpoint(environment),
+      // The default Collector: on the Ember Workbench deploy only. A Collector of your own
+      // (KB_RUM_ENDPOINT): on each origin.
+      origin: rumEndpoint(environment) === COLLECTOR ? COLLECTOR_ORIGIN : '',
+      environment: 'production',
+      release:
+        process.env.KB_RELEASE ||
+        process.env.RAILWAY_GIT_COMMIT_SHA ||
+        process.env.GITHUB_SHA ||
+        undefined,
+    },
 
     kb: {
       // The dev sign-in form shows only in development: the server answers `POST /auth/dev` only

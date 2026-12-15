@@ -18,3 +18,13 @@ owner is `owner`, the team `lumberyard-editors` gives `editor`, and `lumberyard-
 `member`. To give access, add the person to a team of the org. Do not add a second list of roles:
 `KB_EDITORS` is removed, and the server does not start with it. When GitHub fails, refuse (no
 role). The code is in `server/src/org-roles.ts`; a dev run and the tests use `fixedRoles`.
+
+## Observe
+
+Benchdog Observe monitors the server and the app (`server/src/observe.ts`,
+`app/app/lib/observe.ts`). Without `KB_OTLP_ENDPOINT`, the server sends no telemetry. A build of
+the app with no RUM endpoint (a test, a dev run, the demo) sends nothing. Do not put a token, a
+cookie, a secret or the text of a note or a comment in a span or a log line:
+`server/test/observe.test.ts` checks this. The app has no consent banner, so RUM stays in the
+cookieless mode, with no session replay. Do not add an id of the reader. `server/README.md` has
+the details ("Benchdog Observe").

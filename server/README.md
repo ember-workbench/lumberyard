@@ -117,6 +117,9 @@ node ../e2e/smoke.cjs
 | `KB_INDEX_RELOAD_SECONDS`                  | `300` (`10` in dev)                                  | The time between two loads of the index. `0` stops the timer.                                                                                                                                                                                                                                                                                               |
 | `KB_PR_CHECK_SECONDS`                      | `300`                                                | The time between two checks of the open pull requests. `0` stops the timer.                                                                                                                                                                                                                                                                                 |
 | `KB_PURGE_SECONDS`                         | `86400`                                              | The time between two purges of the tenants that are uninstalled for 30 days. The purge also runs at the start. `0` stops it.                                                                                                                                                                                                                                |
+| `KB_OTLP_ENDPOINT`                         | none                                                 | The OTLP/HTTP base URL of the OTel Collector of Benchdog Observe, for example `http://collector.railway.internal:4318`. Without it, the server sends no telemetry and does not load the OTel SDK. See "Benchdog Observe".                                                                                                                                   |
+| `KB_OTLP_ENVIRONMENT`                      | `production`                                         | The Benchdog environment of each span and record.                                                                                                                                                                                                                                                                                                           |
+| `KB_RELEASE`                               | the git sha, else the version                        | The release (`service.version`) of each span and record. Without it: `RAILWAY_GIT_COMMIT_SHA` (Railway sets it), else `GITHUB_SHA`, else the version in `package.json`.                                                                                                                                                                                     |
 
 Send `SIGHUP` to the process to load the index, `people.json` and the flags again at once.
 
@@ -263,6 +266,56 @@ Obey these rules:
   `Connection` headers to `/dovetail/ws`, and keep idle connections open for at least 60 seconds.
 - **Use HTTPS.** With an `https:` value in `KB_PUBLIC_URL`, the cookies get the `Secure` flag.
 
+## Benchdog Observe
+
+The server sends its traces and its backend errors to the OTel Collector of Benchdog Observe
+(`@benchdog-ts/otel`, `src/observe.ts`). The app sends its page views, web vitals and errors from
+the browser (`@benchdog-ts/rum`, `../app/app/lib/observe.ts`). The Benchdog dashboard shows the
+data.
+
+- **Off by default.** Without `KB_OTLP_ENDPOINT`, the server does not load the OTel SDK, makes no
+  exporter and sends nothing.
+- **Start order.** `src/main.ts` and `src/dev.ts` start Observe before the server modules load:
+  the instrumentation patches `http` and `pg` when they load.
+- **Service.** `service.name` is `lumberyard-server`. `deployment.environment.name` is
+  `KB_OTLP_ENVIRONMENT`. `service.version` is `KB_RELEASE`, else the git sha of the build.
+- **Spans.** Each HTTP request has a server span with its Hono route (`http.route`, for example
+  `/api/orgs/:org/flags`). The files in `/assets/` have no span. A Postgres query in a request has
+  a child span.
+- **WebSockets.** The messages of a Dovetail WebSocket make no span: the upgrade has no span, and
+  a query with no request span has no span (`requireParentSpan`). We skip them, and do not sample
+  them. A request of the Dovetail client (`GET /api/token`) has a span.
+- **Flags.** Each flag check of a request goes on its span as `feature_flag.<key>`.
+- **Errors.** An error of a request goes on its span as an exception. An error out of a request (a
+  timer, the bus) goes on a span `kb.error`. Benchdog makes an issue from each exception.
+- **Logs.** A log line in a request gets `trace_id=… span_id=…` at its end.
+- **No secrets.** A span has no header, no query string and no SQL parameter. The exporter also
+  redacts each attribute and each record (`OBSERVE_RULES`): tokens, cookies, JWTs, API keys, email
+  addresses and the values of `code=`, `state=`, `token=` and similar. The text of a note or a
+  comment goes over the WebSocket, which has no span. `test/observe.test.ts` checks this.
+- **CORS.** The server has no CORS headers: the app and the API have one origin. Thus the trace
+  headers (`traceparent`, `tracestate`, `baggage`) need no allow list.
+
+On Railway, set `KB_OTLP_ENDPOINT=http://collector.railway.internal:4318` (the private host of the
+Collector). Railway sets `RAILWAY_GIT_COMMIT_SHA`. The Collector must allow the origin of the app
+(`https://lumberyard.ember-workbench.dev`) for the RUM of the browser.
+
+The app build reads these variables:
+
+| Variable          | Default                                                  | Use                                                 |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| `KB_RUM_ENDPOINT` | `https://otel.ember-workbench.dev` in a production build | The public URL of the Collector. Empty: RUM is off. |
+| `KB_RELEASE`      | `RAILWAY_GIT_COMMIT_SHA`, else `GITHUB_SHA`, else none   | The release of the records of the app.              |
+
+The default endpoint works only on the origin `https://lumberyard.ember-workbench.dev`: an image
+that a team builds and runs on its own host sends nothing to it. With `KB_RUM_ENDPOINT`, each origin
+sends. A test, a development run, the demo of the site and the stories page have no RUM endpoint. The
+app shows no consent banner, so RUM uses the cookieless mode for each reader (signed in or not):
+page views, web vitals and errors go out with no id, and spans and events do not go out. The app
+keeps no id in a cookie or in the storage of the browser. There is no session replay. The
+same-origin requests of the app get `traceparent`, so the server span continues the trace of the
+page.
+
 ## The load test
 
 NFR-6 of the PRD: the deploy serves 50 tenants and 500 people online, and 95% of the writes take
@@ -346,27 +399,28 @@ request says so.
 
 ## Files
 
-| File                                                              | Use                                                                                                   |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/main.ts`, `src/serve.ts`, `src/dev.ts`                       | The start of the server (`pnpm start`, `pnpm dev`).                                                   |
-| `src/org-roles.ts`                                                | The roles of the configured tenant from the teams of the GitHub org (ADR-0010), and fixed dev roles.  |
-| `src/config.ts`                                                   | The environment variables.                                                                            |
-| `src/app.ts`                                                      | The routes, the Dovetail server and the timers.                                                       |
-| `src/auth.ts`                                                     | The GitHub sign-in, the session, the tokens and the access rules.                                     |
-| `src/access.ts`                                                   | The roles and the grants, and the `authorize` rule of a room.                                         |
-| `src/tenants.ts`, `src/tenant-hub.ts`                             | The tenants, their repos and memberships, and the context of each tenant (ADR-0001).                  |
-| `src/webhook.ts`                                                  | `POST /api/github/webhook`: the installs of the Lumberyard GitHub App.                                |
-| `src/github-app.ts`, `src/memberships.ts`                         | The GitHub App (its JWT and install tokens) and the roles from GitHub, checked each 10 minutes.       |
-| `src/tenant-index.ts`, `src/repo-index.ts`, `src/tarball.ts`      | The index of each installed tenant: the repos from their tarballs, and the tree of `skillsaw tree`.   |
-| `src/writes.ts`                                                   | `handleWrite`: the rules of each record, and the notifications.                                       |
-| `src/anchor.ts`, `src/page-text.ts`, `src/reanchor.ts`            | The anchors of the threads.                                                                           |
-| `src/index-source.ts`, `src/base.ts`                              | `index.json`, the pages with their base, and the files route, with the host allow-list and the cache. |
-| `src/api-tokens.ts`, `src/token.ts`                               | The read-only API tokens of the agents, and `pnpm token`.                                             |
-| `src/mime.ts`                                                     | The content types of the served files.                                                                |
-| `src/db.ts`, `src/migrations.ts`, `src/repos.ts`, `src/stores.ts` | The tables, and the Dovetail stores on them.                                                          |
-| `src/publish.ts`, `src/note-page.ts`, `src/github.ts`             | The publish of a note.                                                                                |
-| `src/flags.ts`                                                    | `GET /api/flags`, with the Benchdog evaluator.                                                        |
-| `src/load.ts`, `src/load-cli.ts`                                  | The test tenants and the clients of the load test (`pnpm load`).                                      |
-| `src/bus.ts`                                                      | The bus between the instances, on Postgres LISTEN/NOTIFY (ADR-0007).                                  |
-| `src/vercel.ts`, `scripts/vercel-build.mjs`                       | The Vercel Function, and the build of `.vercel/output`.                                               |
-| `src/static.ts`                                                   | The built app.                                                                                        |
+| File                                                              | Use                                                                                                                                          |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`, `src/serve.ts`, `src/dev.ts`                       | The start of the server (`pnpm start`, `pnpm dev`).                                                                                          |
+| `src/org-roles.ts`                                                | The roles of the configured tenant from the teams of the GitHub org (ADR-0010), and fixed dev roles.                                         |
+| `src/config.ts`                                                   | The environment variables.                                                                                                                   |
+| `src/app.ts`                                                      | The routes, the Dovetail server and the timers.                                                                                              |
+| `src/auth.ts`                                                     | The GitHub sign-in, the session, the tokens and the access rules.                                                                            |
+| `src/access.ts`                                                   | The roles and the grants, and the `authorize` rule of a room.                                                                                |
+| `src/tenants.ts`, `src/tenant-hub.ts`                             | The tenants, their repos and memberships, and the context of each tenant (ADR-0001).                                                         |
+| `src/webhook.ts`                                                  | `POST /api/github/webhook`: the installs of the Lumberyard GitHub App.                                                                       |
+| `src/github-app.ts`, `src/memberships.ts`                         | The GitHub App (its JWT and install tokens) and the roles from GitHub, checked each 10 minutes.                                              |
+| `src/tenant-index.ts`, `src/repo-index.ts`, `src/tarball.ts`      | The index of each installed tenant: the repos from their tarballs, and the tree of `skillsaw tree`.                                          |
+| `src/writes.ts`                                                   | `handleWrite`: the rules of each record, and the notifications.                                                                              |
+| `src/anchor.ts`, `src/page-text.ts`, `src/reanchor.ts`            | The anchors of the threads.                                                                                                                  |
+| `src/index-source.ts`, `src/base.ts`                              | `index.json`, the pages with their base, and the files route, with the host allow-list and the cache.                                        |
+| `src/api-tokens.ts`, `src/token.ts`                               | The read-only API tokens of the agents, and `pnpm token`.                                                                                    |
+| `src/mime.ts`                                                     | The content types of the served files.                                                                                                       |
+| `src/db.ts`, `src/migrations.ts`, `src/repos.ts`, `src/stores.ts` | The tables, and the Dovetail stores on them.                                                                                                 |
+| `src/publish.ts`, `src/note-page.ts`, `src/github.ts`             | The publish of a note.                                                                                                                       |
+| `src/flags.ts`                                                    | `GET /api/flags`, with the Benchdog evaluator.                                                                                               |
+| `src/load.ts`, `src/load-cli.ts`                                  | The test tenants and the clients of the load test (`pnpm load`).                                                                             |
+| `src/bus.ts`                                                      | The bus between the instances, on Postgres LISTEN/NOTIFY (ADR-0007).                                                                         |
+| `src/observe.ts`                                                  | Benchdog Observe: the spans of the requests and of their queries, the flag checks, the errors as issues, and the trace ids in the log lines. |
+| `src/vercel.ts`, `scripts/vercel-build.mjs`                       | The Vercel Function, and the build of `.vercel/output`.                                                                                      |
+| `src/static.ts`                                                   | The built app.                                                                                                                               |
