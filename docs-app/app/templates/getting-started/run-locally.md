@@ -14,7 +14,8 @@ pnpm dev
 
 - The index is the test fixture (`server/test/fixtures/index.json`), with two pages.
 - The database is PGlite in memory. Set `KB_DATA_DIR` to keep the data between runs.
-- The dev sign-in is on (`KB_DEV_LOGIN=1`). The editors are `ana` and `bo`.
+- The dev sign-in is on (`KB_DEV_LOGIN=1`). The roles are fixed: `ana` and `bo` are editors,
+  and `cy` is a member. A dev run does not read GitHub.
 - The flag `kb.editing` is on for the editors, so they can write notes.
 - A publish answers 503. To publish from a dev run, set `KB_DEV_GITHUB_TOKEN`.
 - The server restarts when you change a file.

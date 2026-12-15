@@ -1,7 +1,8 @@
 # GitHub App
 
 Lumberyard has its own GitHub App (ADR-0003). The app signs in the users, gives the roles of the
-installed tenants, and sends the install and push events to the webhook.
+installed tenants and of the configured tenant, and sends the install and push events to the
+webhook.
 
 For your own deploy (see [Docker](docker.md)), make a GitHub App of your own with these steps. Use
 the URL of your deploy as `KB_PUBLIC_URL`.
@@ -11,9 +12,11 @@ the URL of your deploy as `KB_PUBLIC_URL`.
 1. Make a GitHub App. The app of the Ember Workbench deploy is named Lumberyard.
 2. Give it the repository permissions Contents (read) and Metadata (read).
 3. Give it the organization permission Members (read). The roles need it.
-4. Subscribe it to the `Push` and `Repository` events.
-5. Set its callback URL to `<KB_PUBLIC_URL>/auth/github/callback`.
-6. Set its webhook URL to `<KB_PUBLIC_URL>/api/github/webhook`, with a webhook secret.
+4. Install it on the org `KB_GITHUB_ORG`. The roles of the configured tenant come from the teams
+   of that org. See [Config and secrets](config.md#roles-from-github-teams).
+5. Subscribe it to the `Push` and `Repository` events.
+6. Set its callback URL to `<KB_PUBLIC_URL>/auth/github/callback`.
+7. Set its webhook URL to `<KB_PUBLIC_URL>/api/github/webhook`, with a webhook secret.
 
 GitHub sends the `installation` and `installation_repositories` events with no subscription.
 
@@ -30,11 +33,20 @@ GitHub sends the `installation` and `installation_repositories` events with no s
 
 ## The publish token
 
-The app does not write. A publish of a note writes with `GITHUB_TOKEN`. Make a fine-grained
-token with these permissions on the repo of each project and on the Workbench repo:
+A publish of a note writes with `GITHUB_TOKEN` when it is set. Make a fine-grained token with
+these permissions on the repo of each project and on the Workbench repo:
 
 - Contents (read and write).
 - Pull requests (read and write).
+
+With no `GITHUB_TOKEN`, a publish uses a token of the app. The token is for one repo, with only
+Contents (write) and Pull requests (write). Only the repos of `KB_GITHUB_ORG` and of the owner of
+`KB_WORKBENCH_REPO` get it. For this, give the app these two repository permissions, and install
+it on each repo that a publish writes to.
+
+Caution: a permission of a GitHub App is for each install. When you give the app write
+permissions, each team that installs the app gives Lumberyard write access to its repos. If you
+do not want this, keep the app read-only and set `GITHUB_TOKEN`.
 
 ## The webhook
 

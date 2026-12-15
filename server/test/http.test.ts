@@ -500,14 +500,10 @@ describe('readConfig', () => {
 
   it('has defaults, and warns about what is missing', () => {
     const warnings: string[] = []
-    const config = readConfig(
-      { KB_INDEX: 'index.json', KB_EDITORS: ' Ana, ,BO ' },
-      w => void warnings.push(w),
-    )
+    const config = readConfig({ KB_INDEX: 'index.json' }, w => void warnings.push(w))
     assert.equal(config.port, 8787)
     assert.equal(config.host, '0.0.0.0')
     assert.equal(config.secret.length >= 32, true)
-    assert.deepEqual([...config.editors], ['ana', 'bo'])
     assert.equal(config.workbenchRepo, 'joegaudet/joegaudet.github.io')
     assert.equal(config.workbenchDir, '')
     assert.equal(config.indexReloadSeconds, 300)

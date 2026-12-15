@@ -41,7 +41,9 @@ import { CONFIGURED_TENANT, TenantHub, splitRoom } from './tenant-hub.ts'
 import type { TenantContext } from './tenant-hub.ts'
 import { TenantStore } from './tenants.ts'
 import { GitHubWebhook, PURGE_DAYS } from './webhook.ts'
-import { GitHubApp } from './github-app.ts'
+import { GitHubApp, publishToken } from './github-app.ts'
+import { orgTeamRoles } from './org-roles.ts'
+import type { RoleSource } from './org-roles.ts'
 import { Memberships } from './memberships.ts'
 import { TenantIndexer } from './tenant-index.ts'
 import { THREAD_STATES } from './types.ts'
@@ -70,7 +72,20 @@ export interface KbOptions {
   waitUntil?: (work: Promise<unknown>) => void
   /** Opens the pool of a team database (ADR-0008). Tests give PGlite. Default: Postgres. */
   connectTeamDatabase?: (url: string, max: number) => Db
+  /**
+   * The roles of the configured tenant. Default: the teams of the GitHub org (ADR-0010), with the
+   * GitHub App; null with no app. A dev run and the tests give fixed roles.
+   */
+  roles?: RoleSource | null
+  /**
+   * False: a publish never uses a token of the GitHub App, only GITHUB_TOKEN. A dev run gives
+   * false, so it cannot open a real pull request by mistake. Default: true.
+   */
+  appPublish?: boolean
 }
+
+/** The owner of a repo `owner/name`. */
+const ownerOf = (repo: string): string => repo.split('/')[0] ?? repo
 
 /** A message of the bus of Lumberyard. `from` is the instance that sent it. */
 /** The fixture folder of the seed routes, when KB_LOAD_FIXTURES is not set. */
@@ -193,10 +208,34 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const users = new Repos(db)
   const store = new TenantStore(db)
   await store.ensureConfigured(CONFIGURED_TENANT, config.tenant, config.tenant)
-  const access = new Access({ editors: config.editors, publicComments: config.publicComments })
   const githubApp = config.githubApp
     ? new GitHubApp({ ...config.githubApp, fetch: options.fetch, api: options.githubApi })
     : null
+  // ADR-0010: the roles of the configured tenant come from the teams of the GitHub org, with a
+  // token of the install of the app there. With no app, nobody has a role there.
+  const roles =
+    options.roles !== undefined
+      ? options.roles
+      : githubApp
+        ? orgTeamRoles({
+            org: config.githubOrg,
+            teamPrefix: config.teamPrefix,
+            token: () => githubApp.orgToken(config.githubOrg),
+            fetch: options.fetch,
+            api: options.githubApi,
+          })
+        : null
+  const access = new Access({ roles, publicComments: config.publicComments, onError })
+  // A publish writes with GITHUB_TOKEN. Without it, with a token of the app for each repo.
+  const publishGitHub: GitHub | null = config.githubToken
+    ? new GitHub({ token: config.githubToken, fetch: options.fetch, api: options.githubApi })
+    : githubApp && options.appPublish !== false
+      ? new GitHub({
+          token: publishToken(githubApp, [config.githubOrg, ownerOf(config.workbenchRepo)]),
+          fetch: options.fetch,
+          api: options.githubApi,
+        })
+      : null
   const memberships = new Memberships({ store, app: githubApp, onError })
   // The index of each installed tenant comes from its repos (WI-4). After a refresh, each loaded
   // context of the tenant loads its index again and checks the anchors of the changed pages.
@@ -238,9 +277,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       access,
       index,
       people: () => people,
-      github: config.githubToken
-        ? new GitHub({ token: config.githubToken, fetch: options.fetch, api: options.githubApi })
-        : null,
+      github: publishGitHub,
       workbenchRepo: config.workbenchRepo,
       workbenchDir: config.workbenchDir,
     },
@@ -259,7 +296,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       record: RecordSetting
     }[]
   > {
-    const configured = access.grant(user)
+    const configured = await access.grant(user)
     const homeTenant = (await store.byId(home.tenant.id)) ?? home.tenant
     const list = [
       {
@@ -285,7 +322,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     return list
   }
   const meta = async (user: KbUser) => ({
-    editor: access.isEditor(user),
+    editor: await access.isEditor(user),
     tenants: await tenantsOf(user),
     // The link that installs the Lumberyard GitHub App on a new account.
     install: githubApp?.installUrl ?? null,

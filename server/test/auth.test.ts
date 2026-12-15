@@ -14,6 +14,7 @@ import {
 } from '../src/auth.ts'
 import type { AuthOptions } from '../src/auth.ts'
 import type { Db } from '../src/db.ts'
+import { fixedRoles } from '../src/org-roles.ts'
 import { Repos } from '../src/repos.ts'
 import type { KbUser } from '../src/types.ts'
 import { FakeGitHub } from './fake-github.ts'
@@ -54,8 +55,8 @@ describe('Signer', () => {
 
 describe('Access', () => {
   const user = (login: string): KbUser => ({ id: `gh:${login}`, login, name: login, avatarUrl: '' })
-  const closed = new Access({ editors: new Set(['Ana']), publicComments: false })
-  const open = new Access({ editors: new Set(['ana']), publicComments: true })
+  const closed = new Access({ roles: fixedRoles({ Ana: 'editor' }), publicComments: false })
+  const open = new Access({ roles: fixedRoles({ ana: 'editor' }), publicComments: true })
   const ana = user('ANA')
   const zed = user('zed')
 
@@ -70,42 +71,42 @@ describe('Access', () => {
     assert.ok(!isKbRoom('other'))
   })
 
-  it('lets an editor join and write each room, in any case of the login', () => {
-    assert.ok(closed.isEditor(ana))
+  it('lets an editor join and write each room, in any case of the login', async () => {
+    assert.ok(await closed.isEditor(ana))
     for (const room of ['kb', 'page:p', DOC])
       for (const action of ['join', 'write'] as const)
-        assert.equal(closed.authorize(ana, room, action), true)
-    assert.equal(closed.authorize(ana, 'other', 'join'), false)
+        assert.equal(await closed.authorize(ana, room, action), true)
+    assert.equal(await closed.authorize(ana, 'other', 'join'), false)
     assert.equal(
-      closed.authorize(ana, 'user:gh:zed', 'join'),
+      await closed.authorize(ana, 'user:gh:zed', 'join'),
       false,
       'not the room of another user',
     )
   })
 
-  it('lets each user join only the own user room, when the comments are not public', () => {
-    assert.equal(closed.authorize(zed, 'user:gh:zed', 'join'), true)
+  it('lets each user join only the own user room, when the comments are not public', async () => {
+    assert.equal(await closed.authorize(zed, 'user:gh:zed', 'join'), true)
     for (const room of ['kb', 'page:p', DOC])
-      assert.equal(closed.authorize(zed, room, 'join'), false)
-    assert.equal(closed.authorize(null, 'kb', 'join'), false)
-    assert.equal(closed.canRead(zed), false)
-    assert.equal(closed.canRead(ana), true)
-    assert.equal(closed.canRead(null), false)
+      assert.equal(await closed.authorize(zed, room, 'join'), false)
+    assert.equal(await closed.authorize(null, 'kb', 'join'), false)
+    assert.equal(await closed.canRead(zed), false)
+    assert.equal(await closed.canRead(ana), true)
+    assert.equal(await closed.canRead(null), false)
   })
 
-  it('lets a signed-in user read kb and the pages with public comments, but not write or open notes', () => {
-    assert.equal(open.canRead(zed), true)
-    assert.equal(open.authorize(zed, 'kb', 'join'), true)
-    assert.equal(open.authorize(zed, 'page:p', 'join'), true)
-    assert.equal(open.authorize(zed, 'page:p', 'write'), false)
-    assert.equal(open.authorize(zed, DOC, 'join'), false)
-    assert.equal(open.authorize(null, 'page:p', 'join'), false)
+  it('lets a signed-in user read kb and the pages with public comments, but not write or open notes', async () => {
+    assert.equal(await open.canRead(zed), true)
+    assert.equal(await open.authorize(zed, 'kb', 'join'), true)
+    assert.equal(await open.authorize(zed, 'page:p', 'join'), true)
+    assert.equal(await open.authorize(zed, 'page:p', 'write'), false)
+    assert.equal(await open.authorize(zed, DOC, 'join'), false)
+    assert.equal(await open.authorize(null, 'page:p', 'join'), false)
   })
 
-  it('refuses all writes with no editors', () => {
-    const none = new Access({ editors: new Set(), publicComments: true })
-    assert.equal(none.authorize(ana, 'page:p', 'write'), false)
-    assert.equal(none.isEditor(ana), false)
+  it('refuses all writes with no role source', async () => {
+    const none = new Access({ roles: null, publicComments: true })
+    assert.equal(await none.authorize(ana, 'page:p', 'write'), false)
+    assert.equal(await none.isEditor(ana), false)
   })
 })
 
@@ -151,7 +152,10 @@ describe('Auth', () => {
       signer: new Signer(SECRET),
       repos,
       meta: async user => ({
-        editor: new Access({ editors: new Set(['ana']), publicComments: false }).isEditor(user),
+        editor: await new Access({
+          roles: fixedRoles({ ana: 'editor' }),
+          publicComments: false,
+        }).isEditor(user),
       }),
       publicUrl: 'https://kb.example',
       github: { clientId: 'client-1', clientSecret: 'secret-1' },

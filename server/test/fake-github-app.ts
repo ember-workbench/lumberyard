@@ -98,6 +98,16 @@ export class FakeAppGitHub {
   readonly installs = new Map<string, number[]>()
   /** `<org>/<login>` to a membership. */
   readonly orgs = new Map<string, { role: 'admin' | 'member'; state: 'active' | 'pending' }>()
+  /** `<org>/<team slug>/<login>` to the state of a team membership. */
+  readonly teams = new Map<string, 'active' | 'pending'>()
+  /** The login of an organization (any case) to the id of the install of the app on it. */
+  readonly orgInstalls = new Map<string, number>()
+  /** `<owner>/<repo>` (any case) to the id of the install of the app that has the repo. */
+  readonly repoInstalls = new Map<string, number>()
+  /** The body of each request for an install token: the repos and the permissions. */
+  readonly tokenRequests: { installationId: number; body: Record<string, unknown> | null }[] = []
+  /** Each install token that the fake gave, to the body of its request. */
+  readonly tokenScopes = new Map<string, Record<string, unknown> | null>()
   /** `<owner>/<repo>/<login>` to a permission. A missing one is `defaultPermission`. */
   readonly permissions = new Map<string, string>()
   /** `read`, as on a public repo, or `none`, as on a private repo with no access. */
@@ -174,13 +184,24 @@ export class FakeAppGitHub {
     if (m && method === 'POST') {
       if (!this.#validJwt(auth)) return json({ message: 'bad JWT' }, 401)
       this.tokens++
-      return json(
-        {
-          token: `ghs_${m[1]}_${this.tokens}`,
-          expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-        },
-        201,
-      )
+      const body =
+        typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : null
+      this.tokenRequests.push({ installationId: Number(m[1]), body })
+      const token = `ghs_${m[1]}_${this.tokens}`
+      this.tokenScopes.set(token, body)
+      return json({ token, expires_at: new Date(Date.now() + 3_600_000).toISOString() }, 201)
+    }
+    m = /^\/orgs\/([^/]+)\/installation$/.exec(path)
+    if (m?.[1] && method === 'GET') {
+      if (!this.#validJwt(auth)) return json({ message: 'bad JWT' }, 401)
+      const id = this.orgInstalls.get(m[1].toLowerCase())
+      return id === undefined ? json({ message: 'Not Found' }, 404) : json({ id })
+    }
+    m = /^\/repos\/([^/]+\/[^/]+)\/installation$/.exec(path)
+    if (m?.[1] && method === 'GET') {
+      if (!this.#validJwt(auth)) return json({ message: 'bad JWT' }, 401)
+      const id = this.repoInstalls.get(m[1].toLowerCase())
+      return id === undefined ? json({ message: 'Not Found' }, 404) : json({ id })
     }
     if (path === '/user/installations') {
       const ids = this.installs.get(auth) ?? []
@@ -191,6 +212,11 @@ export class FakeAppGitHub {
     if (m) {
       const found = this.orgs.get(`${m[1]}/${m[2]}`)
       return found ? json(found) : json({ message: 'Not Found' }, 404)
+    }
+    m = /^\/orgs\/([^/]+)\/teams\/([^/]+)\/memberships\/([^/]+)$/.exec(path)
+    if (m) {
+      const state = this.teams.get(`${m[1]}/${m[2]}/${m[3]}`)
+      return state ? json({ role: 'member', state }) : json({ message: 'Not Found' }, 404)
     }
     m = /^\/repos\/([^/]+\/[^/]+)\/collaborators\/([^/]+)\/permission$/.exec(path)
     if (m)

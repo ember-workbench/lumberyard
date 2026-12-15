@@ -93,8 +93,8 @@ A tenant is one team (ADR-0001). Each tenant has a slug: the GitHub login of its
 lower case. The slug is the URL segment and the room prefix.
 
 - The configured tenant has the id `ember-workbench`. Its slug is `KB_TENANT` (default
-  `ember-workbench`), and its index is `KB_INDEX`. `KB_EDITORS` are its editors, and its pages
-  are public.
+  `ember-workbench`), and its index is `KB_INDEX`. Its roles come from the teams of the GitHub
+  org `KB_GITHUB_ORG` (ADR-0010), and its pages are public.
 - An install of the Lumberyard GitHub App makes an installed tenant, with the id
   `gh-<account id>`. A user has a role in it: `owner`, `editor` or `member`. Its pages are public
   only when the owner leaves them public and each repo of the install is public.
@@ -218,8 +218,24 @@ the deliveries after 30 days.
     their tenants at once. A tenant that the user cannot see any more goes from the list.
   - With no GitHub App, the roles come from the memberships table only. The install webhook
     makes the person who installs the app the owner.
-- `KB_EDITORS` is a comma list of GitHub logins: the editors of the configured tenant. An empty
-  list refuses all writes there.
+- The role of a user in the configured tenant comes from the teams of the GitHub org
+  `KB_GITHUB_ORG` (default `Ember-Workbench`), with `githubOrgRoles` of `@benchdog-ts/authz`
+  (ADR-0010). The team slugs start with `KB_TEAM_PREFIX` (default `lumberyard-`):
+  - `owner`: an owner of the org.
+  - `editor`: an active member of the team `<prefix>editors`.
+  - `member`: an active member of the team `<prefix>viewers`.
+  - A person in two teams gets the higher role. A person in no team (or with a pending
+    invitation) gets no role, and can read the public pages only.
+  - The server reads the teams with a token of the install of the GitHub App on the org, with
+    only the permission Members (read). It keeps a role for 5 minutes at most. So the removal of
+    a person from a team ends the access in 5 minutes or less.
+  - When GitHub fails (or the token fails), the user gets no role: no write, and no old role.
+    The pages stay public.
+  - Only a user that signed in with GitHub (`gh:<numeric id>`) is checked. A dev user gets no
+    role from GitHub. A dev run (`pnpm dev`) gives fixed roles: `ana` and `bo` are editors, and
+    `cy` is a member.
+  - With no GitHub App, nobody has a role in the configured tenant.
+  - `KB_EDITORS` is removed. The server does not start when it is set.
 - Reading the comments needs an editor too, unless `KB_PUBLIC_COMMENTS=1`. The pages and the
   index are public, as on the static site.
 - `KB_DEV_LOGIN=1` adds `POST /auth/dev` with `{ "login": "…" }`, for local runs and tests. Never
@@ -470,9 +486,16 @@ at its join, and loads its rooms again.
    `dd[data-meta=owner]`, `dd[data-meta=date]`, a `p.lead`, the body as `section`s with ids, a
    `#changelog`, and `<meta name="note:source" content="kb:doc:<id>">`.
 3. Write `docs/notes/<yyyy-mm-dd>-<slug>/index.html` on a new branch of the repo of the project,
-   and open a pull request (GitHub REST, `GITHUB_TOKEN`). The publish state is `open`, then
-   `merged` or `failed`. For the project `workbench`, the repo is `KB_WORKBENCH_REPO` and
-   `KB_WORKBENCH_DIR` goes before `docs/`.
+   and open a pull request (GitHub REST). The publish state is `open`, then `merged` or `failed`.
+   For the project `workbench`, the repo is `KB_WORKBENCH_REPO` and `KB_WORKBENCH_DIR` goes
+   before `docs/`. The token:
+   - `GITHUB_TOKEN`, when it is set.
+   - Else a token of the GitHub App for the install that has the repo, for that one repo, with
+     only Contents (write) and Pull requests (write). Only the repos of `KB_GITHUB_ORG` and of the
+     owner of `KB_WORKBENCH_REPO` can get this token. A publish to another repo fails. The app
+     must have these permissions; else the publish fails with the error of GitHub.
+   - With no `GITHUB_TOKEN` and no GitHub App, a publish answers 503. A dev run never uses the
+     app for a publish.
 4. The server never writes over a change in git. When a pull request of the note is open, a new
    publish writes to its branch, and stops with `failed` when the file on that branch is not the
    last file that it wrote. Else, it compares the file on the base branch with the `hash` of the
