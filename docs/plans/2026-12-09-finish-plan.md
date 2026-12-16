@@ -9,7 +9,7 @@ from a green `main`.
 
 ## Rules
 
-- Write all text in ASD-STE100 (see `CLAUDE.md`). Write the test first for each change of
+- Write all text in ASD-STE100 (see `AGENTS.md`). Write the test first for each change of
   behavior (red, then green).
 - The gate is the "The gate" section of `CONTRIBUTING.md`. Use Node 24. Run all of it before
   each push: `pnpm format:check`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`,
