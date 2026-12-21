@@ -109,7 +109,7 @@ export function fixtureIndex(): KbIndex {
     projects: [
       {
         slug: 'millwork',
-        repo: 'joegaudet/millwork',
+        repo: 'ember-workbench/millwork',
         name: 'Millwork',
         docs: 'https://example.com/millwork/',
         pagesUrl: 'https://example.com/millwork/docs/',
@@ -126,7 +126,7 @@ export function fixtureIndex(): KbIndex {
       },
       {
         slug: 'dovetail',
-        repo: 'joegaudet/dovetail',
+        repo: 'ember-workbench/dovetail',
         name: 'Dovetail',
         docs: 'https://example.com/dovetail/',
         pagesUrl: 'https://example.com/dovetail/docs/',
