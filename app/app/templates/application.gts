@@ -7,7 +7,6 @@ import { on } from '@ember/modifier'
 import { AppShell, Button, Icon } from '@ember-joinery/ember'
 import { PANEL_LEFT } from 'kb/lib/icons'
 import { NARROW, SHORTCUT } from 'kb/services/layout'
-import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
 import WorkspaceSidebar from 'kb/components/workspace-sidebar'
 import DemoNotice from 'kb/components/demo-notice'
@@ -24,7 +23,7 @@ export default class ApplicationTemplate extends Component {
 
   /** The data attributes of the shell in the workspace: narrow, and the open drawer. */
   get narrow(): '' | undefined {
-    return this.flags.viewerV2 && this.layout.narrow ? '' : undefined
+    return this.layout.narrow ? '' : undefined
   }
 
   get drawer(): string | undefined {
@@ -93,17 +92,16 @@ export default class ApplicationTemplate extends Component {
     if (changes.every(change => typeof change === 'string')) restyle()
   })
 
-  /** With the flag `kb.viewer-v2`: the livery marks on `<html>`, and the shortcuts. */
+  /** The livery marks on `<html>`, and the shortcuts of the workspace. */
   workspace = modifier(() => this.layout.start(document.documentElement))
 
   <template>
     <DemoNotice />
-    {{#if this.flags.viewerV2}}
-      <span hidden {{this.workspace}}></span>
-    {{/if}}
-    {{#if this.flags.viewerV2}}
-      <span hidden {{this.restyleHighlights this.livery.css this.layout.theme}}></span>
-    {{/if}}
+
+    <span hidden {{this.workspace}}></span>
+
+    <span hidden {{this.restyleHighlights this.livery.css this.layout.theme}}></span>
+
     {{#if this.livery.css}}
       {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}
       <style data-kb-livery>{{this.livery.css}}</style>
@@ -115,52 +113,48 @@ export default class ApplicationTemplate extends Component {
       class='kb-shell'
       data-narrow={{this.narrow}}
       data-drawer={{this.drawer}}
-      data-test-workspace={{if this.flags.viewerV2 'true'}}
+      data-test-workspace='true'
       as |shell|
     >
-      {{#if this.flags.viewerV2}}
-        <span hidden {{this.watchWidth}}></span>
-        <shell.Sidebar @label='Team' id='kb-sidebar' class='kb-sidebar'>
-          <WorkspaceSidebar />
-        </shell.Sidebar>
-      {{else}}
-        <shell.Header class='kb-bar'>
-          <AppHeader />
-        </shell.Header>
-      {{/if}}
+
+      <span hidden {{this.watchWidth}}></span>
+      <shell.Sidebar @label='Team' id='kb-sidebar' class='kb-sidebar'>
+        <WorkspaceSidebar />
+      </shell.Sidebar>
+
       <shell.Main class='kb-main'>
-        {{#if this.flags.viewerV2}}
-          {{! Less than 768px wide, the sidebar is a drawer: this button opens it. }}
-          <div class='kb-menu-bar'>
-            <Button
-              @variant='ghost'
-              @size='icon'
-              class='kb-menu'
-              aria-controls='kb-sidebar'
-              aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
-              aria-label='Sidebar'
-              aria-keyshortcuts='Control+B Meta+B'
-              title={{this.sidebarTitle}}
-              data-test-menu
-              {{on 'click' this.layout.toggleSidebar}}
-            >
-              <Icon @icon={{PANEL_LEFT}} @size={{16}} />
-            </Button>
-          </div>
-        {{/if}}
+
+        {{! Less than 768px wide, the sidebar is a drawer: this button opens it. }}
+        <div class='kb-menu-bar'>
+          <Button
+            @variant='ghost'
+            @size='icon'
+            class='kb-menu'
+            aria-controls='kb-sidebar'
+            aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
+            aria-label='Sidebar'
+            aria-keyshortcuts='Control+B Meta+B'
+            title={{this.sidebarTitle}}
+            data-test-menu
+            {{on 'click' this.layout.toggleSidebar}}
+          >
+            <Icon @icon={{PANEL_LEFT}} @size={{16}} />
+          </Button>
+        </div>
+
         {{outlet}}
       </shell.Main>
-      {{#if this.flags.viewerV2}}
-        {{#if this.onPage}}
-          <shell.Aside
-            @label='Side panel'
-            id='kb-inspector'
-            class='kb-aside'
-            data-state={{if this.layout.inspectorShown 'open' 'closed'}}
-            {{this.inspectorHost}}
-          />
-        {{/if}}
+
+      {{#if this.onPage}}
+        <shell.Aside
+          @label='Side panel'
+          id='kb-inspector'
+          class='kb-aside'
+          data-state={{if this.layout.inspectorShown 'open' 'closed'}}
+          {{this.inspectorHost}}
+        />
       {{/if}}
+
       {{! It is fixed, out of the grid of the shell. }}
       {{#if this.drawer}}
         {{! A click out of the drawer closes it. Esc closes it too (LayoutService). }}

@@ -228,7 +228,7 @@ export default class PageReader extends Component<PageReaderSignature> {
     this.draft = { anchor, range: this.selected.range }
     this.selected = null
     // In the workspace, the form is in the Comments tab of the inspector: show it.
-    if (this.flags.viewerV2) this.panes.openComments()
+    this.panes.openComments()
   }
 
   cancelDraft = (): void => {
@@ -273,7 +273,7 @@ export default class PageReader extends Component<PageReaderSignature> {
     })
     if (!hit) return
     this.setFocus(hit.thread.id)
-    if (this.flags.viewerV2) this.panes.openComments()
+    this.panes.openComments()
   }
 
   /** Listens to the page in the frame: the selection, the clicks, the scroll. */
@@ -286,7 +286,7 @@ export default class PageReader extends Component<PageReaderSignature> {
       this.layout++
     }
     // The shortcuts of the workspace also work when the focus is in the page.
-    const onKey = this.flags.viewerV2 ? this.panes.onKey : null
+    const onKey = this.panes.onKey
     doc.addEventListener('selectionchange', onSelection)
     doc.addEventListener('click', onClick)
     if (onKey) doc.addEventListener('keydown', onKey)
@@ -388,27 +388,23 @@ export default class PageReader extends Component<PageReaderSignature> {
             {{this.reveal @thread this.placed}}
           ></span>
         </PageFrame>
-        {{#unless this.flags.viewerV2}}
-          {{#if this.flags.comments}}
-            <Margin />
-          {{/if}}
-        {{/unless}}
+
       </div>
       {{! In the workspace, the margin is in the Comments tab of the inspector, in the Aside region. }}
-      {{#if this.flags.viewerV2}}
-        {{#if this.panes.inspectorHost}}
-          {{#in-element this.panes.inspectorHost insertBefore=null}}
-            <Inspector
-              @page={{@page}}
-              @section={{@section}}
-              @onSection={{@onSection}}
-              @commentCount={{if this.flags.comments this.openCount null}}
-            >
-              <Margin />
-            </Inspector>
-          {{/in-element}}
-        {{/if}}
+
+      {{#if this.panes.inspectorHost}}
+        {{#in-element this.panes.inspectorHost insertBefore=null}}
+          <Inspector
+            @page={{@page}}
+            @section={{@section}}
+            @onSection={{@onSection}}
+            @commentCount={{if this.flags.comments this.openCount null}}
+          >
+            <Margin />
+          </Inspector>
+        {{/in-element}}
       {{/if}}
+
     {{/let}}
   </template>
 }

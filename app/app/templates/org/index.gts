@@ -1,7 +1,6 @@
 import { service } from '@ember/service'
 import Component from '@glimmer/component'
 import { Alert } from '@ember-joinery/ember'
-import PageTree from 'kb/components/page-tree'
 import PageSearch from 'kb/components/page-search'
 import FeatureOff from 'kb/components/feature-off'
 import { currentOrg } from 'kb/lib/org'
@@ -66,25 +65,23 @@ export default class OrgIndexTemplate extends Component {
           </Alert>
         {{else}}
           <PageSearch />
-          {{#if this.flags.viewerV2}}
-            {{! The tree is in the sidebar of the workspace (FR-8). }}
-            <section class='kb-recent' aria-labelledby='kb-recent-title' data-test-recent-changes>
-              <h2 id='kb-recent-title' class='kb-recent-title'>Recent changes</h2>
-              <ul class='kb-recent-list'>
-                {{#each this.recent as |item|}}
-                  <li class='kb-recent-item' data-test-recent-change>
-                    <LinkTo @route='page' @model={{item.id}}>{{item.title}}</LinkTo>
-                    <span>{{item.change}}</span>
-                    <span class='kb-muted'>{{item.author}}, {{item.date}}</span>
-                  </li>
-                {{else}}
-                  <li class='kb-muted'>No change yet.</li>
-                {{/each}}
-              </ul>
-            </section>
-          {{else}}
-            <PageTree />
-          {{/if}}
+
+          {{! The tree is in the sidebar of the workspace (FR-8). }}
+          <section class='kb-recent' aria-labelledby='kb-recent-title' data-test-recent-changes>
+            <h2 id='kb-recent-title' class='kb-recent-title'>Recent changes</h2>
+            <ul class='kb-recent-list'>
+              {{#each this.recent as |item|}}
+                <li class='kb-recent-item' data-test-recent-change>
+                  <LinkTo @route='page' @model={{item.id}}>{{item.title}}</LinkTo>
+                  <span>{{item.change}}</span>
+                  <span class='kb-muted'>{{item.author}}, {{item.date}}</span>
+                </li>
+              {{else}}
+                <li class='kb-muted'>No change yet.</li>
+              {{/each}}
+            </ul>
+          </section>
+
         {{/if}}
       {{/if}}
     </div>

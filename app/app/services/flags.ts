@@ -12,9 +12,7 @@ import type ApiService from './api.ts'
 export const flags = defineFlags({
   'kb.comments': { type: 'boolean' },
   'kb.editing': { type: 'boolean' },
-  // The workspace of the re-skin: the sidebar, the toolbar, the inspector and the livery.
-  'kb.viewer-v2': { type: 'boolean' },
-  // The team livery in the workspace and in the pages of the frame. It needs `kb.viewer-v2`.
+  // The team livery in the workspace and in the pages of the frame.
   'kb.team-livery': { type: 'boolean' },
   // The Storage dialog of an owner (PRD Storage and Hosting Modes, WI-2).
   'lumberyard.storage-modes': { type: 'boolean' },
@@ -57,18 +55,14 @@ export default class FlagsService extends Service {
     return this.benchdog.enabled('kb.editing')
   }
 
-  get viewerV2(): boolean {
-    return this.benchdog.enabled('kb.viewer-v2')
-  }
-
   /** The Storage dialog of an owner: the flag `lumberyard.storage-modes`. */
   get storageModes(): boolean {
     return this.benchdog.enabled('lumberyard.storage-modes')
   }
 
-  /** The team livery: the flag `kb.team-livery`, with the workspace of `kb.viewer-v2`. */
+  /** The team livery: the flag `kb.team-livery`. */
   get teamLivery(): boolean {
-    return this.viewerV2 && this.benchdog.enabled('kb.team-livery')
+    return this.benchdog.enabled('kb.team-livery')
   }
 }
 

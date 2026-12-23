@@ -38,7 +38,7 @@ export class AppHeaderHarness extends ComponentHarness {
 host(AppHeaderHarness, testId('app-header'))
 
 /**
- * The sidebar of the workspace (`components/workspace-sidebar.gts`, the flag `kb.viewer-v2`). It
+ * The sidebar of the workspace (`components/workspace-sidebar.gts`). It
  * has each part of the bar, so it has the API of `AppHeaderHarness`, and the parts of a pane.
  */
 export class WorkspaceSidebarHarness extends AppHeaderHarness {

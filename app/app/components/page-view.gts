@@ -1,5 +1,5 @@
 // A page of the index: its head (title, kind, status, owner), then the page in a frame with its
-// comments (`PageReader`). In the workspace (the flag `kb.viewer-v2`), a toolbar takes the place
+// comments (`PageReader`). In the workspace, a toolbar takes the place
 // of the head: the page shows its own title and meta, so the app does not repeat them (FR-5).
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
@@ -46,81 +46,55 @@ export default class PageView extends Component<PageViewSignature> {
   <template>
     {{#if @page}}
       <article class='kb-reader' data-test-page-view={{@page.id}}>
-        {{#if this.flags.viewerV2}}
-          <header class='kb-toolbar' data-test-page-toolbar>
-            <Breadcrumb class='kb-toolbar-crumbs' as |b|>
-              <b.List>
-                <b.Item data-test-crumb>{{this.projectName}}</b.Item>
-                {{#if @page.group}}
-                  <b.Separator>/</b.Separator>
-                  <b.Item data-test-crumb>{{@page.group}}</b.Item>
-                {{/if}}
-                <b.Separator>/</b.Separator>
-                <b.Item data-test-crumb>
-                  <b.Page data-test-page-title>{{@page.title}}</b.Page>
-                </b.Item>
-              </b.List>
-            </Breadcrumb>
-            <Badge @variant='outline' class='kb-kind' data-test-page-badge>
-              {{kindLabel @page.kind}}
-            </Badge>
-            {{#if @page.status}}
-              <Badge @variant='secondary' data-test-page-badge data-test-page-status>
-                {{@page.status}}
-              </Badge>
-            {{/if}}
-            <div class='kb-toolbar-tools'>
-              {{#if @page.url}}
-                <a
-                  href={{@page.url}}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  class='kb-toolbar-link'
-                  data-test-page-published
-                >Open the published page</a>
-              {{/if}}
-              <Button
-                @variant='ghost'
-                @size='icon'
-                aria-controls='kb-inspector'
-                aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
-                aria-label='Side panel'
-                aria-keyshortcuts='Control+. Meta+.'
-                title={{this.inspectorTitle}}
-                data-test-inspector-toggle
-                {{on 'click' this.layout.toggleInspector}}
-              >
-                <Icon @icon={{PANEL_RIGHT}} @size={{16}} />
-              </Button>
-            </div>
-          </header>
-        {{else}}
-          <header class='kb-reader-head'>
-            <p class='kb-crumbs kb-muted'>
-              <LinkTo @route='org.index'>Pages</LinkTo>
-              <span aria-hidden='true'>/</span>
-              {{this.projectName}}
+
+        <header class='kb-toolbar' data-test-page-toolbar>
+          <Breadcrumb class='kb-toolbar-crumbs' as |b|>
+            <b.List>
+              <b.Item data-test-crumb>{{this.projectName}}</b.Item>
               {{#if @page.group}}
-                <span aria-hidden='true'>/</span>
-                {{@page.group}}
+                <b.Separator>/</b.Separator>
+                <b.Item data-test-crumb>{{@page.group}}</b.Item>
               {{/if}}
-            </p>
-            <h1 data-test-page-title>{{@page.title}}</h1>
-            <p class='kb-reader-meta'>
-              <Badge @variant='outline' class='kb-kind'>{{kindLabel @page.kind}}</Badge>
-              {{#if @page.status}}
-                <Badge @variant='secondary' data-test-page-status>{{@page.status}}</Badge>
-              {{/if}}
-              {{#if @page.owner}}<span>{{@page.owner}}</span>{{/if}}
-              {{#if @page.date}}<span class='kb-muted'>{{@page.date}}</span>{{/if}}
-              {{#if @page.url}}
-                <a href={{@page.url}} target='_blank' rel='noopener noreferrer' class='kb-muted'>
-                  Published page
-                </a>
-              {{/if}}
-            </p>
-          </header>
-        {{/if}}
+              <b.Separator>/</b.Separator>
+              <b.Item data-test-crumb>
+                <b.Page data-test-page-title>{{@page.title}}</b.Page>
+              </b.Item>
+            </b.List>
+          </Breadcrumb>
+          <Badge @variant='outline' class='kb-kind' data-test-page-badge>
+            {{kindLabel @page.kind}}
+          </Badge>
+          {{#if @page.status}}
+            <Badge @variant='secondary' data-test-page-badge data-test-page-status>
+              {{@page.status}}
+            </Badge>
+          {{/if}}
+          <div class='kb-toolbar-tools'>
+            {{#if @page.url}}
+              <a
+                href={{@page.url}}
+                target='_blank'
+                rel='noopener noreferrer'
+                class='kb-toolbar-link'
+                data-test-page-published
+              >Open the published page</a>
+            {{/if}}
+            <Button
+              @variant='ghost'
+              @size='icon'
+              aria-controls='kb-inspector'
+              aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
+              aria-label='Side panel'
+              aria-keyshortcuts='Control+. Meta+.'
+              title={{this.inspectorTitle}}
+              data-test-inspector-toggle
+              {{on 'click' this.layout.toggleInspector}}
+            >
+              <Icon @icon={{PANEL_RIGHT}} @size={{16}} />
+            </Button>
+          </div>
+        </header>
+
         {{#each (keyed @page) key='id' as |page|}}
           <PageReader
             @page={{page}}

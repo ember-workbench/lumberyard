@@ -32,8 +32,7 @@ import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
-export type FlagKey =
-  'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery' | 'lumberyard.storage-modes'
+export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.team-livery' | 'lumberyard.storage-modes'
 
 /** The team database of the configured team (`tenant_databases`), as `GET /storage` gives it. */
 export interface FakeTeamDatabase {
@@ -252,7 +251,6 @@ export class FakeBackend {
     this.flags = {
       'kb.comments': true,
       'kb.editing': true,
-      'kb.viewer-v2': false,
       'kb.team-livery': false,
       'lumberyard.storage-modes': false,
       ...options.flags,

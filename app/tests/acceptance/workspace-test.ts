@@ -1,4 +1,4 @@
-// The workspace of the flag `kb.viewer-v2` (PRD FR-1, FR-7, NFR-1): the livery tokens, the
+// The workspace (PRD FR-1, FR-7, NFR-1): the livery tokens, the
 // theme, and the axe audit. With the flag off, the app is as before.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
@@ -6,7 +6,7 @@ import { settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { audit, clearLayout, computed } from '../helpers/workspace.ts'
-import { AppHeaderHarness } from '../harnesses/app.ts'
+
 import { PageViewHarness } from '../harnesses/page.ts'
 import { ANA, CODEGEN } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
@@ -19,22 +19,8 @@ module('Acceptance | workspace', function (hooks) {
   hooks.beforeEach(clearLayout)
   hooks.afterEach(clearLayout)
 
-  module('flag off', function (hooks) {
-    setupKb(hooks)
-
-    test('the app keeps the bar and has no livery marks', async function (assert) {
-      await visit('/ember-workbench')
-      const bar = new AppHeaderHarness(ember())
-      await bar.links.should.deep.equal(['Pages', 'Comments', 'Notes'])
-      await bar.hasNamedButton('Search and commands').should.equal(true)
-      await bar.hasNamedButton('Account of Ana Lima').should.equal(true)
-      assert.strictEqual(root().dataset['kbWorkspace'], undefined)
-      assert.strictEqual(root().dataset['theme'], undefined)
-    })
-  })
-
   module('flag on', function (hooks) {
-    const kb = setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+    const kb = setupKb(hooks, { flags: {} })
 
     test('the page area has the --ly-surface colour (FR-1)', async function (assert) {
       await visit('/ember-workbench')

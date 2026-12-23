@@ -33,7 +33,7 @@ async function width(px: string): Promise<void> {
 
 module('Acceptance | workspace, narrow', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+  setupKb(hooks, { flags: {} })
   hooks.afterEach(() => {
     app().style.width = ''
   })

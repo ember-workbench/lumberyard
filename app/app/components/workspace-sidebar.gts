@@ -1,4 +1,4 @@
-// The sidebar of the workspace (the flag `kb.viewer-v2`). It has each part of the bar
+// The sidebar of the workspace. It has each part of the bar
 // (`AppHeader`): the brand, the team, the search, the links, the inbox, the user with the sync
 // state, the sign-in. It adds the page tree and the theme button. The collapse button
 // and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state. With the flag

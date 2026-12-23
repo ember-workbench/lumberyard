@@ -9,7 +9,7 @@ import type Owner from '@ember/owner'
 import { ember } from '@harnessed-ts/ember'
 import type DemoService from 'kb/services/demo'
 import { selectInPage } from '../helpers/frame.ts'
-import { AppHeaderHarness, InboxPopoverHarness } from '../harnesses/app.ts'
+import { InboxPopoverHarness, WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { DemoNoticeHarness } from '../harnesses/demo.ts'
 import { PublishPanelHarness } from '../harnesses/notes.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
@@ -71,7 +71,7 @@ module('Acceptance | the demo of the site', function (hooks) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
 
     await new DemoNoticeHarness(ember()).person.should.equal('ben')
-    const header = new AppHeaderHarness(ember())
+    const header = new WorkspaceSidebarHarness(ember())
     await header.inboxButton.unread.should.equal('1')
     await header.openInbox()
     await new InboxPopoverHarness(ember()).inbox.notifications.should.deep.equal([

@@ -11,7 +11,7 @@ import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
-const V2 = { 'kb.viewer-v2': true }
+const V2 = {}
 
 async function openPage(): Promise<{ view: PageViewHarness; inspector: InspectorHarness }> {
   await visit(`/ember-workbench/p/${CODEGEN}`)

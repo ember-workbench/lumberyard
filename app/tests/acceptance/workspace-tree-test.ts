@@ -16,7 +16,7 @@ const box = (element: Element | null) => {
 
 module('Acceptance | workspace tree', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+  setupKb(hooks, { flags: {} })
 
   test('the active page has aria-current="page" and is in view (FR-4)', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
