@@ -64,7 +64,7 @@ describe('IndexSource with a local index', () => {
     assert.deepEqual(await source.load(), [])
     assert.equal(source.index.name, 'Ember Workbench')
     assert.equal(source.page(PRD)?.title, 'Codegen from one contract')
-    assert.equal(source.project('millwork')?.repo, 'joegaudet/millwork')
+    assert.equal(source.project('millwork')?.repo, 'ember-workbench/millwork')
     assert.equal(source.page('nope'), undefined)
     assert.deepEqual([...source.hosts], ['joegaudet.com'])
   })

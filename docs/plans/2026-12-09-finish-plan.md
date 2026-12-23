@@ -9,7 +9,7 @@ from a green `main`.
 
 ## Rules
 
-- Write all text in ASD-STE100 (see `CLAUDE.md`). Write the test first for each change of
+- Write all text in ASD-STE100 (see `AGENTS.md`). Write the test first for each change of
   behavior (red, then green).
 - The gate is the "The gate" section of `CONTRIBUTING.md`. Use Node 24. Run all of it before
   each push: `pnpm format:check`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`,
@@ -59,7 +59,7 @@ Do these checks before any change. Write the result of each in the final report.
 
 1. `node -v` is 24 or later. If not, run `corepack enable` and use Node 24.
 2. `pnpm install --frozen-lockfile` passes.
-3. GitHub: you can push a branch and you can merge a PR on `joegaudet/lumberyard` (with `gh` or
+3. GitHub: you can push a branch and you can merge a PR on `ember-workbench/lumberyard` (with `gh` or
    the GitHub tools). If you can push but not merge, do phases 1 to 5 and leave each PR green and
    ready, then stop. The owner merges.
 4. A browser for `pnpm test:ember`: `npx playwright install --with-deps chromium`.

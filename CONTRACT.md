@@ -48,7 +48,7 @@ server reads it from `KB_INDEX` (a path or a URL).
   "projects": [
     {
       "slug": "millwork",
-      "repo": "joegaudet/millwork",
+      "repo": "ember-workbench/millwork",
       "name": "Millwork",
       "docs": "https://joegaudet.com/millwork/", // family.json url, or ""
       "pagesUrl": "https://joegaudet.com/millwork/docs/", // tracker.pagesUrl, or ""

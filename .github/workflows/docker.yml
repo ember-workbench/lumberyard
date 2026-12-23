@@ -1,5 +1,5 @@
 # The Docker image of Lumberyard (ADR-0008, PRD Storage and Hosting Modes FR-3). A published
-# GitHub release pushes ghcr.io/joegaudet/lumberyard with the version tag and latest. The image
+# GitHub release pushes ghcr.io/ember-workbench/lumberyard with the version tag and latest. The image
 # is not a registry package of the release kit: release.yml stays the only npm publisher.
 name: docker
 
@@ -27,7 +27,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/joegaudet/lumberyard
+          images: ghcr.io/ember-workbench/lumberyard
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}
