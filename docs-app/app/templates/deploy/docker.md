@@ -34,7 +34,7 @@ You need:
      -e GITHUB_APP_WEBHOOK_SECRET='<webhook secret>' \
      -e GITHUB_CLIENT_ID='<client id>' \
      -e GITHUB_CLIENT_SECRET='<client secret>' \
-     ghcr.io/joegaudet/lumberyard:latest
+     ghcr.io/ember-workbench/lumberyard:latest
    ```
 
 3. Open `KB_PUBLIC_URL` and sign in.
@@ -44,12 +44,12 @@ with exit code 1.
 
 ## The image
 
-| Item          | Value                                                         |
-| ------------- | ------------------------------------------------------------- |
-| Image         | `ghcr.io/joegaudet/lumberyard`, with the version and `latest` |
-| Port          | `8787`                                                        |
-| User          | `node` (a user with no root rights)                           |
-| Smallest host | 1 CPU and 512 MB of memory                                    |
+| Item          | Value                                                               |
+| ------------- | ------------------------------------------------------------------- |
+| Image         | `ghcr.io/ember-workbench/lumberyard`, with the version and `latest` |
+| Port          | `8787`                                                              |
+| User          | `node` (a user with no root rights)                                 |
+| Smallest host | 1 CPU and 512 MB of memory                                          |
 
 [Config and secrets](config.md) lists each variable. On your own deploy, set `KB_FLAGS` for the
 flags: hosted Benchdog is for the hosted deploy only.

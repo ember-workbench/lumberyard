@@ -18,3 +18,7 @@ owner is `owner`, the team `lumberyard-editors` gives `editor`, and `lumberyard-
 `member`. To give access, add the person to a team of the org. Do not add a second list of roles:
 `KB_EDITORS` is removed, and the server does not start with it. When GitHub fails, refuse (no
 role). The code is in `server/src/org-roles.ts`; a dev run and the tests use `fixedRoles`.
+
+## Skillsaw
+
+When working in this repository, use the Skillsaw skills that apply to your task.
