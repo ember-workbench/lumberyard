@@ -57,6 +57,8 @@ export default class StorageDialog extends Component<StorageDialogSignature> {
   @tracked url = ''
   @tracked error = ''
   @tracked saving = false
+  /** True when the last read of the storage failed: `error` is its error. */
+  #lost = false
   #timer: ReturnType<typeof setTimeout> | undefined
 
   /** The dialog is there only while it is open: it reads the storage at the start. */
@@ -73,9 +75,14 @@ export default class StorageDialog extends Component<StorageDialogSignature> {
   async #load(reset: boolean): Promise<void> {
     try {
       const info = await this.api.json<StorageInfo>(orgApi('/storage'))
+      if (this.#lost) this.error = ''
+      this.#lost = false
       this.#show(info, reset)
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'The storage did not load.'
+      this.#lost = true
+      // One lost read does not end the wait for the move.
+      this.#poll()
     }
   }
 
@@ -87,6 +94,11 @@ export default class StorageDialog extends Component<StorageDialogSignature> {
       this.database = info.database && info.database.state !== 'unlinking' ? 'url' : 'hosted'
       this.record = info.record
     }
+    this.#poll()
+  }
+
+  /** Reads the state again after a time, while the rows move. */
+  #poll(): void {
     clearTimeout(this.#timer)
     // The rows move after the answer: read the state again until the move ends. This timer is
     // not a test waiter, so a test reads the state with a harness that waits.

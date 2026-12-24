@@ -53,6 +53,24 @@ module('Acceptance | storage', function (hooks) {
       await dialog.state.should.equal('The team uses its own Postgres.')
     })
 
+    test('a read of the state that fails while the rows move goes again', async function () {
+      const dialog = await openDialog()
+      await dialog.choose('Postgres URL')
+      await dialog.fillUrl(URL)
+      await dialog.save()
+      const { backend } = kb
+      const answer = backend.fetch.bind(backend)
+      let reads = 0
+      backend.fetch = (...args) => {
+        if (!String(args[0]).endsWith('/storage') || reads++) return answer(...args)
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      await dialog.error.should.equal('Failed to fetch')
+      kb.backend.finishMove()
+      await dialog.state.should.equal('The team uses its own Postgres.')
+      await dialog.error.should.equal('')
+    })
+
     test('the records can go to Claude', async function (assert) {
       const dialog = await openDialog()
       await dialog.choose('Claude keeps them')
