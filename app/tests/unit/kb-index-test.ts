@@ -77,4 +77,15 @@ module('Unit | kb-index', function () {
     assert.strictEqual(pageIdAt(index, 'https://other.example/'), null, 'another site')
     assert.strictEqual(pageIdAt(index, '/api/pages/nope/adr/1'), null, 'no such page')
   })
+
+  test('the public URL of a page with a space or an accent in its folder is found', function (assert) {
+    const index = fixtureIndex()
+    const page = index.pages.find(p => p.id === OFFLINE)
+    if (page) page.url = 'https://example.com/docs/Écrire hors ligne/index.html'
+    for (const link of [
+      'https://example.com/docs/Écrire hors ligne/',
+      'https://example.com/docs/%C3%89crire%20hors%20ligne/index.html#queue',
+    ])
+      assert.strictEqual(pageIdAt(index, link), OFFLINE, link)
+  })
 })

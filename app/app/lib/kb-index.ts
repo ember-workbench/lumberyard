@@ -175,6 +175,15 @@ function trimPath(path: string): string {
     .replace(/\/+$/, '')
 }
 
+/** The path of a URL to compare: decoded, with `trimPath`. A bad escape stays as it is. */
+function pathOf(url: URL): string {
+  try {
+    return trimPath(decodeURI(url.pathname))
+  } catch {
+    return trimPath(url.pathname)
+  }
+}
+
 const NO_HOST = 'kb.invalid'
 
 /**
@@ -191,12 +200,7 @@ export function pageIdAt(index: KbIndex, link: string, from?: string): string | 
   } catch {
     return null
   }
-  let path: string
-  try {
-    path = trimPath(decodeURI(url.pathname))
-  } catch {
-    path = trimPath(url.pathname)
-  }
+  const path = pathOf(url)
   // The public URL of a page (or its URL in a local build).
   if (url.host !== NO_HOST) {
     for (const page of index.pages) {
@@ -206,7 +210,7 @@ export function pageIdAt(index: KbIndex, link: string, from?: string): string | 
       } catch {
         continue
       }
-      if (own.host === url.host && trimPath(own.pathname) === path) return page.id
+      if (own.host === url.host && pathOf(own) === path) return page.id
     }
     return null
   }
