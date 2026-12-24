@@ -326,7 +326,9 @@ export function safeReturn(value: string | undefined): string {
     return '/'
   const base = 'http://kb.invalid'
   const url = new URL(value, base)
-  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : '/'
+  // `/%2e%2e//x.com` is the path `//x.com` after the parse: a URL of another site.
+  if (url.origin !== base || url.pathname.startsWith('//')) return '/'
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 function sameText(a: string, b: string): boolean {

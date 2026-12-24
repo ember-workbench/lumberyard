@@ -121,6 +121,8 @@ describe('safeReturn', () => {
       '/\\evil.example',
       '/\t/evil.example',
       '/\n/evil.example',
+      '/%2e%2e//evil.example',
+      '/.//evil.example',
       'notes',
     ])
       assert.equal(safeReturn(bad), '/', String(bad))
