@@ -79,4 +79,40 @@ module('Unit | publish chart', function () {
       'a jump that is not a step puts the chart in the state',
     )
   })
+  test('each step of the record is a transition, and a failure with no reason has a text', function (assert) {
+    const chart = new PublishChart()
+    const steps: string[] = []
+    for (const name of ['publish', 'retry', 'opened', 'merged', 'failed', 'restore'] as const) {
+      const method = chart[name].bind(chart) as (...args: unknown[]) => void
+      Object.defineProperty(chart, name, {
+        value: (...args: unknown[]) => {
+          steps.push(name)
+          method(...args)
+        },
+      })
+    }
+    chart.follow({ state: 'pending' })
+    chart.follow({ state: 'open', prUrl: PR })
+    chart.follow({ state: 'open', prUrl: `${PR}1`, error: 'old' })
+    assert.strictEqual(chart.prUrl, `${PR}1`)
+    assert.strictEqual(chart.error, null, 'only a failure has an error')
+    chart.follow({ state: 'failed' })
+    assert.strictEqual(chart.error, 'The publish stopped.')
+    chart.follow({ state: 'pending' })
+    chart.follow({ state: 'merged' })
+    chart.follow({ state: 'failed', error: 'Late.' })
+    chart.follow({ state: 'open' })
+    chart.follow({ state: 'gone' })
+    assert.true(chart.matches(PublishFlow.None), 'a state that the app does not know is none')
+    assert.deepEqual(steps, [
+      'publish',
+      'opened',
+      'failed',
+      'retry',
+      'merged',
+      'restore',
+      'restore',
+      'restore',
+    ])
+  })
 })
