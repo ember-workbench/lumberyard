@@ -50,33 +50,40 @@ export class Reanchor {
    * of those threads.
    */
   async run(): Promise<string[]> {
-    const byPage = new Map<string, Thread[]>()
-    for (const thread of await this.#repos.threads()) {
-      const page = this.#index.page(thread.page)
-      if (!page?.sha256 || page.sha256 === thread.checkedHash) continue
-      byPage.set(thread.page, [...(byPage.get(thread.page) ?? []), thread])
-    }
     const changed: string[] = []
-    for (const [pageId, threads] of byPage) {
+    for (const [pageId, ids] of await this.#toCheck()) {
       const sha256 = this.#index.page(pageId)?.sha256 ?? ''
       const text = await this.pageText(pageId)
       if (!text) continue // Try again at the next run.
-      for (const { id } of threads) {
-        // The read of the page takes time: a user can resolve the thread in it.
-        const thread = await this.#repos.thread(id)
-        if (!thread) continue
-        const lost = isLost(text, thread.anchor)
-        const state: ThreadState =
-          thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
-        const next: Thread = { ...thread, anchorLost: lost, checkedHash: sha256, state }
-        await this.#repos.updateThread(next)
-        if (state === thread.state && lost === thread.anchorLost) continue
-        changed.push(thread.id)
-        const document = await threadDocument(this.#repos, next)
-        this.#feed.publish(`page:${pageId}`, document)
-        this.#feed.publish('kb', document)
-      }
+      for (const id of ids) if (await this.#check(id, text, sha256)) changed.push(id)
     }
     return changed
+  }
+
+  /** The ids of the threads to check, by page. */
+  async #toCheck(): Promise<Map<string, string[]>> {
+    const byPage = new Map<string, string[]>()
+    for (const thread of await this.#repos.threads()) {
+      const page = this.#index.page(thread.page)
+      if (!page?.sha256 || page.sha256 === thread.checkedHash) continue
+      byPage.set(thread.page, [...(byPage.get(thread.page) ?? []), thread.id])
+    }
+    return byPage
+  }
+
+  /** Checks one thread on the text of its page. True when its state or `anchorLost` changed. */
+  async #check(id: string, text: PageText, sha256: string): Promise<boolean> {
+    // The read of the page takes time: a user can resolve the thread in it.
+    const thread = await this.#repos.thread(id)
+    if (!thread) return false
+    const lost = isLost(text, thread.anchor)
+    const state: ThreadState = thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
+    const next: Thread = { ...thread, anchorLost: lost, checkedHash: sha256, state }
+    await this.#repos.updateThread(next)
+    if (state === thread.state && lost === thread.anchorLost) return false
+    const document = await threadDocument(this.#repos, next)
+    this.#feed.publish(`page:${thread.page}`, document)
+    this.#feed.publish('kb', document)
+    return true
   }
 }
