@@ -50,6 +50,13 @@ const segment = (value: string) => encodeURIComponent(value)
 const repoPath = (repo: string) => repo.split('/').map(segment).join('/')
 
 /**
+ * True when GitHub refuses a call because of its rate limit. The status can be 403, as for a repo
+ * that the install cannot see. For such a repo the index goes, and for a limit it must stay.
+ */
+const isLimited = ({ status, headers }: Response) =>
+  status === 403 && (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after'))
+
+/**
  * False when an answer of GitHub is about another person. GitHub finds a person by the login, and
  * a login that its person changed can go to someone else.
  */
@@ -93,14 +100,14 @@ export class GitHubApp {
     return `${head}.${body}.${b64url(signature)}`
   }
 
-  #request(
+  async #request(
     method: string,
     route: string,
     token: string,
     options: { accept?: string; redirect?: RequestRedirect; body?: object | undefined } = {},
   ): Promise<Response> {
     const { accept = 'application/vnd.github+json', redirect = 'follow', body } = options
-    return this.#fetch(`${this.#api}${route}`, {
+    const response = await this.#fetch(`${this.#api}${route}`, {
       method,
       redirect,
       headers: {
@@ -112,6 +119,8 @@ export class GitHubApp {
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
+    if (isLimited(response)) throw new GitHubError(429, 'GitHub limits the calls. Try again later.')
+    return response
   }
 
   async #json(response: Response, what: string): Promise<Record<string, unknown>> {

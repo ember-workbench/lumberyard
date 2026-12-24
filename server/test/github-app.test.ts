@@ -138,6 +138,15 @@ describe('an answer of GitHub that is not what it must be', () => {
     })
   const SHA = 'a'.repeat(40)
 
+  it('limits the calls: a 429, not a 403 that says that the install cannot see the repo', async () => {
+    const limited = (headers: Record<string, string>) =>
+      broken('/commits/HEAD', () => new Response('', { status: 403, headers }))
+    const commitOf = (some: GitHubApp) => some.commitOf(501, 'Acme-Labs/gears')
+    await fails(commitOf(limited({ 'x-ratelimit-remaining': '0' })), 429, /limits the calls/)
+    await fails(commitOf(limited({ 'retry-after': '60' })), 429, /limits the calls/)
+    await fails(commitOf(limited({ 'x-ratelimit-remaining': '9' })), 403, /refused the commit/)
+  })
+
   it('gives no install token', async () => {
     const noJson = broken('/access_tokens', () => new Response('<html>'))
     await fails(noJson.installationToken(501), 502, /gave no an install token/)
