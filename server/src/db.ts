@@ -95,6 +95,7 @@ export function postgresDb(connectionString: string, options: PostgresOptions = 
     query: (sql, params) => run(pool, sql, params),
     async transaction(work) {
       const client = await pool.connect()
+      let broken: Error | undefined
       const tx: Db = {
         query: (sql, params) => run(client, sql, params),
         transaction: inner => inner(tx),
@@ -106,10 +107,11 @@ export function postgresDb(connectionString: string, options: PostgresOptions = 
         await client.query('commit')
         return result
       } catch (error) {
-        await client.query('rollback')
+        // A connection that cannot roll back goes, and the caller gets the first error.
+        await client.query('rollback').catch((failed: Error) => (broken = failed))
         throw error
       } finally {
-        client.release()
+        client.release(broken)
       }
     },
     close: () => pool.end(),

@@ -3,13 +3,14 @@
 // so the SQL store behaves as the memory store.
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
+import pg from 'pg'
 import * as Y from 'yjs'
 import { fromBase64, toBase64 } from '@dovetail-ts/protocol'
 import type { NotificationResource } from '@dovetail-ts/protocol'
 import { MemoryDocPersistence, MemoryNotificationStore, TooLargeError } from '@dovetail-ts/server'
 import type { DocPersistence, NotificationStore } from '@dovetail-ts/server'
 import type { Db } from '../src/db.ts'
-import { migrate, tenantDb } from '../src/db.ts'
+import { migrate, postgresDb, tenantDb } from '../src/db.ts'
 import { MIGRATIONS } from '../src/migrations.ts'
 import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { SqlDocPersistence, SqlNotificationStore } from '../src/stores.ts'
@@ -216,5 +217,31 @@ describe('migrate', () => {
     assert.deepEqual(await migrate(db), [])
     const { rows } = await db.query<{ n: number }>('select count(*)::int as n from kb_migrations')
     assert.equal(rows[0]?.n, MIGRATIONS.length)
+  })
+})
+
+describe('a transaction on Postgres', () => {
+  it('gives the error of the work, also when the rollback fails, and drops the connection', async () => {
+    const pool = pg.Pool.prototype as { connect: unknown }
+    const { connect } = pool
+    const released: unknown[] = []
+    pool.connect = async () => ({
+      query: async (sql: string) => {
+        if (sql === 'rollback') throw new Error('Connection terminated')
+        return { rows: [] }
+      },
+      release: (error?: unknown) => void released.push(error),
+    })
+    const db = postgresDb('postgres://u:p@db.example.com/kb')
+    try {
+      const work = db.transaction(() => Promise.reject(new Error('a bad row')))
+      await assert.rejects(work, /a bad row/)
+      assert.match(String(released[0]), /Connection terminated/)
+      assert.equal(await db.transaction(async tx => tx.transaction(async () => 'done')), 'done')
+      assert.equal(released[1], undefined)
+    } finally {
+      pool.connect = connect
+      await db.close()
+    }
   })
 })
