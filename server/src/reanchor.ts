@@ -61,7 +61,10 @@ export class Reanchor {
       const sha256 = this.#index.page(pageId)?.sha256 ?? ''
       const text = await this.pageText(pageId)
       if (!text) continue // Try again at the next run.
-      for (const thread of threads) {
+      for (const { id } of threads) {
+        // The read of the page takes time: a user can resolve the thread in it.
+        const thread = await this.#repos.thread(id)
+        if (!thread) continue
         const lost = isLost(text, thread.anchor)
         const state: ThreadState =
           thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'

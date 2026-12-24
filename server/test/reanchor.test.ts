@@ -155,6 +155,22 @@ describe('Reanchor.run', () => {
     assert.deepEqual(await again.run(), [id])
   })
 
+  it('keeps a resolve that comes while the server reads the page', async () => {
+    const id = await thread('The three drift')
+    await changePage(html => html.replace('The three\n  drift', 'They differ'))
+    const read = w.index.html.bind(w.index)
+    w.index.html = async page => {
+      const html = await read(page)
+      okData(await w.write(ANA, room, threadOp(id, { state: 'resolved' })))
+      return html
+    }
+    await w.reanchor.run()
+    const stored = await w.repos.thread(id)
+    assert.equal(stored?.state, 'resolved')
+    assert.equal(stored?.resolvedById, ANA.id)
+    assert.equal(stored?.anchorLost, true)
+  })
+
   it('tries again later when the page cannot be read', async () => {
     const id = await thread('The three drift')
     await changePage(html => html.replace('The three\n  drift', 'They differ'))
