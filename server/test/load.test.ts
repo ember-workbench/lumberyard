@@ -13,7 +13,15 @@ import { WebSocketServer } from 'ws'
 import type { Kb } from '../src/app.ts'
 import type { Db } from '../src/db.ts'
 import { tenantDb } from '../src/db.ts'
-import { fixtureRepo, percentile, removeSeed, runLoad, seed, sessionCookie } from '../src/load.ts'
+import {
+  fixtureRepo,
+  percentile,
+  removeSeed,
+  runLoad,
+  seed,
+  sessionCookie,
+  summaryOf,
+} from '../src/load.ts'
 import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { APP_KEY } from './fake-github-app.ts'
 import { testDb } from './helpers.ts'
@@ -295,6 +303,16 @@ describe('the load clients', () => {
     assert.equal(result.errors.length, 100)
     assert.ok(result.writes >= 100)
     assert.deepEqual(lines, ['3 clients, a comment each 1 ms, for 300 ms'])
+  })
+
+  it('give the summary of a long run, and of a run with no write', () => {
+    const times = Array.from({ length: 200_000 }, (_, i) => i % 1000)
+    const counts = { clients: 1, joined: 1, writes: 0, acked: 0, rejected: 0 }
+    const { writeMs, pingMs } = summaryOf({ ...counts, times, pings: [1.4, 2.6], errors: [] })
+    assert.deepEqual(writeMs, { p50: 499, p95: 949, p99: 989, max: 999 })
+    assert.deepEqual(pingMs, { p50: 1, p95: 3 })
+    const none = summaryOf({ ...counts, times: [], pings: [], errors: [] })
+    assert.equal(JSON.parse(JSON.stringify(none)).writeMs.max, null)
   })
 
   it('give the value at a percentile', () => {

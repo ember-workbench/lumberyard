@@ -451,7 +451,7 @@ export function summaryOf(result: LoadResult) {
       p50: at(times, 50),
       p95: at(times, 95),
       p99: at(times, 99),
-      max: Math.round(Math.max(...times)),
+      max: at(times, 100),
     },
     pingMs: { p50: at(pings, 50), p95: at(pings, 95) },
     errors,
