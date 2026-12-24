@@ -233,6 +233,7 @@ export class FakeClient {
  * also writes a `comment-event`, as the app does.
  */
 export class FakeNoteEditor {
+  // skillsaw-exempt CQ-PARAM: the class is exported, and a change of its constructor is not a refactor
   constructor(
     readonly noteId: string,
     readonly editor: Editor,
