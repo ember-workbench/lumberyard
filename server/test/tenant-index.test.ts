@@ -9,9 +9,13 @@ import { createKb } from '../src/app.ts'
 import type { Config } from '../src/config.ts'
 import { tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
+import { GitHubApp } from '../src/github-app.ts'
 import type { KbIndex } from '../src/index-source.ts'
 import { noTree } from '../src/repo-index.ts'
-import { EMPTY_REPO, NOT_READ } from '../src/tenant-index.ts'
+import { EMPTY_REPO, NOT_READ, TenantIndexer } from '../src/tenant-index.ts'
+import type { TenantIndexerOptions } from '../src/tenant-index.ts'
+import { TenantStore } from '../src/tenants.ts'
+import type { Tenant } from '../src/tenants.ts'
 import type { KbUser } from '../src/types.ts'
 import { signatureOf } from '../src/webhook.ts'
 import { APP_KEY, FakeAppGitHub } from './fake-github-app.ts'
@@ -154,6 +158,146 @@ const push = (installation: { id: number }, repo: { id: number }, ref = 'refs/he
   })
 
 const tarballs = () => gh.calls.filter(call => call.includes('/tarball/')).length
+
+describe('the indexer', () => {
+  const FILE = [...PRD.split('/'), 'flow.svg']
+  let store: TenantStore
+  let acme: Tenant
+  let seen: unknown[]
+  let logs: string[]
+
+  const indexer = (change: Partial<TenantIndexerOptions> = {}) =>
+    new TenantIndexer({
+      db,
+      store,
+      app: new GitHubApp({
+        appId: '12345',
+        privateKey: APP_KEY.pem,
+        slug: null,
+        fetch: gh.fetch,
+      }),
+      log: line => void logs.push(line),
+      onError: error => void seen.push(error),
+      ...change,
+    })
+  const built = async () => {
+    const { rows } = await db.query<{ repo: string }>(
+      'select repo from tenant_repos where built is not null order by repo',
+    )
+    return rows.map(r => r.repo)
+  }
+  const contents = () => gh.calls.filter(c => c.endsWith('/flow.svg')).length
+
+  beforeEach(async () => {
+    store = new TenantStore(db)
+    acme = await store.upsertInstalled({
+      installationId: 501,
+      accountId: 9001,
+      account: 'Acme-Labs',
+      accountType: 'Organization',
+    })
+    await store.setRepos(acme.id, [
+      { repo: 'Acme-Labs/billing-api', repoId: 21, private: true },
+      { repo: 'Acme-Labs/widgets', repoId: 22, private: true },
+    ])
+    seen = []
+    logs = []
+  })
+
+  it('reads only the repos that it is asked for, and joins the requests that wait', async () => {
+    const some = indexer()
+    await some.refresh(acme, [22])
+    assert.deepEqual(await built(), ['Acme-Labs/widgets'])
+    const runs = [some.refresh(acme, [22]), some.refresh(acme, [21]), some.refresh(acme, [21])]
+    assert.equal(runs[0], runs[1], 'the first one waits still')
+    await Promise.all(runs)
+    await some.idle()
+    assert.deepEqual(await built(), ['Acme-Labs/billing-api', 'Acme-Labs/widgets'])
+    assert.equal((await some.index(acme)).pages.length, 2)
+    assert.deepEqual(seen, [])
+  })
+
+  it('reads nothing with no GitHub App, and nothing for a tenant with no active install', async () => {
+    const none = indexer({ app: null })
+    await none.refresh(acme)
+    await none.catchUp()
+    const some = indexer()
+    await some.refresh({ ...acme, id: 'gh-1' })
+    await store.setState(acme.id, 'suspended')
+    await some.refresh(acme)
+    await store.setState(acme.id, 'active')
+    await db.query('update tenants set installation_id = null where id = $1', [acme.id])
+    await some.refresh(acme)
+    assert.deepEqual(await built(), [])
+    assert.deepEqual(gh.calls, [])
+    assert.deepEqual(seen, [])
+  })
+
+  it('gives each error to onError: a refresh and a catch-up do not reject', async () => {
+    const down: Db = { ...db, query: () => Promise.reject(new Error('no database')) }
+    const some = indexer({ db: down })
+    await some.catchUp()
+    await some.idle()
+    assert.deepEqual(seen.map(String), ['Error: no database'])
+    const failing = indexer({ onIndexed: () => Promise.reject(new Error('no index')) })
+    seen = []
+    await failing.refresh(acme)
+    assert.deepEqual(seen.map(String), ['Error: no index'])
+    const { rows } = await db.query<{ index_lease: unknown }>(
+      'select index_lease from tenants where id = $1',
+      [acme.id],
+    )
+    assert.equal(rows[0]?.index_lease, null, 'the lease is free')
+  })
+
+  it('keeps links.json of a repo', async () => {
+    gh.push('Acme-Labs/billing-api', { 'docs/links.json': '{"version":1,"issues":{}}' })
+    await indexer().refresh(acme)
+    const { rows } = await db.query<{ links: unknown }>(
+      'select links from tenant_repos where repo_id = 21',
+    )
+    assert.deepEqual(rows[0]?.links, { version: 1, issues: {} })
+  })
+
+  it('keeps the asset files, also a missing one, and drops the oldest', async () => {
+    const some = indexer({ cacheSize: 2 })
+    await some.refresh(acme)
+    const pages = some.pagesOf(acme)
+    assert.equal(await pages.file(FILE), null, 'no file before the index')
+    await pages.index()
+    assert.ok(await pages.file(FILE))
+    assert.ok(await pages.file(FILE))
+    assert.equal(contents(), 1)
+    const gone = [...PRD.split('/'), 'gone.svg']
+    assert.equal(await pages.file(gone), null)
+    assert.equal(await pages.file(gone), null)
+    assert.equal(gh.calls.filter(c => c.endsWith('/gone.svg')).length, 1)
+    await pages.file([...PRD.split('/'), 'other.svg'])
+    await pages.file(FILE)
+    assert.equal(contents(), 2, 'the oldest went')
+    assert.equal(await pages.file(['nothing', 'x.svg']), null)
+    assert.equal(await pages.html('nothing'), null)
+  })
+
+  it('gives no file with no app or no install, or when GitHub fails, and asks again', async () => {
+    const some = indexer()
+    await some.refresh(acme)
+    const none = indexer({ app: null }).pagesOf(acme)
+    await none.index()
+    assert.equal(await none.file(FILE), null)
+    const pages = some.pagesOf(acme)
+    await pages.index()
+    const path = '/repos/Acme-Labs/billing-api/contents/docs/prd/2026-10-05-invoices/flow.svg'
+    gh.failing.add(path)
+    assert.equal(await pages.file(FILE), null)
+    assert.equal(seen.length, 1)
+    gh.failing.clear()
+    await db.query('update tenants set installation_id = null where id = $1', [acme.id])
+    assert.equal(await pages.file(FILE), null)
+    await db.query('update tenants set installation_id = 501 where id = $1', [acme.id])
+    assert.ok(await pages.file(FILE))
+  })
+})
 
 describe('the index of an installed tenant', () => {
   it('reads each repo of the install: its groups and pages, or why it has none', async () => {
