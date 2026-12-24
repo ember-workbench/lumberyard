@@ -163,6 +163,8 @@ export default class PageFrame extends Component<PageFrameSignature> {
 
   /** A link of the page: a part of the same page, another page of the index, or neither. */
   #navigate(path: string, part: string, frame: Window): void {
+    // The notice is about the link before.
+    this.notice = null
     const own = this.args.page.id
     let here = ''
     try {
@@ -207,10 +209,6 @@ export default class PageFrame extends Component<PageFrameSignature> {
     link.download = filename
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
-  closeNotice = (): void => {
-    this.notice = null
   }
 
   <template>
