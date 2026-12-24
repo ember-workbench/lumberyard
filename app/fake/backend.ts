@@ -573,7 +573,8 @@ export class FakeBackend {
     if (method === 'POST' && publish?.[1]) {
       if (!me) return error(401, 'Sign in.')
       if (role !== 'owner' && role !== 'editor') return error(403, 'Only an editor can publish.')
-      return this.#publish(decodeURIComponent(publish[1]), me)
+      if (!home) return error(404, 'Not found.')
+      return this.#publish(decodeURIComponent(publish[1]))
     }
     return error(404, `The fake server has no route ${method} ${url.pathname}.`)
   }
@@ -1187,9 +1188,7 @@ export class FakeBackend {
 
   // ---------- publish ----------
 
-  #publish(id: string, me: KbUser | null): Response {
-    if (!me) return error(401, 'Sign in first.')
-    if (!this.editors.has(me.login)) return error(403, 'Only an editor can publish.')
+  #publish(id: string): Response {
     if (this.publishBlocked) return error(503, this.publishBlocked)
     const note = this.get('document', id)
     if (!note) return error(404, 'Not found.')
