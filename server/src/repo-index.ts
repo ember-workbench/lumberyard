@@ -389,7 +389,8 @@ export function readPages(config: RepoConfig, files: ReadonlyMap<string, Uint8Ar
         ? { title: text(link) || (attr(link, 'href') ?? ''), url: attr(link, 'href') ?? '' }
         : null,
       sections: sectionsOf(r.doc),
-      html: new TextDecoder().decode(r.bytes),
+      // Postgres keeps no NUL, and a browser drops it.
+      html: new TextDecoder().decode(r.bytes).replaceAll('\0', ''),
       sha256: createHash('sha256').update(r.bytes).digest('hex'),
     })
   }
@@ -599,11 +600,10 @@ export interface RepoIndex {
   liveryLogo: Uint8Array | null
 }
 
+const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+
 const githubUrl = (repo: string, path: string) =>
-  `https://github.com/${repo
-    .split('/')
-    .map(encodeURIComponent)
-    .join('/')}${path ? `/tree/HEAD/${path.split('/').map(encodeURIComponent).join('/')}` : ''}`
+  `https://github.com/${encodePath(repo)}${path ? `/tree/HEAD/${encodePath(path)}` : ''}`
 
 /** A project with no pages and a line that says why. */
 export function emptyProject(ref: RepoRef, problem: string, config?: RepoConfig): RepoIndex {
@@ -682,8 +682,8 @@ export function repoIndex(
   const urlOf = (key: string, path: string) => {
     const url = tree.published[key]?.url
     if (typeof url === 'string' && HTTP.test(url)) return url
-    if (pagesUrl) return `${pagesUrl}/${path}`
-    return `https://github.com/${ref.repo}/blob/HEAD/${path}`
+    if (pagesUrl) return `${pagesUrl}/${encodePath(path)}`
+    return `https://github.com/${ref.repo}/blob/HEAD/${encodePath(path)}`
   }
   const kbPath = posix.join(config.tree, 'index.html')
   const kbFile = decode(kbPath)

@@ -306,6 +306,21 @@ describe('the index of a repo', () => {
     assert.equal(billing({ 'docs/links.json': '{"version":2}' }).links, null)
   })
 
+  it('encodes the name of a page folder in its URL', () => {
+    const files = filesOf(
+      { 'docs/adr/0003-c#/index.html': { title: 'C#' } },
+      { 'docs/tree.json': JSON.stringify(TREE) },
+    )
+    const urlOf = (config: ReturnType<typeof configOf>) =>
+      repoIndex(REF, config, files).pages[0]?.url
+    assert.equal(urlOf(configOf(null)), `${BLOB}/docs/adr/0003-c%23/index.html`)
+    const pagesUrl = 'https://acme.example/kb'
+    assert.equal(
+      urlOf(configOf(JSON.stringify({ tracker: { pagesUrl } }))),
+      `${pagesUrl}/docs/adr/0003-c%23/index.html`,
+    )
+  })
+
   it('links the pages under tracker.pagesUrl', () => {
     const config = configOf('{"tracker":{"pagesUrl":"https://acme.github.io/billing/"}}')
     const tree = { ...TREE, published: {} }
