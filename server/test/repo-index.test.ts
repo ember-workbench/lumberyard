@@ -413,7 +413,7 @@ describe('the index of a repo', () => {
     }
     for (const href of [one, `${one}/`, `${one}/index.html`, `${one}/index.html#top`, `${one}?x=1`])
       assert.equal(parentOf(href), `billing-api/${INVOICES}`, href)
-    for (const href of ['#top', '/docs/one-pagers/x', 'mailto:a@b.example', '../gone', ''])
+    for (const href of ['#top', `/${one}/`, `x:/../../${one}`, 'mailto:a@b.example', '../gone', ''])
       assert.equal(parentOf(href), null, href)
   })
 
