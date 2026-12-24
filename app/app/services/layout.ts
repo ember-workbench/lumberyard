@@ -106,6 +106,13 @@ export default class LayoutService extends Service {
     this.#inspectors++
     return () => {
       this.#inspectors--
+      // The next page can have its inspector in the same render: look after it. A drawer with no
+      // inspector (the Back button of the browser) would leave the next screen inert.
+      void waitForPromise(
+        Promise.resolve().then(() => {
+          if (!this.#inspectors && this.drawer === 'inspector') this.closeDrawer()
+        }),
+      )
     }
   }
 
