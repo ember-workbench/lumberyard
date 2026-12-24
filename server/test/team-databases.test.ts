@@ -8,7 +8,7 @@ import type { Kb } from '../src/app.ts'
 import { pgliteDb, migrate, tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
 import { checkDatabaseUrl, openSealed, seal } from '../src/seal.ts'
-import { TeamDatabases } from '../src/team-databases.ts'
+import { LinkError, TeamDatabases } from '../src/team-databases.ts'
 import type { Tenant } from '../src/tenants.ts'
 import { TenantStore } from '../src/tenants.ts'
 import type { KbUser, Thread } from '../src/types.ts'
@@ -381,6 +381,30 @@ describe('the move of a tenant', () => {
     assert.equal(closed, 1)
     await tenantDb(route.db, acme.id).query('select 1')
     assert.equal(await count(team, 'threads', acme.id), 1, 'the pool opens again')
+  })
+
+  it('needs KB_DATABASE_KEY, a good URL and a database that answers', async () => {
+    const make = (key: string | null, connect: () => Db) =>
+      new TeamDatabases({ db: shared, key, connect, onError: () => {} })
+    const status = (code: number) => (e: unknown) => e instanceof LinkError && e.status === code
+    const good = make(KEY, () => kept(team))
+    await good.check(TEAM_URL)
+    await assert.rejects(good.check('postgres://u:p@localhost/kb'), status(422))
+    await assert.rejects(good.link(acme, 'postgres://u:p@localhost/kb'), status(422))
+    const down = make(KEY, () => ({
+      query: () => Promise.reject(new Error('secret host')),
+      transaction: () => Promise.reject(new Error('down')),
+      close: () => Promise.reject(new Error('down')),
+    }))
+    await assert.rejects(down.check(TEAM_URL), /cannot connect to this database/)
+    await good.unlink(acme.id)
+    assert.equal(await good.info(acme.id), null, 'an unlink with no link changes nothing')
+    await good.link(acme, TEAM_URL)
+    const noKey = make(null, () => kept(team))
+    assert.equal(noKey.enabled, false)
+    await assert.rejects(noKey.check(TEAM_URL), status(503))
+    await assert.rejects(noKey.link(acme, TEAM_URL), status(503))
+    await assert.rejects(noKey.route(acme.id), status(503))
   })
 
   it('refuses to link the configured tenant', async () => {

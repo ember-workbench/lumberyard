@@ -307,6 +307,47 @@ describe('Auth', () => {
     assert.equal((await repos.user('gh:4242'))?.name, 'Ana', 'no name: the login')
   })
 
+  it('fails the sign-in when an answer of GitHub is not what it must be', async () => {
+    const { app } = server()
+    const answers: [string, unknown][] = [
+      ['a token that is not text', { access_token: 1 }],
+      ['no JSON for the token', 'x'],
+      ['no user', null],
+      ['a user with no id', { login: 'Ana' }],
+      ['a user with no login', { id: 4242 }],
+    ]
+    for (const [name, answer] of answers) {
+      const ofToken = name.includes('token')
+      const { app: broken } = server({
+        fetch: (async (input: string, init?: RequestInit) => {
+          if (ofToken !== input.includes('access_token')) return gh.fetch(input, init)
+          return answer === 'x' ? new Response('<html>') : Response.json(answer)
+        }) as typeof fetch,
+      })
+      const { back, session } = await githubSignIn(broken)
+      assert.equal(back.headers.get('location'), '/?signin=failed', name)
+      assert.equal(session, undefined, name)
+    }
+    assert.ok((await githubSignIn(app)).session, 'the same sign-in with good answers')
+  })
+
+  it('fails the sign-in with no client secret', async () => {
+    const { app } = server({ github: { clientId: 'client-1', clientSecret: null } })
+    assert.equal((await githubSignIn(app)).back.headers.get('location'), '/?signin=failed')
+    assert.deepEqual(gh.calls, [])
+  })
+
+  it('takes the origin of the request, with no Secure cookie, when KB_PUBLIC_URL is not set', async () => {
+    const { app } = server({ publicUrl: null })
+    const start = await app.request('http://localhost:8787/auth/github')
+    const location = new URL(start.headers.get('location') ?? '')
+    assert.equal(
+      location.searchParams.get('redirect_uri'),
+      'http://localhost:8787/auth/github/callback',
+    )
+    assert.doesNotMatch(cookies(start).get(OAUTH_COOKIE)?.attributes ?? '', /Secure/)
+  })
+
   it('answers 503 for the GitHub sign-in with no OAuth app', async () => {
     const { app } = server({ github: { clientId: null, clientSecret: null } })
     assert.equal((await app.request('/auth/github')).status, 503)
@@ -322,6 +363,9 @@ describe('Auth', () => {
     assert.equal((await post(server().app, { login: 'ana' })).status, 404)
 
     const { app } = server({ devLogin: true })
+    const headers = { origin: 'https://kb.example' }
+    const noJson = await app.request('/auth/dev', { method: 'POST', headers, body: '{' })
+    assert.equal(noJson.status, 422)
     const response = await post(app, { login: 'Ana' })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('content-type'), 'application/vnd.api+json')

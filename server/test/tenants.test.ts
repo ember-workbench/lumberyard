@@ -367,6 +367,32 @@ describe('the rooms of a tenant', () => {
   const write = (user: KbUser, room: string, op: Parameters<World['write']>[2]) =>
     hub.handleWrite({ user, session: 's-1', id: randomUUID(), room, op })
 
+  it('gives an installed tenant an empty index and the roles of the table, with no options', async () => {
+    const configured = {
+      slug: 'ember-workbench',
+      access: new Access({ roles: null, publicComments: false }),
+      index: w.index,
+      people: () => w.people,
+      github: null,
+      workbenchRepo: '',
+      workbenchDir: '',
+    }
+    const bare = new TenantHub({ db, store, configured, onError: () => {} })
+    const context = await bare.get('acme-labs')
+    assert.ok(context)
+    assert.deepEqual(context.index.index.pages, [])
+    assert.equal(context.index.index.name, 'Acme-Labs')
+    assert.equal(context.people().size, 0)
+    await store.setMembership(acme.id, CY.id, 'member')
+    assert.equal((await context.grant(CY)).role, 'member')
+    assert.equal((await context.grant(ANA)).role, null)
+    assert.equal((await context.grant(null)).role, null)
+    await assert.rejects(context.feed.notify(CY.id, { verb: 'x' } as NotifyPayload), /not ready/)
+    const missing = { ...configured, slug: 'gone' }
+    const other = new TenantHub({ db, store, configured: missing, onError: () => {} })
+    await assert.rejects(other.configured(), /The configured tenant is missing/)
+  })
+
   it('splits a room into the slug of its tenant and the room of the tenant', () => {
     assert.deepEqual(splitRoom(`acme-labs/page:${PRD}`), {
       slug: 'acme-labs',

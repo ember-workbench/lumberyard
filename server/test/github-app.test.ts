@@ -5,7 +5,7 @@ import { verify } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Db } from '../src/db.ts'
 import { GitHubError } from '../src/github.ts'
-import { GitHubApp } from '../src/github-app.ts'
+import { GitHubApp, MAX_CONTENTS_BYTES } from '../src/github-app.ts'
 import { CHECK_MS, Memberships, githubIdOf } from '../src/memberships.ts'
 import { TenantStore } from '../src/tenants.ts'
 import type { Tenant, TenantRepo } from '../src/tenants.ts'
@@ -116,6 +116,96 @@ describe('the GitHub App', () => {
   })
 })
 
+describe('an answer of GitHub that is not what it must be', () => {
+  beforeEach(setup)
+
+  /** The app with a fetch that gives `answer` for the paths that end with `end`. */
+  const broken = (end: string, answer: () => Response) =>
+    new GitHubApp({
+      appId: '12345',
+      privateKey: PEM,
+      slug: null,
+      now: () => now,
+      fetch: (async (input: string, init?: RequestInit) =>
+        new URL(input).pathname.endsWith(end) ? answer() : gh.fetch(input, init)) as typeof fetch,
+    })
+  const fails = (work: Promise<unknown>, status: number, message: RegExp) =>
+    assert.rejects(work, (e: unknown) => {
+      assert.ok(e instanceof GitHubError)
+      assert.equal(e.status, status)
+      assert.match(e.message, message)
+      return true
+    })
+  const SHA = 'a'.repeat(40)
+
+  it('gives no install token', async () => {
+    const noJson = broken('/access_tokens', () => new Response('<html>'))
+    await fails(noJson.installationToken(501), 502, /gave no an install token/)
+    const noToken = broken('/access_tokens', () => Response.json({}))
+    await fails(noToken.installationToken(501), 502, /gave no install token/)
+  })
+
+  it('keeps a token with no time of its end for one hour', async () => {
+    let given = 0
+    const answer = () => Response.json({ token: `t${++given}`, expires_at: 'never' })
+    const some = broken('/access_tokens', answer)
+    assert.equal(await some.installationToken(501), 't1')
+    now += 54 * 60_000
+    assert.equal(await some.installationToken(501), 't1')
+    now += 2 * 60_000
+    assert.equal(await some.installationToken(501), 't2')
+  })
+
+  it('looks up the install again after a token that GitHub refused', async () => {
+    gh.orgInstalls.set('acme-labs', 501)
+    gh.repoInstalls.set('acme-labs/gears', 501)
+    gh.failing.add('/app/installations/501/access_tokens')
+    await fails(app.orgToken('Acme-Labs'), 500, /refused/)
+    await fails(app.repoToken('Acme-Labs/gears', { contents: 'read' }), 500, /refused/)
+    gh.failing.clear()
+    await app.orgToken('Acme-Labs')
+    await app.repoToken('Acme-Labs/gears', { contents: 'read' })
+    for (const route of ['/orgs/Acme-Labs/installation', '/repos/Acme-Labs/gears/installation'])
+      assert.equal(gh.calls.filter(c => c === `GET ${route}`).length, 2, route)
+    await fails(app.repoToken('gears', { contents: 'read' }), 400, /No repo gears/)
+    const noId = broken('/installation', () => Response.json({}))
+    await fails(noId.orgToken('Acme-Labs'), 502, /gave no install on the org/)
+  })
+
+  it('gives a bad commit, a file that it refuses, or a bad tarball', async () => {
+    const commit = broken('/commits/HEAD', () => new Response('nope'))
+    await fails(commit.commitOf(501, 'Acme-Labs/gears'), 502, /gave no commit/)
+    const file = broken('/a.txt', () => new Response('', { status: 500 }))
+    await fails(file.contents(501, 'Acme-Labs/gears', 'a.txt', SHA), 500, /refused a file/)
+    const large = broken('/a.txt', () => new Response(new Uint8Array(MAX_CONTENTS_BYTES + 1)))
+    await fails(large.contents(501, 'Acme-Labs/gears', 'a.txt', SHA), 502, /too large/)
+    const link = broken(SHA, () => {
+      const headers = { location: 'file:///etc/passwd' }
+      return new Response(null, { status: 302, headers })
+    })
+    await fails(link.tarball(501, 'Acme-Labs/gears', SHA), 502, /bad tarball link/)
+    const loop = broken(SHA, () => {
+      const headers = { location: `https://api.github.com/${SHA}` }
+      return new Response(null, { status: 302, headers })
+    })
+    await fails(loop.tarball(501, 'Acme-Labs/gears', SHA), 302, /refused the tarball/)
+  })
+
+  it('reads each page of the installs of a person, and skips an item with no id', async () => {
+    let page = 0
+    const list = broken('/user/installations', () => {
+      page++
+      const ids = page === 1 ? Array.from({ length: 100 }, (_, id) => ({ id })) : [null, { id: 7 }]
+      return Response.json({ installations: ids })
+    })
+    const ids = await list.installationsOf('ghu_ana')
+    assert.equal(ids.length, 101)
+    assert.equal(ids.at(-1), 7)
+    const none = broken('/user/installations', () => Response.json({}))
+    assert.deepEqual(await none.installationsOf('ghu_ana'), [])
+  })
+})
+
 describe('the role of a person from GitHub', () => {
   beforeEach(setup)
 
@@ -169,6 +259,17 @@ describe('the role of a person from GitHub', () => {
     for (const r of many) gh.permissions.set(`${r.repo}/ana`, 'none')
     assert.equal(await app.roleOf(ORG, many, PERSON), null)
     assert.equal(gh.calls.filter(c => c.includes('/collaborators/')).length, 50)
+  })
+
+  it('gives no role with no install, and none for a repo that GitHub does not find', async () => {
+    assert.equal(await app.roleOf({ ...ORG, installationId: null }, [PRIVATE], PERSON), null)
+    assert.deepEqual(gh.calls, [])
+    const fetchNone = (async (input: string, init?: RequestInit) =>
+      input.includes('/collaborators/')
+        ? new Response(null, { status: 404 })
+        : gh.fetch(input, init)) as typeof fetch
+    const none = new GitHubApp({ appId: '12345', privateKey: PEM, slug: null, fetch: fetchNone })
+    assert.equal(await none.roleOf(ORG, [PRIVATE], PERSON), null)
   })
 
   it('throws a GitHubError when GitHub fails', async () => {
@@ -281,6 +382,20 @@ describe('the memberships', () => {
     gh.failing.add('/orgs/Acme-Labs/memberships/ana')
     assert.equal(await memberships().role(acme, ANA), 'editor')
     assert.ok(errors[0] instanceof GitHubError)
+  })
+
+  it('gives no role to a person with no role in the table when GitHub fails', async () => {
+    gh.failing.add('/orgs/Acme-Labs/memberships/ana')
+    assert.equal(await memberships().role(acme, ANA), null)
+    assert.equal(errors.length, 1)
+  })
+
+  it('reads no installs at the sign-in of a dev user, or with no GitHub App', async () => {
+    await store.setMembership(acme.id, ANA.id, 'editor')
+    await memberships(false).signIn(ANA, 'ghu_ana')
+    await memberships().signIn({ ...ANA, id: 'gh:dev-ana' }, 'ghu_ana')
+    assert.deepEqual(gh.calls, [])
+    assert.equal((await store.membership(acme.id, ANA.id))?.role, 'editor')
   })
 
   it('reads the installs of a person at the sign-in, and removes a tenant that the person cannot see', async () => {
