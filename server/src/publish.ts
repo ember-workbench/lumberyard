@@ -87,10 +87,10 @@ function checkBase({ file, base }: Job, now: string | null, last: string | null)
 const commitOf = (note: KbDocument, old: Uint8Array | null) =>
   `${old ? 'Change' : 'Add'} the note "${note.title}"`
 
-/** The changelog row of this publish. */
+/** The changelog row of this publish. The author is as `readNotePage` gives it again. */
 const rowOf = (actor: KbUser, date: string, earlier: ChangeRow[]): ChangeRow => ({
   date,
-  author: nameOf(actor),
+  author: normalizeText(nameOf(actor)),
   change: earlier.length === 0 ? 'First version.' : 'Changed in Lumberyard.',
 })
 

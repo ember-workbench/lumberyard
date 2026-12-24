@@ -301,6 +301,14 @@ describe('publish again', () => {
     assert.equal(second.prNumber, 2)
   })
 
+  it('makes no commit when nothing changed, also with two spaces in the name of the writer', async () => {
+    const { id, add } = await note()
+    await add('paragraph', 'Text.')
+    const writer = { ...ANA, name: 'Ana  Lima' }
+    const first = await publish(id, writer)
+    assert.equal((await publish(id, writer)).publish.hash, first.publish.hash)
+  })
+
   it('makes no commit when nothing changed', async () => {
     const { id, add } = await note()
     await add('paragraph', 'Text.')
