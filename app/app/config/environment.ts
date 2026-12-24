@@ -24,6 +24,8 @@ export default config as {
   locationType: string
   rootURL: string
   APP: Record<string, unknown>
+  /** Benchdog Observe in the browser (kb/lib/observe). An empty endpoint: RUM is off. */
+  observe: { endpoint: string; origin: string; environment: string; release?: string }
   kb: {
     /** Show the dev sign-in form (`POST /auth/dev`). Only in development and tests. */
     devLogin: boolean

@@ -21,6 +21,7 @@ import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { noteDocument, notesDocument, threadsDocument } from './documents.ts'
 import { flagsFor, loadFlagSet, mayInstall } from './flags.ts'
+import { observeRoute } from './observe.ts'
 import { SEED_PREFIX, fixtureRepo, removeSeed, seed } from './load.ts'
 import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
@@ -449,6 +450,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     onError(error)
     return fail(c, 500, 'Internal error')
   })
+  // The route of the request goes on its span (Benchdog Observe). With telemetry off, nothing.
+  app.use('*', observeRoute())
   app.use('*', async (c, next) => {
     await next()
     c.header('x-content-type-options', 'nosniff')

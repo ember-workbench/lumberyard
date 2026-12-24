@@ -11,6 +11,11 @@ WORKDIR /repo
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile
+# Benchdog Observe in the browser: the RUM endpoint and the release of the build. Railway gives
+# its variables to the build as these arguments. KB_RUM_ENDPOINT= (empty) turns RUM off.
+ARG KB_RUM_ENDPOINT
+ARG KB_RELEASE
+ARG RAILWAY_GIT_COMMIT_SHA
 RUN pnpm build:app
 # The server and its production dependencies only, in /out.
 RUN pnpm --filter lumberyard-server deploy --prod --legacy /out

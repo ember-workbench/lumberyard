@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises'
 import { evaluate } from '@benchdog-ts/core'
 import type { Actor, FlagSet, GroupRegistry, Json } from '@benchdog-ts/core'
+import { flagCheck } from './observe.ts'
 import type { KbUser } from './types.ts'
 
 /** The flags of the app and their defaults. */
@@ -37,7 +38,9 @@ export interface InstallAccount {
 export function mayInstall(set: FlagSet, account: InstallAccount): boolean {
   if (!(INSTALLS_FLAG in set.flags)) return true
   const actor: Actor = { id: account.id, attributes: { login: account.login, type: account.type } }
-  return evaluate<Json>(set, INSTALLS_FLAG, { actor }, false, { groups: GROUPS }).value === true
+  const result = evaluate<Json>(set, INSTALLS_FLAG, { actor }, false, { groups: GROUPS })
+  flagCheck(INSTALLS_FLAG, result.variation)
+  return result.value === true
 }
 
 export function parseFlagSet(value: unknown): FlagSet {
@@ -63,11 +66,16 @@ export function flagsFor(set: FlagSet, user: KbUser | null, editor: boolean): Re
     : undefined
   const context = actor ? { actor } : {}
   const values: Record<string, Json> = {}
-  for (const [key, fallback] of Object.entries(DEFAULT_FLAGS))
-    values[key] = evaluate<Json>(set, key, context, fallback, { groups: GROUPS }).value
+  // Each check goes on the span of the request (Benchdog Observe), when telemetry is on.
+  const check = (key: string, fallback: Json): Json => {
+    const result = evaluate<Json>(set, key, context, fallback, { groups: GROUPS })
+    flagCheck(key, result.variation)
+    return result.value
+  }
+  for (const [key, fallback] of Object.entries(DEFAULT_FLAGS)) values[key] = check(key, fallback)
   for (const key of Object.keys(set.flags)) {
     if (key in values) continue
-    values[key] = evaluate<Json>(set, key, context, null, { groups: GROUPS }).value
+    values[key] = check(key, null)
   }
   return values
 }

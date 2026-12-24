@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseApiTokens } from './api-tokens.ts'
+import { observeSettings } from './observe.ts'
+import type { ObserveSettings } from './observe.ts'
 import { isRecord } from './record.ts'
 import type { RecordSetting } from './record.ts'
 import type { ApiToken } from './api-tokens.ts'
@@ -74,6 +76,11 @@ export interface Config {
   prCheckSeconds: number
   /** Seconds between two purges of the uninstalled tenants. 0: no purge. */
   purgeSeconds: number
+  /**
+   * Benchdog Observe (`observe.ts`): `KB_OTLP_ENDPOINT`, `KB_OTLP_ENVIRONMENT` and `KB_RELEASE`.
+   * No endpoint: telemetry is off.
+   */
+  observe: ObserveSettings
 }
 
 export type Env = Record<string, string | undefined>
@@ -255,5 +262,6 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     ),
     prCheckSeconds: whole('KB_PR_CHECK_SECONDS', env['KB_PR_CHECK_SECONDS'], 300, 86400),
     purgeSeconds: whole('KB_PURGE_SECONDS', env['KB_PURGE_SECONDS'], 86400, 7 * 86400),
+    observe: observeSettings(env),
   }
 }

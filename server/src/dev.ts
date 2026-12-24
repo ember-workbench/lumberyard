@@ -46,7 +46,10 @@ console.log(
       .join(', ') +
     ')',
 )
-// The imports come after the defaults: the modules read the environment.
+// The imports come after the defaults: the modules read the environment. Benchdog Observe
+// (KB_OTLP_ENDPOINT) starts before the server modules load, as in main.ts.
+const { observeFromEnv } = await import('./observe.ts')
+const observe = await observeFromEnv(process.env)
 const { fixedRoles } = await import('./org-roles.ts')
 const { start } = await import('./serve.ts')
-start({ roles: fixedRoles(DEV_ROLES), appPublish: false })
+start({ roles: fixedRoles(DEV_ROLES), appPublish: false, observe })
