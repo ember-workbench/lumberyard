@@ -187,6 +187,13 @@ describe('publish a new note', () => {
     assert.deepEqual(errors, [])
   })
 
+  it('keeps a title with a line break in its code span, so a name in it pings nobody', async () => {
+    const { id, add } = await note({ title: 'Plan\n\n@octocat' })
+    await add('paragraph', 'Text.')
+    await publish(id)
+    assert.match(pullOf(MILLWORK, 1).body, /from the note `Plan @octocat` \(/)
+  })
+
   it('sends a note of the project workbench to the Workbench repo, in KB_WORKBENCH_DIR', async () => {
     publisher = makePublisher({ workbenchDir: 'ember-workbench/' })
     const { id, add } = await note({ project: 'workbench' })

@@ -4,6 +4,7 @@
 // when the file on the base branch is not the file of the last merged publish, it stops.
 import { createHash } from 'node:crypto'
 import type { DocPersistence } from '@dovetail-ts/server'
+import { normalizeText } from './anchor.ts'
 import { noteDocument } from './documents.ts'
 import type { Feed } from './feed.ts'
 import { GitHub } from './github.ts'
@@ -28,8 +29,11 @@ type PublishFields = Pick<KbDocument, 'publish' | 'prRepo' | 'prNumber' | 'prBra
 const sha256 = (bytes: Uint8Array | null) =>
   bytes ? createHash('sha256').update(bytes).digest('hex') : null
 
-/** Text for the body of a pull request: in a code span, so a name with @ does not ping anyone. */
-const code = (text: string) => `\`${text.replace(/`/g, "'")}\``
+/**
+ * Text for the body of a pull request: in a code span, so a name with @ does not ping anyone. A
+ * blank line ends a code span, so the text goes on one line.
+ */
+const code = (text: string) => `\`${normalizeText(text).replace(/`/g, "'")}\``
 
 export const SKILLSAW_NOTE =
   'Until Skillsaw has the `note` kind on npm, `skillsaw tree` does not find `docs/notes/`, so the tree of the project does not show this page yet.'
