@@ -7,6 +7,7 @@ import type { Kb } from '../src/app.ts'
 import { readConfig } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import type { Db } from '../src/db.ts'
+import { fixedRoles } from '../src/org-roles.ts'
 import { allowSync, recordOf } from '../src/record.ts'
 import type { Tenant } from '../src/tenants.ts'
 import type { KbUser } from '../src/types.ts'
@@ -119,6 +120,18 @@ describe('the record setting', () => {
     assert.equal((await patch(ANA, { record: 'postgres' })).status, 404)
     assert.equal((await patch(null, { record: 'postgres' })).status, 404)
     assert.equal((await kb.tenants.store.byId(acme.id))?.record, 'claude')
+  })
+
+  it('answers 409 to a link of a database to the configured tenant, which has DATABASE_URL', async () => {
+    const env = { KB_DATABASE_KEY: SECRET }
+    const connectTeamDatabase = () => ({ ...db, close: async () => {} })
+    ;({ kb } = await testKb(db, env, { roles: fixedRoles({ ana: 'owner' }), connectTeamDatabase }))
+    const answer = await call('/api/storage/database', ANA, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'url', url: 'postgres://u:p@db.example.com/kb' }),
+    })
+    assert.equal(answer.status, 409)
   })
 
   it('refuses a value that is not postgres or claude', async () => {

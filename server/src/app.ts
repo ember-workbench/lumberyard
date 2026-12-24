@@ -940,6 +940,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
           background(run(() => databases.unlink(tenant.id)).catch(onError))
         } else {
           if (typeof url !== 'string') return fail(c, 422, 'Not valid', 'url is a postgres URL.')
+          if (tenant.kind === 'configured')
+            return fail(c, 409, 'Cannot link', 'The configured tenant uses DATABASE_URL.')
           await databases.check(url)
           const moved = run(() => databases.link(tenant, url))
           background(moved.catch(onError))
