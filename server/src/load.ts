@@ -91,7 +91,8 @@ export const seedSlug = (prefix: string, n: number) => `${prefix}-${String(n).pa
 /** Makes the tenants of a seed, with their people and their pages. Removes an old seed first. */
 export async function seed(db: Db, options: SeedOptions): Promise<Seed> {
   checkPrefix(options.prefix)
-  if (options.tenants < 1 || options.tenants > 99) throw new Error('Seed 1 to 99 tenants.')
+  if (!Number.isInteger(options.tenants) || options.tenants < 1 || options.tenants > 99)
+    throw new Error('Seed 1 to 99 tenants.')
   await removeSeed(db, options.prefix)
   const config = configOf(null)
   const tenants: SeededTenant[] = []

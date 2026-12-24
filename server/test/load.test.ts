@@ -37,6 +37,12 @@ after(async () => {
 })
 
 describe('the seed of the load test', () => {
+  it('refuses a count of tenants that is not a whole number from 1 to 99', async () => {
+    const files = await fixtureRepo(FIXTURES)
+    for (const tenants of [0, 100, 1.5, Number.NaN])
+      await assert.rejects(seed(db, { prefix: 'load', tenants, files }), /Seed 1 to 99 tenants/)
+  })
+
   it('makes tenants whose people read their own tenant only, and removes them', async t => {
     const { kb } = await testKb(db, ENV, { fetch: noGitHub })
     t.after(() => kb.close())
