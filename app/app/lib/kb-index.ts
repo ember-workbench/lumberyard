@@ -86,38 +86,58 @@ export const OTHER_GROUP = '~other'
  * its parent; the other pages are the roots of the group. Each page shows once.
  */
 export function buildTree(index: KbIndex): TreeProject[] {
-  const byId = new Map(index.pages.map(page => [page.id, page]))
   return index.projects.map(project => {
     const pages = index.pages.filter(page => page.project === project.slug)
-    const nodes = new Map(pages.map(page => [page.id, { page, children: [] } as TreePage]))
-    const isChild = (page: IndexPage) =>
-      page.parent !== null && page.parent !== page.id && nodes.has(page.parent)
-    for (const page of pages) {
-      if (isChild(page)) nodes.get(page.parent ?? '')?.children.push(nodes.get(page.id) as TreePage)
-    }
-    const placed = new Set<string>()
-    const groups: TreeGroup[] = []
-    for (const group of project.groups) {
-      const roots: TreePage[] = []
-      for (const id of group.pages) {
-        const page = byId.get(id)
-        if (!page || placed.has(id) || page.project !== project.slug) continue
-        placed.add(id)
-        if (!isChild(page)) roots.push(nodes.get(id) as TreePage)
-      }
-      groups.push({ id: group.id, title: group.title, summary: group.summary, pages: roots })
-    }
-    const rest = pages.filter(page => !placed.has(page.id) && !isChild(page))
-    if (rest.length) {
-      groups.push({
-        id: OTHER_GROUP,
-        title: groups.length ? 'Other pages' : 'Pages',
-        summary: '',
-        pages: rest.map(page => nodes.get(page.id) as TreePage),
-      })
-    }
+    const nodes = nodesOf(pages)
+    const groups = groupsOf(project, pages, nodes)
     return { project, groups: groups.filter(group => group.pages.length > 0), count: pages.length }
   })
+}
+
+/** The nodes of the pages of one project, by page id. */
+type Nodes = Map<string, TreePage>
+
+/** True when the page goes under its parent: a different page of the same project. */
+const isChild = (page: IndexPage, nodes: Nodes) =>
+  page.parent !== null && page.parent !== page.id && nodes.has(page.parent)
+
+/** A node for each page, with the nodes of its children. */
+function nodesOf(pages: IndexPage[]): Nodes {
+  const nodes: Nodes = new Map(pages.map(page => [page.id, { page, children: [] }]))
+  for (const page of pages) {
+    if (isChild(page, nodes))
+      nodes.get(page.parent ?? '')?.children.push(nodes.get(page.id) as TreePage)
+  }
+  return nodes
+}
+
+/** The groups of a project with their root pages, then the group of the pages in no group. */
+function groupsOf(project: IndexProject, inProject: IndexPage[], nodes: Nodes): TreeGroup[] {
+  const placed = new Set<string>()
+  const groups = project.groups.map(({ id, title, summary, pages }) => ({
+    id,
+    title,
+    summary,
+    pages: pages.flatMap(page => place(page, nodes, placed)),
+  }))
+  const rest = inProject.filter(page => !placed.has(page.id) && !isChild(page, nodes))
+  if (rest.length) {
+    groups.push({
+      id: OTHER_GROUP,
+      title: groups.length ? 'Other pages' : 'Pages',
+      summary: '',
+      pages: rest.map(page => nodes.get(page.id) as TreePage),
+    })
+  }
+  return groups
+}
+
+/** Places a page that a group lists. Gives its node when it is a new root, else nothing. */
+function place(id: string, nodes: Nodes, placed: Set<string>): TreePage[] {
+  const node = nodes.get(id)
+  if (!node || placed.has(id)) return []
+  placed.add(id)
+  return isChild(node.page, nodes) ? [] : [node]
 }
 
 /** A search document for each page, and for each section of each page. */
@@ -194,26 +214,32 @@ const NO_HOST = 'kb.invalid'
  * `from` is the page of the link: a key of its own project wins.
  */
 export function pageIdAt(index: KbIndex, link: string, from?: string): string | null {
-  let url: URL
+  const url = parse(link, `http://${NO_HOST}/`)
+  if (!url) return null
+  return url.host === NO_HOST ? pageAtPath(index, pathOf(url), from) : publicPage(index, url)
+}
+
+/** The URL of a link, or null when it is not a URL. */
+function parse(link: string, base: string): URL | null {
   try {
-    url = new URL(link, `http://${NO_HOST}/`)
+    return new URL(link, base)
   } catch {
     return null
   }
+}
+
+/** The page with this public URL (or this URL in a local build), or null. */
+function publicPage(index: KbIndex, url: URL): string | null {
   const path = pathOf(url)
-  // The public URL of a page (or its URL in a local build).
-  if (url.host !== NO_HOST) {
-    for (const page of index.pages) {
-      let own: URL
-      try {
-        own = new URL(page.url, index.url ?? `http://${NO_HOST}/`)
-      } catch {
-        continue
-      }
-      if (own.host === url.host && pathOf(own) === path) return page.id
-    }
-    return null
+  for (const page of index.pages) {
+    const own = parse(page.url, index.url ?? `http://${NO_HOST}/`)
+    if (own?.host === url.host && pathOf(own) === path) return page.id
   }
+  return null
+}
+
+/** The page of a path with no host, or null. `from` is the page of the link. */
+function pageAtPath(index: KbIndex, path: string, from?: string): string | null {
   const byId = new Map(index.pages.map(page => [page.id, page]))
   // A path of the server: `/api/orgs/<org>/pages/<page id>` or `/api/pages/<page id>`.
   const served = /^\/api\/(?:orgs\/[^/]+\/)?pages\/(.+)$/.exec(path)?.[1]

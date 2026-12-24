@@ -287,11 +287,7 @@ export function anchorOfSelection(
   if (selected.start >= selected.end) return null
   if (selected.end - selected.start > MAX_EXACT) return { anchor: null, problem: TOO_LONG }
   const text = anchorText(page, section)
-  const found = findAnchor(text, {
-    exact: live.text.slice(selected.start, selected.end),
-    prefix: live.text.slice(Math.max(0, selected.start - CONTEXT), selected.start),
-    suffix: live.text.slice(selected.end, selected.end + CONTEXT),
-  })
+  const found = findAnchor(text, quoteOf(live.text, selected))
   if (!found) return { anchor: null, problem: NOT_IN_PAGE }
   return { anchor: { section, ...quoteOf(text, found), pageHash }, problem: null }
 }
@@ -316,26 +312,28 @@ export function placeAnchor(
   page: PageText | null,
   doc: Document | null,
 ): AnchorPlace {
-  let context: Pick<Anchor, 'exact' | 'prefix' | 'suffix'> = anchor
-  let start: number | null = null
-  if (page) {
-    const text = anchorText(page, anchor.section)
-    const found = findAnchor(text, anchor)
-    if (!found) return { lost: true, start: null, range: null }
-    start = found.start
-    context = {
-      exact: anchor.exact,
-      prefix: text.slice(Math.max(0, found.start - CONTEXT), found.start),
-      suffix: text.slice(found.end, found.end + CONTEXT),
-    }
+  if (!page) return { lost: false, ...inFrame(doc, anchor.section, anchor) }
+  const text = anchorText(page, anchor.section)
+  const found = findAnchor(text, anchor)
+  if (!found) return { lost: true, start: null, range: null }
+  const context = {
+    exact: anchor.exact,
+    prefix: text.slice(Math.max(0, found.start - CONTEXT), found.start),
+    suffix: text.slice(found.end, found.end + CONTEXT),
   }
-  const element = doc ? anchorElement(doc, anchor.section) : null
-  if (!element) return { lost: false, start, range: null }
+  const { range } = inFrame(doc, anchor.section, context)
+  return { lost: false, start: found.start, range }
+}
+
+/** The place of a text in its section of the frame: its start and its range, or nulls. */
+function inFrame(
+  doc: Document | null,
+  section: string | null,
+  context: Pick<Anchor, 'exact' | 'prefix' | 'suffix'>,
+): Pick<AnchorPlace, 'start' | 'range'> {
+  const element = doc ? anchorElement(doc, section) : null
+  if (!element) return { start: null, range: null }
   const live = textMap(element)
   const found = findAnchor(live.text, context)
-  return {
-    lost: false,
-    start: start ?? found?.start ?? null,
-    range: found ? rangeOf(live, found) : null,
-  }
+  return found ? { start: found.start, range: rangeOf(live, found) } : { start: null, range: null }
 }

@@ -15,30 +15,42 @@ const VERBS: Record<string, string> = {
 
 /** `Ana replied on Codegen from one contract`. */
 export function describeNotification(item: NotificationItem, store: Store, kb: Titles): string {
+  const who = actorOf(item, store)
+  const verb = VERBS[item.verb] ?? item.verb
+  // The server gives the title of the page or of the note (`attributes.title`).
+  const what = text(item.resource.attributes?.['title']) || targetOf(item, store, kb)
+  return `${who} ${verb} ${what}`
+}
+
+/** The name of the actor. */
+function actorOf(item: NotificationItem, store: Store): string {
   const actor = store.peekRecord<User>({ type: 'user', id: item.actor.id })
   // The user record wins. Else the name that the server put in the notification, because the
   // store has no user record for an actor who is not on the page that is open.
   const attributes = item.resource.attributes ?? {}
-  const who =
+  return (
     actor?.name ||
     actor?.login ||
     text(attributes['actorName']) ||
     text(attributes['actorLogin']) ||
     'Someone'
-  const verb = VERBS[item.verb] ?? item.verb
+  )
+}
+
+/** The name of the target from the index and the store, for a notification with no title. */
+function targetOf(item: NotificationItem, store: Store, kb: Titles): string {
   const { type, id } = item.target
-  // The server gives the title of the page or of the note (`attributes.title`).
-  let what = text(attributes['title'])
-  if (!what && type === 'comment-thread') {
+  let what = ''
+  if (type === 'comment-thread') {
     const page =
-      text(attributes['page']) ||
+      text(item.resource.attributes?.['page']) ||
       store.peekRecord<CommentThread>({ type: 'comment-thread', id })?.page
     what = page ? kb.pageTitle(page) : 'a page'
-  } else if (!what && type === 'document') {
+  } else if (type === 'document') {
     const note = store.peekRecord<Document>({ type: 'document', id })
     what = note?.title || 'a note'
   }
-  return `${who} ${verb} ${what || `${type} ${id}`}`
+  return what || `${type} ${id}`
 }
 
 function text(value: unknown): string {

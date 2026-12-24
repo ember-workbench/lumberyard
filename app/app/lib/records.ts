@@ -92,6 +92,12 @@ export function threadStateOp(thread: CommentThread, state: 'open' | 'resolved')
   }
 }
 
+/** The `data` of a document or of a relationship (a list, one, or none) as a list. */
+function listOf<T>(data: T | T[] | null | undefined): T[] {
+  if (Array.isArray(data)) return data
+  return data ? [data] : []
+}
+
 /**
  * A document with a stub (type and id, no fields) in `included` for each record that its records
  * name and that it does not have. The relationships of the records are in links mode (Millwork),
@@ -101,23 +107,15 @@ export function threadStateOp(thread: CommentThread, state: 'open' | 'resolved')
  * This is the codec of the Dovetail store sink.
  */
 export function withLinkage(document: JsonApiDocument): JsonApiDocument {
-  const data = document.data
-  const records = Array.isArray(data) ? data : data ? [data] : []
   const has = new Set((document.included ?? []).map(r => `${r.type}:${r.id}`))
   const stubs: Resource[] = []
-  for (const record of records) {
-    for (const relationship of Object.values(record.relationships ?? {})) {
-      const named = Array.isArray(relationship.data)
-        ? relationship.data
-        : relationship.data
-          ? [relationship.data]
-          : []
-      for (const ref of named) {
-        const key = `${ref.type}:${ref.id}`
-        if (has.has(key)) continue
-        has.add(key)
-        stubs.push({ type: ref.type, id: ref.id })
-      }
+  for (const record of listOf(document.data)) {
+    const named = Object.values(record.relationships ?? {}).flatMap(r => listOf(r.data))
+    for (const ref of named) {
+      const key = `${ref.type}:${ref.id}`
+      if (has.has(key)) continue
+      has.add(key)
+      stubs.push({ type: ref.type, id: ref.id })
     }
   }
   return stubs.length
@@ -133,8 +131,7 @@ export function withLinkage(document: JsonApiDocument): JsonApiDocument {
 export function skipTypes(sink: StoreSink, types: readonly string[]): StoreSink {
   const skipped = (op: StoreOp) => {
     if (op.op === 'delete') return types.includes(op.ref.type)
-    const data = op.document.data
-    const records = Array.isArray(data) ? data : data ? [data] : []
+    const records = listOf(op.document.data)
     return records.length > 0 && records.every(record => types.includes(record.type))
   }
   return {
@@ -151,6 +148,7 @@ export function nameOf(user: User | null | undefined): string {
 }
 
 /** The op that writes a comment: a new one, an edit (same id) or a soft delete. */
+// skillsaw-exempt CQ-PARAM: the services and the tests call it with these five, and a change of the signature is not a refactor
 export function commentOp(
   id: string,
   threadId: string,

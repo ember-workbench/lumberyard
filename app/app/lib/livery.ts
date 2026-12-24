@@ -152,6 +152,12 @@ export function checkDraft(draft: LiveryDraft): Partial<Record<keyof LiveryDraft
   if (!/^[A-Za-z0-9]{1,3}$/.test(draft.mark)) issues.mark = 'The mark has 1 to 3 letters or digits.'
   for (const field of ['accent', 'accentDark', 'paper'] as const)
     if (!colour(draft[field])) issues[field] = 'Use a colour as #rrggbb.'
+  return { ...issues, ...contrastIssues(draft) }
+}
+
+/** A message for each colour of a draft that is hard to read. A bad colour has none here. */
+function contrastIssues(draft: LiveryDraft): Partial<Record<keyof LiveryDraft, string>> {
+  const issues: Partial<Record<keyof LiveryDraft, string>> = {}
   const accent = colour(draft.accent)
   const accentDark = colour(draft.accentDark)
   if (accent && contrast(accent, '#ffffff') < MIN_CONTRAST)
