@@ -169,11 +169,20 @@ export class TeamDatabases {
     return { db: team, readOnly: false }
   }
 
-  /** Checks that the server can open the database of a URL. Throws a LinkError. */
-  async check(url: string): Promise<void> {
-    if (!this.#o.key) throw new LinkError(503, 'Set KB_DATABASE_KEY to link a team database.')
+  /** The key of the seals, when the server can link this URL (to this tenant). Else a LinkError. */
+  #checkedKey(url: string, tenant?: Tenant): string {
+    const key = this.#o.key
+    if (!key) throw new LinkError(503, 'Set KB_DATABASE_KEY to link a team database.')
+    if (tenant?.kind === 'configured')
+      throw new LinkError(409, 'The configured tenant uses DATABASE_URL, not a team database.')
     const problem = checkDatabaseUrl(url)
     if (problem) throw new LinkError(422, problem)
+    return key
+  }
+
+  /** Checks that the server can open the database of a URL. Throws a LinkError. */
+  async check(url: string): Promise<void> {
+    this.#checkedKey(url)
     const probe = this.#connect(url)
     try {
       await probe.query('select 1')
@@ -191,12 +200,7 @@ export class TeamDatabases {
     provider: LinkInfo['provider'] = 'url',
     project = '',
   ): Promise<void> {
-    const key = this.#o.key
-    if (!key) throw new LinkError(503, 'Set KB_DATABASE_KEY to link a team database.')
-    if (tenant.kind === 'configured')
-      throw new LinkError(409, 'The configured tenant uses DATABASE_URL, not a team database.')
-    const problem = checkDatabaseUrl(url)
-    if (problem) throw new LinkError(422, problem)
+    const key = this.#checkedKey(url, tenant)
     await this.#leaveOther(tenant.id, url)
     await this.#close(tenant.id)
     await this.#o.db.query(

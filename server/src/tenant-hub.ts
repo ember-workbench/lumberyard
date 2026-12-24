@@ -149,18 +149,7 @@ export class TenantHub {
     const route = (await this.#o.databases?.route(tenant.id)) ?? { db: this.#o.db, readOnly: false }
     const db = tenantDb(route.db, tenant.id, { readOnly: route.readOnly })
     const repos = new Repos(db, tenantDb(this.#o.db, tenant.id))
-    let index: IndexSource
-    if (configured) {
-      index = configured.index
-    } else if (this.#o.indexFor) {
-      index = await this.#o.indexFor(tenant)
-    } else {
-      index = new IndexSource({
-        location: `memory:${tenant.slug}`,
-        memory: emptyIndex(tenant.account),
-      })
-      await index.load()
-    }
+    const index = await this.#indexOf(tenant)
     const people: () => People = configured ? configured.people : () => new Map()
     const feed = this.#feed(tenant)
     const docs = new SqlDocPersistence(db, {
@@ -168,29 +157,43 @@ export class TenantHub {
     })
     const reanchor = new Reanchor({ repos, index, feed, onError })
     const writes = new Writes({ repos, index, feed, reanchor, people, onError })
-    const github = configured ? configured.github : ((await this.#o.githubFor?.(tenant)) ?? null)
-    const publisher = new Publisher({
-      repos,
-      docs,
-      index,
-      feed,
-      github,
-      workbenchRepo: configured?.workbenchRepo ?? '',
-      workbenchDir: configured?.workbenchDir ?? '',
-      onError,
-    })
-    const store = this.store
-    const roleOf =
-      this.#o.roleOf ??
-      (async (t: Tenant, u: KbUser) => (await store.membership(t.id, u.id))?.role ?? null)
-    const grant = async (user: KbUser | null): Promise<Grant> => {
-      if (configured) return configured.access.grant(user)
-      const role = user ? await roleOf(tenant, user) : null
-      const repoList = await store.repos(tenant.id)
-      const publicRead = tenant.publicRead && repoList.length > 0 && repoList.every(r => !r.private)
-      return { role, publicRead, publicComments: false }
-    }
+    const target = configured ?? (await this.#publishTarget(tenant))
+    const { github, workbenchRepo, workbenchDir } = target
+    const stores = { repos, docs, index, feed }
+    const publisher = new Publisher({ ...stores, github, workbenchRepo, workbenchDir, onError })
+    const grant = (user: KbUser | null) => this.#grant(tenant, user)
     return { tenant, db, repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+  }
+
+  /** Where the notes of an installed tenant go: its own repos, and no Workbench repo. */
+  async #publishTarget(
+    tenant: Tenant,
+  ): Promise<Pick<ConfiguredTenant, 'github' | 'workbenchRepo' | 'workbenchDir'>> {
+    const github = (await this.#o.githubFor?.(tenant)) ?? null
+    return { github, workbenchRepo: '', workbenchDir: '' }
+  }
+
+  async #indexOf(tenant: Tenant): Promise<IndexSource> {
+    if (tenant.id === CONFIGURED_TENANT) return this.#o.configured.index
+    if (this.#o.indexFor) return this.#o.indexFor(tenant)
+    const memory = emptyIndex(tenant.account)
+    const index = new IndexSource({ location: `memory:${tenant.slug}`, memory })
+    await index.load()
+    return index
+  }
+
+  /** The grant of a user (or nobody) in a tenant. */
+  async #grant(tenant: Tenant, user: KbUser | null): Promise<Grant> {
+    if (tenant.id === CONFIGURED_TENANT) return this.#o.configured.access.grant(user)
+    const role = user ? await this.#roleOf(tenant, user) : null
+    const repos = await this.store.repos(tenant.id)
+    const publicRead = tenant.publicRead && repos.length > 0 && repos.every(r => !r.private)
+    return { role, publicRead, publicComments: false }
+  }
+
+  async #roleOf(tenant: Tenant, user: KbUser): Promise<Role | null> {
+    if (this.#o.roleOf) return this.#o.roleOf(tenant, user)
+    return (await this.store.membership(tenant.id, user.id))?.role ?? null
   }
 
   /** The feed of a tenant: its rooms have its prefix, and its notifications name it. */
