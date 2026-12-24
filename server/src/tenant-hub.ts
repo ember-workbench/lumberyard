@@ -88,7 +88,7 @@ export interface TenantHubOptions {
 export class TenantHub {
   readonly store: TenantStore
   readonly #o: TenantHubOptions
-  readonly #contexts = new Map<string, Promise<TenantContext>>()
+  readonly #contexts = new Map<string, Promise<TenantContext | null>>()
   #dovetail: DovetailServer<KbUser> | null = null
 
   constructor(options: TenantHubOptions) {
@@ -108,15 +108,21 @@ export class TenantHub {
   /** The context of a tenant by slug, or null when there is no active tenant with that slug. */
   async get(slug: string): Promise<TenantContext | null> {
     if (!SLUG.test(slug)) return null
-    let found = this.#contexts.get(slug)
-    if (!found) {
-      const tenant = await this.store.bySlug(slug)
-      if (!tenant || tenant.state !== 'active') return null
-      found = this.#make(tenant)
-      this.#contexts.set(slug, found)
-      found.catch(() => this.#contexts.delete(slug))
+    const known = this.#contexts.get(slug)
+    if (known) return known
+    // In the map before the read of the row: a `forget` during the read then removes it.
+    const made = this.#load(slug)
+    this.#contexts.set(slug, made)
+    const drop = () => {
+      if (this.#contexts.get(slug) === made) this.#contexts.delete(slug)
     }
-    return found
+    made.then(context => context ?? drop(), drop)
+    return made
+  }
+
+  async #load(slug: string): Promise<TenantContext | null> {
+    const tenant = await this.store.bySlug(slug)
+    return tenant?.state === 'active' ? this.#make(tenant) : null
   }
 
   /** The context of the configured tenant. */
@@ -129,7 +135,7 @@ export class TenantHub {
   /** The contexts that the process has made. */
   async loaded(): Promise<TenantContext[]> {
     const settled = await Promise.allSettled(this.#contexts.values())
-    return settled.flatMap(s => (s.status === 'fulfilled' ? [s.value] : []))
+    return settled.flatMap(s => (s.status === 'fulfilled' && s.value ? [s.value] : []))
   }
 
   /** Forgets the context of a tenant, so the next request reads its row and makes it again. */

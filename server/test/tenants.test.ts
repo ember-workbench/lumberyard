@@ -384,6 +384,33 @@ describe('the rooms of a tenant', () => {
       assert.equal(splitRoom(room), null, room)
   })
 
+  it('forgets a tenant also while another request makes its context', async () => {
+    const read = store.bySlug.bind(store)
+    store.bySlug = async slug => {
+      const found = await read(slug)
+      await store.setState(acme.id, 'suspended')
+      hub.forget(slug)
+      return found
+    }
+    await hub.get('acme-labs')
+    store.bySlug = read
+    assert.equal(await hub.get('acme-labs'), null)
+  })
+
+  it('makes one context for two requests at the same time', async () => {
+    const [one, two] = await Promise.all([hub.get('acme-labs'), hub.get('acme-labs')])
+    assert.ok(one)
+    assert.equal(one, two)
+    assert.equal(await hub.get('nobody'), null)
+    await store.upsertInstalled({
+      ...ACME,
+      installationId: 509,
+      accountId: 9009,
+      account: 'Nobody',
+    })
+    assert.ok(await hub.get('nobody'), 'a tenant that was not there is found later')
+  })
+
   it('lets each role join and write the rooms of its tenant only', async () => {
     const doc = `acme-labs/doc:${randomUUID()}`
     const page = `acme-labs/page:${PRD}`
