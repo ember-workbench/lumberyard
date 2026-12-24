@@ -224,6 +224,27 @@ describe('the check of a logo (FR-14)', () => {
   })
 })
 
+describe('the rules of the attributes', () => {
+  const detail = (body: string) => {
+    const result = checkLogo(svg(body), SVG)
+    return result.ok ? 'ok' : result.detail
+  }
+
+  it('takes xml:space, an id reference, and a style element with a prefix', () => {
+    assert.equal(detail('<text xml:space="preserve">a</text>'), 'ok')
+    assert.equal(detail('<g id="a"/><use href="#a"/>'), 'ok')
+    assert.match(detail('<text xml:lang="en">a</text>'), /the attribute xml:lang/)
+  })
+
+  it('names the first problem of an attribute', () => {
+    assert.match(detail('<rect onclick="u\\"/>'), /onclick, which runs script/)
+    assert.match(detail('<rect fill="java&#10;script:x"/>'), /a javascript: URL in the attribute/)
+    assert.match(detail('<use href="x.svg#a"/>'), /an outside reference in href: use #id only/)
+    assert.match(detail('<rect style="@import x"/>'), /an @import in its CSS in the attribute/)
+    assert.match(detail('<rect fill="@import x"/>'), /^ok$/, 'CSS only in a style')
+  })
+})
+
 describe('the test set of attack SVGs (NFR-5)', () => {
   for (const [name, body, names] of ATTACKS) {
     it(`refuses ${name} with 422, and says what to remove`, () => {
