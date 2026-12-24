@@ -84,8 +84,29 @@ describe('the URL of a team database', () => {
       'postgres://u:p@169.254.169.254/kb',
       'postgres://u:p@[::1]/kb',
       'postgres://u:p@0.0.0.0/kb',
+      'postgres://u:p@[::ffff:127.0.0.1]/kb',
     ])
       assert.notEqual(checkDatabaseUrl(url), null, url)
+  })
+
+  it('refuses a private host in each form that the Postgres client reads', () => {
+    for (const url of [
+      'postgres://u:p@db.example.com/kb?host=127.0.0.1',
+      'postgres://u:p@db.example.com/kb?sslmode=require&hostaddr=10.0.0.1',
+      'postgres://u:p@%6cocalhost/kb',
+      'postgres://u:p@localhost./kb',
+      'postgres://u:p@127.1/kb',
+      'postgres://u:p@2130706433/kb',
+      'postgres://u:p@0x7f000001/kb',
+      'postgres://u:p@%2Fvar%2Frun%2Fpostgresql/kb',
+      'postgres://u:p@%zz/kb',
+    ])
+      assert.notEqual(checkDatabaseUrl(url), null, url)
+  })
+
+  it('refuses a parameter that names a file of the server', () => {
+    for (const name of ['sslcert', 'sslkey', 'sslrootcert'])
+      assert.notEqual(checkDatabaseUrl(`${TEAM_URL}?${name}=/etc/passwd`), null, name)
   })
 })
 

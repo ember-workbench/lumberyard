@@ -50,6 +50,31 @@ for (const [net, prefix] of [
   PRIVATE.addSubnet(net, prefix, 'ipv6')
 
 const LOCAL_NAME = /(^|\.)(localhost|internal)$/
+/** A host name of the internet. Not a path of a socket (`/var/run`), and not a `%zz`. */
+const HOST_NAME = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/
+/** The system reads a name whose last part is a number as an address: `127.1`, `2130706433`. */
+const NUMBER_NAME = /(^|\.)(\d+|0x[0-9a-f]*)$/
+/**
+ * The parameters that the Postgres client must not take from an owner: another host in place of
+ * the host that this module checks, and the path of a file of the server.
+ */
+const REFUSED_PARAMS = ['host', 'hostaddr', 'sslcert', 'sslkey', 'sslrootcert']
+
+/** The host as the Postgres client reads it: decoded, in lower case, with no brackets and end dot. */
+function hostOf(url: URL): string {
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  try {
+    return decodeURIComponent(host).toLowerCase().replace(/\.$/, '')
+  } catch {
+    return host
+  }
+}
+
+function isPublicHost(host: string): boolean {
+  const kind = isIP(host)
+  if (kind !== 0) return !PRIVATE.check(host, kind === 4 ? 'ipv4' : 'ipv6')
+  return HOST_NAME.test(host) && !NUMBER_NAME.test(host) && !LOCAL_NAME.test(host)
+}
 
 /**
  * The problem of a team database URL, or null when it is good: a postgres URL of a host on the
@@ -61,10 +86,9 @@ export function checkDatabaseUrl(value: string): string | null {
   const url = new URL(value)
   if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:')
     return 'The URL must start with postgres:// or postgresql://.'
-  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  const refused = REFUSED_PARAMS.find(name => url.searchParams.has(name))
+  if (refused) return `The URL cannot have the parameter ${refused}.`
+  const host = hostOf(url)
   if (!host) return 'The URL has no host.'
-  const kind = isIP(host)
-  const local =
-    kind === 0 ? LOCAL_NAME.test(host) : PRIVATE.check(host, kind === 4 ? 'ipv4' : 'ipv6')
-  return local ? 'The host must be on the public internet.' : null
+  return isPublicHost(host) ? null : 'The host must be on the public internet.'
 }
