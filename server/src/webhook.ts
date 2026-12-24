@@ -4,6 +4,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { apiError, isObject } from './jsonapi.ts'
 import type { Repos } from './repos.ts'
 import type { TenantHub } from './tenant-hub.ts'
@@ -14,6 +15,9 @@ import type { KbUser } from './types.ts'
 
 /** The days that the data of an uninstalled tenant stays, so a new install can take it back. */
 export const PURGE_DAYS = 30
+
+/** GitHub sends no larger delivery. The server reads the body before it can check the signature. */
+const MAX_BODY_BYTES = 25 * 1024 * 1024
 
 /** The `X-Hub-Signature-256` of a body. */
 export function signatureOf(secret: string, body: string): string {
@@ -109,7 +113,11 @@ export class GitHubWebhook {
   /** `/api/github/*`. */
   routes(): Hono {
     const app = new Hono()
-    app.post('/webhook', c => this.#receive(c))
+    const limit = bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: c => c.json({ errors: [apiError(413, 'Too large')] }, 413),
+    })
+    app.post('/webhook', limit, c => this.#receive(c))
     return app
   }
 
@@ -161,7 +169,6 @@ export class GitHubWebhook {
     }
   }
 
-  /** The tenant of an install: it makes the tenant when the server has none. */
   /** The tenant of an install. It makes the tenant, unless the flag refuses the account (null). */
   async #tenant(install: Install): Promise<Tenant | null> {
     const known = await this.#o.store.byInstallation(install.installationId)

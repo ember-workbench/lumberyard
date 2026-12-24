@@ -102,6 +102,21 @@ describe('the signature of a delivery', () => {
     )
   })
 
+  it('refuses a body that is larger than a delivery of GitHub, before it reads the end', async () => {
+    let read = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        read++
+        if (read > 40) controller.close()
+        else controller.enqueue(new Uint8Array(1024 * 1024))
+      },
+    })
+    const init = { method: 'POST', body, duplex: 'half' }
+    const response = await kb.app.request(`${ORIGIN}/api/github/webhook`, init)
+    assert.equal(response.status, 413)
+    assert.ok(read < 30, `${read} MB`)
+  })
+
   it('answers 503 when the server has no webhook secret', async () => {
     ;({ kb } = await testKb(db, { GITHUB_APP_WEBHOOK_SECRET: '' }))
     assert.equal((await deliver('ping', { zen: 'x' })).code, 503)
