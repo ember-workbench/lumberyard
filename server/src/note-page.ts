@@ -99,36 +99,45 @@ interface Section {
 const isSectionHeading = (node: JSONContent) =>
   node.type === 'heading' && Number(node.attrs?.['level'] ?? 1) <= 2
 
+/** Gives each section an id from its title that no other section of the page has. */
+function sectionIds(): (title: string) => string {
+  const used = new Set(['changelog'])
+  return title => {
+    const base = slugify(title, 'section')
+    let candidate = base
+    for (let n = 2; used.has(candidate); n++) candidate = `${base}-${n}`
+    used.add(candidate)
+    return candidate
+  }
+}
+
+/** One section for each section heading. The first of `nodes` is a section heading. */
+function headedSections(nodes: JSONContent[], id: (title: string) => string): Section[] {
+  const sections: Section[] = []
+  for (const node of nodes) {
+    if (isSectionHeading(node)) {
+      const title = normalizeText(textOf(node)) || 'Section'
+      sections.push({ id: id(title), title, nodes: [] })
+    } else sections.at(-1)?.nodes.push(node)
+  }
+  return sections
+}
+
+const isShown = (node: JSONContent) => textOf(node).trim() !== '' || node.type === 'horizontalRule'
+
 /** The lead (the first paragraph before the first section) and the sections of the body. */
 export function splitBody(body: JSONContent, title: string): { lead: string; sections: Section[] } {
   const nodes = body.content ?? []
   const first = nodes.findIndex(isSectionHeading)
   const intro = first === -1 ? nodes : nodes.slice(0, first)
   const leadAt = intro.findIndex(n => n.type === 'paragraph' && textOf(n).trim() !== '')
-  const lead = leadAt === -1 ? normalizeText(title) : normalizeText(textOf(intro[leadAt] ?? {}))
-  const used = new Set(['changelog'])
-  const id = (text: string) => {
-    const base = slugify(text, 'section')
-    let candidate = base
-    for (let n = 2; used.has(candidate); n++) candidate = `${base}-${n}`
-    used.add(candidate)
-    return candidate
-  }
-  const sections: Section[] = []
   const rest = intro.filter((n, i) => i !== leadAt)
-  if (rest.some(n => textOf(n).trim() !== '' || n.type === 'horizontalRule'))
-    sections.push({ id: id('Summary'), title: 'Summary', nodes: rest })
-  if (first !== -1) {
-    for (let i = first; i < nodes.length;) {
-      const heading = nodes[i] as JSONContent
-      let end = i + 1
-      while (end < nodes.length && !isSectionHeading(nodes[end] as JSONContent)) end++
-      const text = normalizeText(textOf(heading)) || 'Section'
-      sections.push({ id: id(text), title: text, nodes: nodes.slice(i + 1, end) })
-      i = end
-    }
+  const id = sectionIds()
+  const summary = rest.some(isShown) ? [{ id: id('Summary'), title: 'Summary', nodes: rest }] : []
+  return {
+    lead: normalizeText(leadAt === -1 ? title : textOf(intro[leadAt] ?? {})),
+    sections: [...summary, ...(first === -1 ? [] : headedSections(nodes.slice(first), id))],
   }
-  return { lead, sections }
 }
 
 const html = (nodes: JSONContent[]) =>
@@ -136,21 +145,32 @@ const html = (nodes: JSONContent[]) =>
     ? ''
     : renderToHTMLString({ extensions: EXTENSIONS, content: { type: 'doc', content: nodes } })
 
-/** The HTML of the note page. */
+const e = escapeHtml
+
+const headerHtml = (page: NotePage, lead: string) => `<header>
+  <div class="overline">Note</div>
+  <h1>${e(page.title)}</h1>
+  <p class="lead">${e(lead)}</p>
+  <dl class="meta">
+    <div><dt>Status</dt><dd data-meta="status" data-status="${e(page.status)}"><span class="tag">${e(STATUS_LABELS[page.status])}</span></dd></div>
+    <div><dt>Owner</dt><dd data-meta="owner">${e(page.owner)}</dd></div>
+    <div><dt>Date</dt><dd data-meta="date"><time>${e(page.date)}</time></dd></div>
+    <div><dt>Updated</dt><dd data-meta="updated"><time>${e(page.updated)}</time></dd></div>
+  </dl>
+</header>`
+
+const sectionHtml = (s: Section) =>
+  `<section id="${e(s.id)}">\n  <h2>${e(s.title)}</h2>\n  ${html(s.nodes)}\n</section>\n`
+
+const rowHtml = (r: ChangeRow) =>
+  `      <tr><td class="num">${e(r.date)}</td><td>${e(r.author)}</td><td>${e(r.change)}</td></tr>`
+
+/**
+ * The HTML of the note page. A publish compares it with the file in git, so each character
+ * counts: another space makes a new commit.
+ */
 export function renderNotePage(page: NotePage): string {
-  const e = escapeHtml
   const { lead, sections } = splitBody(page.body, page.title)
-  const rows = page.changelog
-    .map(
-      r =>
-        `      <tr><td class="num">${e(r.date)}</td><td>${e(r.author)}</td><td>${e(r.change)}</td></tr>`,
-    )
-    .join('\n')
-  const body = sections
-    .map(
-      s => `<section id="${e(s.id)}">\n  <h2>${e(s.title)}</h2>\n  ${html(s.nodes)}\n</section>\n`,
-    )
-    .join('\n')
   return `<!doctype html>
 <meta charset="utf-8">
 <title>${e(page.title)}</title>
@@ -162,25 +182,15 @@ export function renderNotePage(page: NotePage): string {
 <nav class="toc" aria-label="Contents"></nav>
 <main class="sheet">
 
-<header>
-  <div class="overline">Note</div>
-  <h1>${e(page.title)}</h1>
-  <p class="lead">${e(lead)}</p>
-  <dl class="meta">
-    <div><dt>Status</dt><dd data-meta="status" data-status="${e(page.status)}"><span class="tag">${e(STATUS_LABELS[page.status])}</span></dd></div>
-    <div><dt>Owner</dt><dd data-meta="owner">${e(page.owner)}</dd></div>
-    <div><dt>Date</dt><dd data-meta="date"><time>${e(page.date)}</time></dd></div>
-    <div><dt>Updated</dt><dd data-meta="updated"><time>${e(page.updated)}</time></dd></div>
-  </dl>
-</header>
+${headerHtml(page, lead)}
 
-${body}
+${sections.map(sectionHtml).join('\n')}
 <section id="changelog">
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
-${rows}
+${page.changelog.map(rowHtml).join('\n')}
     </tbody>
   </table></div>
 </section>
@@ -197,10 +207,12 @@ export function readNotePage(text: string): { changelog: ChangeRow[]; updated: s
   const document = parse(text)
   const changelog = findElement(
     document,
-    e => e.tagName === 'section' && attr(e, 'id') === 'changelog',
+    el => el.tagName === 'section' && attr(el, 'id') === 'changelog',
   )
-  const rows = (changelog ? findElements(changelog, e => e.tagName === 'tr') : [])
-    .map(tr => findElements(tr, e => e.tagName === 'td').map(td => normalizeText(textContent(td))))
+  const rows = (changelog ? findElements(changelog, el => el.tagName === 'tr') : [])
+    .map(tr =>
+      findElements(tr, el => el.tagName === 'td').map(td => normalizeText(textContent(td))),
+    )
     .filter(cells => cells.length >= 3)
     .map(([date, author, change]) => ({
       date: date ?? '',
@@ -209,7 +221,7 @@ export function readNotePage(text: string): { changelog: ChangeRow[]; updated: s
     }))
   const updated = findElement(
     document,
-    e => e.tagName === 'dd' && attr(e, 'data-meta') === 'updated',
+    el => el.tagName === 'dd' && attr(el, 'data-meta') === 'updated',
   )
   return { changelog: rows, updated: updated ? normalizeText(textContent(updated)) : '' }
 }
