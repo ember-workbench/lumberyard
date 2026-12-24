@@ -1,0 +1,38 @@
+// The command palette (`components/palette.gts`): the search over the index, and the commands.
+import { module, test } from 'qunit'
+import { setupApplicationTest } from 'ember-qunit'
+import { click, currentURL, fillIn, findAll, visit } from '@ember/test-helpers'
+import { eventually, setupKb } from '../helpers/kb.ts'
+import { OFFLINE } from '../../fake/fixtures.ts'
+
+/** The labels of the items of the open palette. */
+const labels = () =>
+  findAll('[data-test-scribe-item-label]').map(label => label.textContent?.trim() ?? '')
+
+/** Opens the palette, types `text` and waits for an item with `label`. */
+async function find(text: string, label: string): Promise<string[]> {
+  await click('[data-test-palette-open]')
+  await fillIn('[data-test-scribe-palette] input', text)
+  return eventually(labels, list => list.includes(label), 2000)
+}
+
+module('Acceptance | palette', function (hooks) {
+  setupApplicationTest(hooks)
+  setupKb(hooks)
+
+  test('a page of the index opens from the palette', async function (assert) {
+    await visit('/ember-workbench')
+    const list = await find('offline', 'Offline writes that always arrive')
+    const at = list.indexOf('Offline writes that always arrive')
+    assert.true(at >= 0, 'the search finds the page')
+    await click(findAll('[data-test-scribe-item-label]')[at] as Element)
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${OFFLINE}`)
+  })
+
+  test('the palette finds the pages when the app opened on a URL with no team', async function (assert) {
+    await visit('/no/such/route')
+    await visit('/ember-workbench')
+    const list = await find('offline', 'Offline writes that always arrive')
+    assert.true(list.includes('Offline writes that always arrive'), list.join(', '))
+  })
+})
