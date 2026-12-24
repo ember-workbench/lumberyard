@@ -223,6 +223,21 @@ export class Repos {
     )
   }
 
+  /**
+   * Saves the result of an anchor check, and gives the thread as it is after that, or null when
+   * it is not there. It reads the state in the same statement and does not write the resolve, so
+   * a resolve or a reopen at the same time stays.
+   */
+  async saveCheck(id: string, lost: boolean, checkedHash: string): Promise<Thread | null> {
+    const { rows } = await this.db.query<ThreadRow>(
+      `update threads set anchor_lost = $2, checked_hash = $3,
+         state = case when state = 'resolved' then state when $2 then 'outdated' else 'open' end
+       where id = $1 returning *`,
+      [id, lost, checkedHash],
+    )
+    return rows[0] ? toThread(rows[0]) : null
+  }
+
   // ---- comments ----
 
   async comment(id: string): Promise<Comment | null> {

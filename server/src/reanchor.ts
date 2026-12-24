@@ -8,7 +8,6 @@ import type { Feed } from './feed.ts'
 import type { IndexSource } from './index-source.ts'
 import { pageText } from './page-text.ts'
 import type { Repos } from './repos.ts'
-import type { Thread, ThreadState } from './types.ts'
 
 export class Reanchor {
   readonly #repos: Repos
@@ -73,15 +72,13 @@ export class Reanchor {
 
   /** Checks one thread on the text of its page. True when its state or `anchorLost` changed. */
   async #check(id: string, text: PageText, sha256: string): Promise<boolean> {
-    // The read of the page takes time: a user can resolve the thread in it.
-    const thread = await this.#repos.thread(id)
+    const before = await this.#repos.thread(id)
+    if (!before) return false
+    // A user can resolve or reopen the thread at any time: use the thread that the save gives.
+    const thread = await this.#repos.saveCheck(id, isLost(text, before.anchor), sha256)
     if (!thread) return false
-    const lost = isLost(text, thread.anchor)
-    const state: ThreadState = thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
-    const next: Thread = { ...thread, anchorLost: lost, checkedHash: sha256, state }
-    await this.#repos.updateThread(next)
-    if (state === thread.state && lost === thread.anchorLost) return false
-    const document = await threadDocument(this.#repos, next)
+    if (thread.state === before.state && thread.anchorLost === before.anchorLost) return false
+    const document = await threadDocument(this.#repos, thread)
     this.#feed.publish(`page:${thread.page}`, document)
     this.#feed.publish('kb', document)
     return true
