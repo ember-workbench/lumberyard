@@ -8,6 +8,7 @@ import { Signer } from '../src/auth.ts'
 import { readConfig } from '../src/config.ts'
 import type { Config, Env } from '../src/config.ts'
 import type { Db } from '../src/db.ts'
+import { fixedRoles } from '../src/org-roles.ts'
 import type { KbUser } from '../src/types.ts'
 import { FIXTURES, world } from './world.ts'
 
@@ -31,7 +32,10 @@ export interface TestKb {
   errors: unknown[]
 }
 
-/** A server on `db` with empty tables and the users Ana, Bo and Cy. Ana and Bo are editors. */
+/**
+ * A server on `db` with empty tables and the users Ana, Bo and Cy. Ana and Bo are editors of the
+ * configured tenant (a fixed role source). Give `roles: undefined` for the roles of the GitHub org.
+ */
 export async function testKb(
   db: Db,
   env: Env = {},
@@ -42,7 +46,6 @@ export async function testKb(
     KB_SECRET: SECRET,
     KB_INDEX: join(FIXTURES, 'index.json'),
     KB_PEOPLE: join(FIXTURES, 'people.json'),
-    KB_EDITORS: 'ana,bo',
     KB_DEV_LOGIN: '1',
     KB_APP_DIST: await appDist(),
     KB_PUBLIC_URL: 'http://kb.test',
@@ -59,6 +62,7 @@ export async function testKb(
     log: () => {},
     onError: error => void errors.push(error),
     ...options,
+    roles: 'roles' in options ? options.roles : fixedRoles({ ana: 'editor', bo: 'editor' }),
   })
   return { kb, config, errors }
 }

@@ -14,7 +14,7 @@ The app and the server have one origin. In development, Vite serves the app and 
 `/api`, `/auth` and `/dovetail` (with the web socket) to the server.
 
 1. Start the server: `pnpm dev` in `../server`. It listens on `http://127.0.0.1:8787`, with
-   the dev sign-in on and the editors `ana` and `bo`.
+   the dev sign-in on, the editors `ana` and `bo`, and the member `cy`.
 2. In this folder:
 
    ```sh
@@ -23,7 +23,7 @@ The app and the server have one origin. In development, Vite serves the app and 
    ```
 
 3. Open the URL that Vite prints. Use **Dev sign-in** in the top bar to sign in as a login
-   that is in `KB_EDITORS` (for example `ana`).
+   that is an editor (for example `ana`).
 
 Another server address: `KB_SERVER=http://localhost:5000 pnpm start`.
 
