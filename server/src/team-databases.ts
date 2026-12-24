@@ -81,6 +81,14 @@ const jsonOf = (value: unknown) =>
     ? JSON.stringify(value)
     : value
 
+const placeOf = (url: string) => {
+  const { hostname, port, pathname } = new URL(url)
+  return `${hostname.toLowerCase()}:${port || '5432'}${pathname}`
+}
+
+/** True when two URLs name the same database: the host, the port and the name. */
+const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
+
 /** Moves the rows of a tenant from one database to another. Nothing moves when a side fails. */
 async function moveRows(from: Db, to: Db, tenantId: string): Promise<number> {
   return from.transaction(async source => {
@@ -189,6 +197,7 @@ export class TeamDatabases {
       throw new LinkError(409, 'The configured tenant uses DATABASE_URL, not a team database.')
     const problem = checkDatabaseUrl(url)
     if (problem) throw new LinkError(422, problem)
+    await this.#leaveOther(tenant.id, url)
     await this.#close(tenant.id)
     await this.#o.db.query(
       `insert into tenant_databases (tenant_id, provider, project, url_sealed, state)
@@ -211,6 +220,18 @@ export class TeamDatabases {
       await this.#close(tenant.id)
       throw error
     }
+  }
+
+  /**
+   * Before a link to another database: moves the rows of the tenant out of the old one, so the
+   * link takes them along. Throws when they cannot move: the old link then stays. A new password
+   * or a new parameter of the same database moves nothing.
+   */
+  async #leaveOther(tenantId: string, url: string): Promise<void> {
+    // With another KB_DATABASE_KEY the old URL does not open. The new link is then the only way.
+    const old = await this.#link(tenantId).catch(() => null)
+    if (!old || (old.state !== 'linked' && old.state !== 'unlinking')) return
+    if (!sameDatabase(old.url, url)) await this.unlink(tenantId)
   }
 
   /** Moves the rows of a tenant back to the shared database, and removes the link. */

@@ -256,6 +256,52 @@ describe('the move of a tenant', () => {
     assert.equal((await databases.route(acme.id)).db, shared)
   })
 
+  it('takes the rows along when the owner links another database', async () => {
+    const next = await pgliteDb()
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url => kept(url === TEAM_URL ? team : next),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    await all.link(acme, 'postgres://acme:pw@db2.acme.example:5432/kb')
+    assert.equal(await count(next, 'threads', acme.id), 1)
+    assert.equal(await count(next, 'comments', acme.id), 1)
+    assert.equal(await count(team, 'threads', acme.id), 0)
+    await next.close()
+  })
+
+  it('stays on the old database when its rows cannot move to another one', async () => {
+    let up = true
+    const old: Db = {
+      query: (sql, params) => team.query(sql, params),
+      transaction: work => (up ? team.transaction(work) : Promise.reject(new Error('is down'))),
+      close: async () => {},
+    }
+    const all = new TeamDatabases({ db: shared, key: KEY, connect: () => old, onError: () => {} })
+    await all.link(acme, TEAM_URL)
+    up = false
+    await assert.rejects(all.link(acme, 'postgres://acme:pw@db2.acme.example/kb'), /is down/)
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+    assert.equal(await count(team, 'threads', acme.id), 1)
+  })
+
+  it('takes a new password of the same database, also when the old one does not work', async () => {
+    const connect = (url: string) => {
+      if (url !== TEAM_URL) return kept(team)
+      const refused = () => Promise.reject(new Error('bad password'))
+      return changed ? { query: refused, transaction: refused, close: async () => {} } : kept(team)
+    }
+    let changed = false
+    const all = new TeamDatabases({ db: shared, key: KEY, connect, onError: () => {} })
+    await all.link(acme, TEAM_URL)
+    changed = true
+    await all.link(acme, 'postgres://acme:new@db.acme.example:5432/kb')
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+    assert.equal(await count(team, 'threads', acme.id), 1)
+  })
+
   it('keeps all rows in the shared database when the team database refuses them', async () => {
     const broken: Db = {
       query: async () => ({ rows: [] }),
