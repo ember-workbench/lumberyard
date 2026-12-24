@@ -8,6 +8,7 @@ import { ember } from '@harnessed-ts/ember'
 import { ConnectionBadgeHarness } from '@dovetail-ts/test-support'
 import { eventually, setupKb } from '../helpers/kb.ts'
 import { clickInPage, painted, selectInPage } from '../helpers/frame.ts'
+import type CommentsService from 'kb/services/comments'
 import { PageViewHarness } from '../harnesses/page.ts'
 import { ANA, BEN, CODEGEN, PAGE_TEXT } from '../../fake/fixtures.ts'
 import { waitFor } from '../../fake/client.ts'
@@ -120,6 +121,29 @@ module('Acceptance | comments', function (hooks) {
     })
     const view = await openPage()
     await view.margin.thread(0).replyEmpty.should.equal('Write a comment.')
+  })
+
+  test('a reply and an edit that do not go through keep their text', async function (assert) {
+    kb.backend.seedThread({
+      page: CODEGEN,
+      anchor: { section: 'goals', exact: 'One contract for each record' },
+      author: ANA,
+      comments: [{ author: ANA, body: 'Is this one or two?' }],
+    })
+    const view = await openPage()
+    const comments = this.owner.lookup('service:comments') as CommentsService
+    const fail = () => Promise.reject(new Error('The queue is full.'))
+    comments.reply = fail
+    comments.edit = fail
+    const thread = view.margin.thread(0)
+    const text = () => document.querySelector<HTMLTextAreaElement>('[data-test-thread] textarea')
+    await thread.reply('A long reply.')
+    await thread.error.should.equal('The queue is full.')
+    assert.strictEqual(text()?.value, 'A long reply.')
+    await thread.cancel()
+    await thread.comment(0).edit('Is this one, two or three?')
+    await thread.error.should.equal('The queue is full.')
+    assert.strictEqual(text()?.value, 'Is this one, two or three?')
   })
 
   test('another reader sees a new thread live, and the two reply to each other', async function (assert) {

@@ -84,13 +84,16 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
   author = (comment: Comment): string => nameOf(comment.author)
   ago = (iso: string | undefined): string => timeAgo(iso)
 
-  async #run(work: () => Promise<unknown>): Promise<void> {
+  /** Does the work and closes the form. Gives false when it fails: then the form keeps its text. */
+  async #run(work: () => Promise<unknown>): Promise<boolean> {
     this.error = null
     try {
       await work()
       this.chart.close()
+      return true
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error)
+      return false
     }
   }
 
@@ -114,25 +117,26 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
     this.chart.close()
   }
 
-  sendReply = (body: string): Promise<void> => this.#run(() => this.comments.reply(this.id, body))
+  sendReply = (body: string): Promise<boolean> =>
+    this.#run(() => this.comments.reply(this.id, body))
 
-  saveEdit = (body: string): Promise<void> => {
+  saveEdit = (body: string): Promise<boolean> => {
     const id = this.chart.commentId
     return this.#run(async () => {
       if (id) await this.comments.edit(id, body)
     })
   }
 
-  confirmDelete = (): Promise<void> => {
+  confirmDelete = (): Promise<boolean> => {
     const id = this.chart.commentId
     return this.#run(async () => {
       if (id) await this.comments.remove(id)
     })
   }
 
-  resolve = (): Promise<void> => this.#run(() => this.comments.resolveThread(this.id))
+  resolve = (): Promise<boolean> => this.#run(() => this.comments.resolveThread(this.id))
 
-  reopen = (): Promise<void> => this.#run(() => this.comments.reopenThread(this.id))
+  reopen = (): Promise<boolean> => this.#run(() => this.comments.reopenThread(this.id))
 
   /** The card of the thread in focus comes into view. */
   reveal = modifier((element: HTMLElement, [focused]: [boolean | undefined]) => {
