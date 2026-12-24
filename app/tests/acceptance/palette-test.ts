@@ -35,4 +35,26 @@ module('Acceptance | palette', function (hooks) {
     const list = await find('offline', 'Offline writes that always arrive')
     assert.true(list.includes('Offline writes that always arrive'), list.join(', '))
   })
+  test('the commands are those that the user can run', async function (assert) {
+    await visit('/ember-workbench')
+    await click('[data-test-palette-open]')
+    assert.deepEqual(labels(), ['Go to page', 'New note', 'Open comments', 'Sign out'])
+    await click(findAll('[data-test-scribe-item-label]')[1] as Element)
+    assert.strictEqual(currentURL(), '/ember-workbench/notes/new')
+    await click('[data-test-palette-open]')
+    await click(
+      findAll('[data-test-scribe-item-label]')[labels().indexOf('Open comments')] as Element,
+    )
+    assert.strictEqual(currentURL(), '/ember-workbench/comments')
+  })
+
+  module('signed out, with the comments and the notes off', function (hooks) {
+    setupKb(hooks, { me: null, flags: { 'kb.comments': false, 'kb.editing': false } })
+
+    test('the palette has the search and the sign-in', async function (assert) {
+      await visit('/ember-workbench')
+      await click('[data-test-palette-open]')
+      assert.deepEqual(labels(), ['Go to page', 'Sign in with GitHub'])
+    })
+  })
 })
