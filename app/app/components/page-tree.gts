@@ -6,12 +6,13 @@ import type { TOC } from '@ember/component/template-only'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
-import { fn } from '@ember/helper'
+import { array, fn } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import { modifier } from 'ember-modifier'
 import { Badge, Icon } from '@ember-joinery/ember'
 import { CHEVRON } from 'kb/lib/icons'
 import type KbService from 'kb/services/kb'
+import { currentOrg } from 'kb/lib/org'
 import type { TreePage } from 'kb/lib/kb-index'
 import { DocumentKind } from 'kb/lib/enums'
 
@@ -33,7 +34,7 @@ const TreeNode: TOC<{
   <li class='kb-tree-page' data-test-tree-page={{@node.page.id}}>
     <LinkTo
       @route='page'
-      @model={{@node.page.id}}
+      @models={{array (currentOrg) @node.page.id}}
       class='kb-tree-link'
       aria-current={{current @node.page.id @activeId}}
       data-test-tree-link
