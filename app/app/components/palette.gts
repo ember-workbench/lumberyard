@@ -79,7 +79,11 @@ export default class Palette extends Component<PaletteSignature> {
   }
 
   get commands() {
-    const signedIn = () => this.session.signedIn
+    return [...this.#pageCommands(), ...this.#sessionCommands()]
+  }
+
+  /** Go to a page, make a note, and the comments. */
+  #pageCommands() {
     return [
       defineCommand({
         id: 'kb.go',
@@ -116,6 +120,13 @@ export default class Palette extends Component<PaletteSignature> {
         run: ({ context }) => this.comments.resolveThread(context['thread'] ?? ''),
         undo: (_value, { context }) => this.comments.reopenThread(context['thread'] ?? ''),
       }),
+    ]
+  }
+
+  /** The sign-in and the sign-out. */
+  #sessionCommands() {
+    const signedIn = () => this.session.signedIn
+    return [
       defineCommand({
         id: 'kb.sign-in',
         title: 'Sign in with GitHub',
