@@ -76,6 +76,18 @@ function editable(target: EventTarget | null): boolean {
   return element.isContentEditable || element.matches('input, textarea, select')
 }
 
+/** True for a key with Cmd or Ctrl, and with no Alt or Shift. */
+const isShortcut = (event: KeyboardEvent): boolean =>
+  (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
+
+/** The first and the last element of a drawer that shows and can take the focus. */
+function tabStops(drawer: Element): [HTMLElement | undefined, HTMLElement | undefined] {
+  const items = [...drawer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    item => item.getClientRects().length > 0,
+  )
+  return [items[0], items[items.length - 1]]
+}
+
 export default class LayoutService extends Service {
   @tracked sidebarOpen = read(LAYOUT_KEYS.sidebar) !== 'closed'
   @tracked inspectorOpen = read(LAYOUT_KEYS.inspector) !== 'closed'
@@ -201,17 +213,12 @@ export default class LayoutService extends Service {
     const drawer =
       this.drawer && this.#root?.ownerDocument.querySelector(DRAWER_ELEMENT[this.drawer])
     if (!drawer) return false
-    const items = [...drawer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      item => item.getClientRects().length > 0,
-    )
-    const first = items[0]
-    const last = items[items.length - 1]
+    const [first, last] = tabStops(drawer)
     if (!first || !last) return false
     const active = drawer.ownerDocument.activeElement
-    const outside = !drawer.contains(active)
-    if (event.shiftKey && (active === first || outside)) last.focus()
-    else if (!event.shiftKey && (active === last || outside)) first.focus()
-    else return false
+    const [from, to] = event.shiftKey ? [first, last] : [last, first]
+    if (drawer.contains(active) && active !== from) return false
+    to.focus()
     return true
   }
 
@@ -245,18 +252,21 @@ export default class LayoutService extends Service {
     this.#paint()
   }
 
-  onKey = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && this.drawer && !event.defaultPrevented) {
+  /** The keys of an open drawer: Esc closes it, and Tab stays in it. False for another key. */
+  #drawerKey(event: KeyboardEvent): boolean {
+    if (event.key === 'Escape') {
       this.closeDrawer()
       event.preventDefault()
-      return
+      return true
     }
-    if (event.key === 'Tab' && this.drawer && !event.defaultPrevented) {
-      if (this.#trapTab(event)) event.preventDefault()
-      return
-    }
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
-    if (event.defaultPrevented || editable(event.target)) return
+    if (event.key !== 'Tab') return false
+    if (this.#trapTab(event)) event.preventDefault()
+    return true
+  }
+
+  onKey = (event: KeyboardEvent): void => {
+    if (this.drawer && !event.defaultPrevented && this.#drawerKey(event)) return
+    if (!isShortcut(event) || event.defaultPrevented || editable(event.target)) return
     // With Caps Lock, the key is `B`.
     const key = event.key.toLowerCase()
     if (key === 'b') this.toggleSidebar()
