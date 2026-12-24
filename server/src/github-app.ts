@@ -5,6 +5,7 @@ import { createPrivateKey, sign } from 'node:crypto'
 import type { KeyObject } from 'node:crypto'
 import type { Role } from './access.ts'
 import { GitHubError } from './github.ts'
+import { isObject } from './jsonapi.ts'
 import type { Tenant, TenantRepo } from './tenants.ts'
 
 export interface GitHubAppOptions {
@@ -43,6 +44,15 @@ export const MAX_CONTENTS_BYTES = 20 * 1024 * 1024
 const b64url = (data: string | Buffer) => Buffer.from(data).toString('base64url')
 const segment = (value: string) => encodeURIComponent(value)
 const repoPath = (repo: string) => repo.split('/').map(segment).join('/')
+
+/**
+ * False when an answer of GitHub is about another person. GitHub finds a person by the login, and
+ * a login that its person changed can go to someone else.
+ */
+function isAbout(answer: Record<string, unknown>, person: GitHubPerson): boolean {
+  const user = answer['user']
+  return !isObject(user) || typeof user['id'] !== 'number' || user['id'] === person.githubId
+}
 
 export class GitHubApp {
   readonly appId: string
@@ -300,6 +310,7 @@ export class GitHubApp {
       )
       if (response.status !== 404) {
         const membership = await this.#json(response, 'the membership')
+        if (!isAbout(membership, person)) return null
         if (membership['state'] === 'active') {
           if (membership['role'] === 'admin') return 'owner'
           member = true
@@ -313,7 +324,9 @@ export class GitHubApp {
         token,
       )
       if (response.status === 404) continue
-      const permission = (await this.#json(response, 'the permission'))['permission']
+      const answer = await this.#json(response, 'the permission')
+      if (!isAbout(answer, person)) return null
+      const permission = answer['permission']
       if (permission === 'admin' || permission === 'maintain' || permission === 'write')
         return 'editor'
       // Each person can read a public repo, so only a private repo makes a member.

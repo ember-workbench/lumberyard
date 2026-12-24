@@ -151,6 +151,15 @@ describe('the role of a person from GitHub', () => {
     assert.equal(await app.roleOf(ORG, [PUBLIC, PRIVATE], PERSON), null)
   })
 
+  it('gives no role of the person who has the old login of a renamed person now', async () => {
+    gh.orgs.set('Acme-Labs/ana', { role: 'admin', state: 'active' })
+    gh.permissions.set('Acme-Labs/gears/ana', 'write')
+    gh.logins.set('ana', 999)
+    assert.equal(await app.roleOf(ORG, [PRIVATE], PERSON), null)
+    gh.logins.set('ana', PERSON.githubId)
+    assert.equal(await app.roleOf(ORG, [PRIVATE], PERSON), 'owner')
+  })
+
   it('stops at the first repo with push, and reads at most 50 repos', async () => {
     const many = Array.from({ length: 80 }, (_, i) => ({
       ...PRIVATE,
