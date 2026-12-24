@@ -407,7 +407,10 @@ request says so.
 | `src/main.ts`, `src/serve.ts`, `src/dev.ts`                       | The start of the server (`pnpm start`, `pnpm dev`).                                                                                          |
 | `src/org-roles.ts`                                                | The roles of the configured tenant from the teams of the GitHub org (ADR-0010), and fixed dev roles.                                         |
 | `src/config.ts`                                                   | The environment variables.                                                                                                                   |
-| `src/app.ts`                                                      | The routes, the Dovetail server and the timers.                                                                                              |
+| `src/app.ts`                                                      | The routes and the Dovetail server: it joins the parts below.                                                                                |
+| `src/tenant-api.ts`, `src/tenant-request.ts`                      | The routes of one tenant, and who asks with which rights.                                                                                    |
+| `src/system-api.ts`, `src/http.ts`                                | The cron and the seed routes, and the helpers of the routes.                                                                                 |
+| `src/tenancy.ts`, `src/host.ts`, `src/jobs.ts`, `src/listener.ts` | The parts of the tenants, the shared log and bus, the timers, and the HTTP server.                                                           |
 | `src/auth.ts`                                                     | The GitHub sign-in, the session, the tokens and the access rules.                                                                            |
 | `src/access.ts`                                                   | The roles and the grants, and the `authorize` rule of a room.                                                                                |
 | `src/tenants.ts`, `src/tenant-hub.ts`                             | The tenants, their repos and memberships, and the context of each tenant (ADR-0001).                                                         |
