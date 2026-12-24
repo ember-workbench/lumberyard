@@ -84,7 +84,10 @@ function numberOf(block: Buffer, start: number, length: number): number {
     for (let i = 1; i < raw.length; i++) value = value * 256 + (raw[i] ?? 0)
     return value
   }
-  const digits = text(block, start, length).trim()
+  return octalOf(text(block, start, length).trim())
+}
+
+function octalOf(digits: string): number {
   if (digits === '') return 0
   if (!/^[0-7]+$/.test(digits)) throw new TarError('The tarball has a bad header.')
   return parseInt(digits, 8)
@@ -118,74 +121,112 @@ function inner(path: string): string | null {
 
 const padded = (size: number) => Math.ceil(size / BLOCK) * BLOCK
 
+/** An entry of the tar: its type, its size and its name. */
+interface Header {
+  type: string
+  size: number
+  name: string
+}
+
+/** What an extended header says of the next entry, and the commit of a global one. */
+interface Extended {
+  path?: string | undefined
+  size?: number | undefined
+  commit?: string | undefined
+}
+
+function checkSum(header: Buffer): void {
+  let sum = 0
+  for (let i = 0; i < BLOCK; i++) sum += i >= 148 && i < 156 ? 0x20 : (header[i] ?? 0)
+  if (sum !== numberOf(header, 148, 8)) throw new TarError('The tarball has a bad header.')
+}
+
+/** Reads the next header, with what the extended header before it says. Null at the end. */
+async function headerOf(bytes: Bytes, extended: Extended): Promise<Header | null> {
+  const header = await bytes.read(BLOCK)
+  if (header === null || header.every(b => b === 0)) return null
+  checkSum(header)
+  const prefix = text(header, 345, 155)
+  const name = text(header, 0, 100)
+  return {
+    type: String.fromCharCode(header[156] ?? 0),
+    // A size that does not fit in the header is in the pax record: do not read the field then.
+    size: extended.size ?? numberOf(header, 124, 12),
+    name: extended.path ?? (prefix ? `${prefix}/${name}` : name),
+  }
+}
+
+/** Reads the body of an extended header: a GNU long name (`L`) or pax records (`x`, `g`). */
+async function extendedOf(bytes: Bytes, { type, size }: Header): Promise<Extended> {
+  if (size > 1024 * 1024) throw new TarError('The tarball has a header that is too large.')
+  const body = (await readPadded(bytes, size)).subarray(0, size)
+  if (type === 'L') return { path: text(body, 0, body.length) }
+  const records = paxOf(body)
+  if (type === 'g') return { commit: records.get('comment') }
+  const paxSize = records.get('size')
+  return {
+    path: records.get('path'),
+    size: paxSize !== undefined && /^\d+$/.test(paxSize) ? Number(paxSize) : undefined,
+  }
+}
+
+async function readPadded(bytes: Bytes, size: number): Promise<Buffer> {
+  const body = await bytes.read(padded(size))
+  if (!body) throw new TarError('The tarball ends too soon.')
+  return body
+}
+
+const isExtended = (type: string) => type === 'x' || type === 'g' || type === 'L'
+const isFile = (type: string) => type === '0' || type === '\0' || type === '7'
+
 /** Reads a tar stream (not gzip). */
 export async function untar(
   source: AsyncIterable<Uint8Array>,
   options: UntarOptions,
 ): Promise<Untarred> {
-  const maxFile = options.maxFileBytes ?? 10 * 1024 * 1024
-  const maxKept = options.maxKeptBytes ?? 64 * 1024 * 1024
   const bytes = new Bytes(source, options.maxTarBytes ?? 1024 * 1024 * 1024)
   try {
-    return await readEntries(bytes, options, { maxFile, maxKept })
+    return await readEntries(bytes, options)
   } finally {
     await bytes.stop()
   }
 }
 
-async function readEntries(
-  bytes: Bytes,
-  options: UntarOptions,
-  { maxFile, maxKept }: { maxFile: number; maxKept: number },
-): Promise<Untarred> {
+async function readEntries(bytes: Bytes, options: UntarOptions): Promise<Untarred> {
   const files = new Map<string, Uint8Array>()
+  const keep = keeperOf(files, options)
   let commit: string | null = null
-  let kept = 0
-  let nextPath: string | null = null
-  let nextSize: number | null = null
+  let next: Extended = {}
   for (;;) {
-    const header = await bytes.read(BLOCK)
-    if (header === null || header.every(b => b === 0)) break
-    let sum = 0
-    for (let i = 0; i < BLOCK; i++) sum += i >= 148 && i < 156 ? 0x20 : (header[i] ?? 0)
-    if (sum !== numberOf(header, 148, 8)) throw new TarError('The tarball has a bad header.')
-    const type = String.fromCharCode(header[156] ?? 0)
-    const size = nextSize ?? numberOf(header, 124, 12)
-    const prefix = text(header, 345, 155)
-    const name = nextPath ?? (prefix ? `${prefix}/${text(header, 0, 100)}` : text(header, 0, 100))
-    nextPath = null
-    nextSize = null
-    if (type === 'x' || type === 'g' || type === 'L') {
-      if (size > 1024 * 1024) throw new TarError('The tarball has a header that is too large.')
-      const body = (await bytes.read(padded(size)))?.subarray(0, size)
-      if (!body) throw new TarError('The tarball ends too soon.')
-      if (type === 'L') {
-        nextPath = text(body, 0, body.length)
-        continue
-      }
-      const records = paxOf(body)
-      if (type === 'g') {
-        commit = records.get('comment') ?? commit
-        continue
-      }
-      nextPath = records.get('path') ?? null
-      const paxSize = records.get('size')
-      nextSize = paxSize !== undefined && /^\d+$/.test(paxSize) ? Number(paxSize) : null
-      continue
-    }
-    const path = inner(name)
-    const isFile = type === '0' || type === '\0' || type === '7'
-    if (isFile && path !== null && size <= maxFile && options.keep(path)) {
-      const body = await bytes.read(padded(size))
-      if (!body) throw new TarError('The tarball ends too soon.')
-      kept += size
-      if (kept > maxKept) throw new TarError('The pages of the repo are too large.')
-      files.set(path, new Uint8Array(body.subarray(0, size)))
+    const entry = await headerOf(bytes, next)
+    if (entry === null) return { files, commit }
+    if (isExtended(entry.type)) {
+      next = await extendedOf(bytes, entry)
+      commit = next.commit ?? commit
     } else {
-      await bytes.skip(padded(size))
+      next = {}
+      await keep(bytes, entry)
     }
   }
-  return { files, commit }
+}
+
+/** Puts each file that `options.keep` names into `files`, and skips each other entry. */
+function keeperOf(
+  files: Map<string, Uint8Array>,
+  options: UntarOptions,
+): (bytes: Bytes, entry: Header) => Promise<void> {
+  const maxFile = options.maxFileBytes ?? 10 * 1024 * 1024
+  const maxKept = options.maxKeptBytes ?? 64 * 1024 * 1024
+  let kept = 0
+  return async (bytes, { type, size, name }) => {
+    const path = inner(name)
+    if (!isFile(type) || path === null || size > maxFile || !options.keep(path))
+      return bytes.skip(padded(size))
+    const body = await readPadded(bytes, size)
+    kept += size
+    if (kept > maxKept) throw new TarError('The pages of the repo are too large.')
+    files.set(path, new Uint8Array(body.subarray(0, size)))
+  }
 }
 
 /** Reads a gzip tar stream. */
