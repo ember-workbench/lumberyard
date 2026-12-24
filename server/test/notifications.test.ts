@@ -62,6 +62,13 @@ describe('a new thread on a page', () => {
     assert.ok(excerpt.endsWith('…'))
   })
 
+  it('does not cut an emoji of the excerpt in two', async () => {
+    const threadId = await startThread(ANA)
+    await say(ANA, threadId, `${'a'.repeat(138)}😀 and more`)
+    const excerpt = w.feed.notified[0]?.payload.attributes?.['excerpt']
+    assert.equal(excerpt, `${'a'.repeat(138)}…`)
+  })
+
   it('does not notify the owner about their own thread', async () => {
     const threadId = await startThread(BO)
     await say(BO, threadId)

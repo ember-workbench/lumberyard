@@ -69,6 +69,10 @@ function relationshipId(data: Resource, name: string, type: string): string | nu
   return ref.id
 }
 
+/** Postgres JSON takes no half of a surrogate pair: a cut in the middle of an emoji leaves one. */
+const withoutHalfAtStart = (text: string) => text.replace(/^[\udc00-\udfff]/, '')
+const withoutHalfAtEnd = (text: string) => text.replace(/[\ud800-\udbff]$/, '')
+
 const characters = (text: string) => [...text].length
 
 function checkText(
@@ -118,15 +122,24 @@ export function checkAnchor(value: JsonValue | undefined): Anchor {
   }
   if (typeof pageHash !== 'string' || pageHash.length > 128)
     throw invalid(`${at}/pageHash`, 'The pageHash is the sha256 of the page in the index.')
-  return { section, exact, prefix: prefix as string, suffix: suffix as string, pageHash }
+  return {
+    section,
+    exact,
+    prefix: withoutHalfAtStart(prefix as string),
+    suffix: withoutHalfAtEnd(suffix as string),
+    pageHash,
+  }
 }
 
+/** True when the write has the anchor of the thread, as `checkAnchor` saved it. */
 const sameAnchor = (value: JsonValue | undefined, anchor: Anchor) =>
   isObject(value) &&
   value['section'] === anchor.section &&
   value['exact'] === anchor.exact &&
-  value['prefix'] === anchor.prefix &&
-  value['suffix'] === anchor.suffix &&
+  typeof value['prefix'] === 'string' &&
+  withoutHalfAtStart(value['prefix']) === anchor.prefix &&
+  typeof value['suffix'] === 'string' &&
+  withoutHalfAtEnd(value['suffix']) === anchor.suffix &&
   value['pageHash'] === anchor.pageHash
 
 const user = (id: string): ResourceIdentifier => ({ type: 'user', id })
@@ -530,7 +543,7 @@ export class Writes {
       title: this.#index.page(pageId)?.title ?? pageId,
     }
     if (body !== undefined)
-      attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
+      attributes['excerpt'] = body.length > 140 ? `${withoutHalfAtEnd(body.slice(0, 139))}…` : body
     return attributes
   }
 

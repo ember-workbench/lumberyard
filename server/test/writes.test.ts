@@ -178,6 +178,20 @@ describe('comment-thread', () => {
     assert.ok(whole.ok)
   })
 
+  it('takes an anchor whose context starts or ends in the middle of an emoji', async () => {
+    const id = randomUUID()
+    const [high, low] = [...'😀'.split('')]
+    const anchor = { ...newThread().anchor, prefix: `${low} before`, suffix: `after ${high}` }
+    const saved = okData(await w.write(ANA, room, threadOp(id, { page: PRD, anchor })))
+    assert.deepEqual(saved.attributes?.['anchor'], {
+      ...anchor,
+      prefix: ' before',
+      suffix: 'after ',
+    })
+    const again = await w.write(ANA, room, threadOp(id, { anchor, state: 'resolved' }))
+    assert.equal(okData(again).attributes?.['state'], 'resolved', 'the same anchor is no change')
+  })
+
   it('starts open', async () => {
     const result = await w.write(
       ANA,
