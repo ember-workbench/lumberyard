@@ -149,6 +149,9 @@ const MAX_TITLE = 200
 const STATUSES = ['draft', 'in-review', 'current', 'superseded']
 const THREAD_STATES = ['open', 'resolved', 'outdated']
 
+/** The count of characters, as the server counts them: an emoji is one. */
+const characters = (text: string): number => [...text].length
+
 let runs = 0
 
 /** The index of a team with no pages. */
@@ -1041,13 +1044,13 @@ export class FakeBackend {
         return { ok: true, document: this.#save(next, [room]) }
       }
       if (attrs(old)['deleted'] === true) return reject(422, 'The comment is deleted.')
-      if (typeof body !== 'string' || !body.trim() || body.length > MAX_BODY) {
+      if (typeof body !== 'string' || !body.trim() || characters(body) > MAX_BODY) {
         return reject(422, 'A comment has 1 to 10000 characters.')
       }
       const next = { ...old, attributes: { ...attrs(old), body, editedAt: this.now() } }
       return { ok: true, document: this.#save(next, [room]) }
     }
-    if (typeof body !== 'string' || !body.trim() || body.length > MAX_BODY) {
+    if (typeof body !== 'string' || !body.trim() || characters(body) > MAX_BODY) {
       return reject(422, 'A comment has 1 to 10000 characters.')
     }
     const earlier = this.all('comment').filter(c => relId(c, 'thread') === thread.id)
@@ -1089,7 +1092,7 @@ export class FakeBackend {
     if (room !== docRoom(data.id)) return reject(422, 'A note goes to its own room.')
     const fields = attrs(data)
     const title = fields['title']
-    if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) {
+    if (typeof title !== 'string' || !title.trim() || characters(title) > MAX_TITLE) {
       return reject(422, 'A title has 1 to 200 characters.')
     }
     const status = fields['status']
@@ -1177,7 +1180,8 @@ export class FakeBackend {
     const title = this.index.pages.find(p => p.id === pageId)?.title ?? pageId
     const attributes: JsonObject = { page: pageId, title }
     if (body !== undefined)
-      attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
+      attributes['excerpt'] =
+        characters(body) > 140 ? `${[...body].slice(0, 139).join('')}…` : body
     return attributes
   }
 
