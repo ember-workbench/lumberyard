@@ -81,22 +81,25 @@ export class LiveryResolver {
         source: 'default',
         sourceRepo: null,
       }
-    const repo = first.livery
-    const name = repo.name ?? tenant.account
-    return {
-      name,
-      mark: markOf(name),
-      // A repo colour with too little contrast (FR-13) gives the default colour.
-      accent: passes(repo.accent, '#ffffff') ? repo.accent : DEFAULT_LIVERY.accent,
-      accentDark: passes(repo.accentDark, DARK_SURFACE)
-        ? repo.accentDark
-        : DEFAULT_LIVERY.accentDark,
-      paper: DEFAULT_LIVERY.paper,
-      // The index checked the logo file and keeps it in `tenant_repos.livery_logo`.
-      logoHash: repo.logoHash ?? null,
-      source: 'repo',
-      sourceRepo: first.repo,
-    }
+    return repoLivery(first.livery, first.repo, tenant)
+  }
+}
+
+/** The livery of a repo, with the default for each value that it does not have. */
+function repoLivery(livery: RepoLivery, repo: string, tenant: Tenant): Livery {
+  const { accent, accentDark, logoHash = null } = livery
+  const name = livery.name ?? tenant.account
+  return {
+    name,
+    mark: markOf(name),
+    // A repo colour with too little contrast (FR-13) gives the default colour.
+    accent: passes(accent, '#ffffff') ? accent : DEFAULT_LIVERY.accent,
+    accentDark: passes(accentDark, DARK_SURFACE) ? accentDark : DEFAULT_LIVERY.accentDark,
+    paper: DEFAULT_LIVERY.paper,
+    // The index checked the logo file and keeps it in `tenant_repos.livery_logo`.
+    logoHash,
+    source: 'repo',
+    sourceRepo: repo,
   }
 }
 
@@ -266,63 +269,69 @@ export function contrast(a: string, b: string): number {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05)
 }
 
+/** The fields of a colour, each with the surface or the text that it must contrast with (FR-13). */
+const COLOUR_RULES = [
+  { field: 'accent', other: '#ffffff', has: 'The accent has', against: 'on white' },
+  {
+    field: 'accentDark',
+    other: DARK_SURFACE,
+    has: 'The dark accent has',
+    against: `on ${DARK_SURFACE}`,
+  },
+  {
+    field: 'paper',
+    other: MUTED_TEXT,
+    has: 'The paper has',
+    against: `with the muted text ${MUTED_TEXT}`,
+  },
+] as const
+
+const bad = (field: string, detail: string) =>
+  apiError(422, 'Not valid', detail, `/data/attributes${field ? `/${field}` : ''}`)
+
+const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
+
+/** The error of the name of a livery, or none. `raw` is the name as it came. */
+function nameErrors(raw: string): JsonApiError[] {
+  // trim() removes U+FEFF, so the check of the characters reads the name as it came.
+  if (NAME_REFUSED.test(raw))
+    return [bad('name', 'Remove the control, zero-width and direction characters from the name.')]
+  const length = [...raw.trim()].length
+  const ok = length >= 1 && length <= NAME_MAX
+  return ok ? [] : [bad('name', `The name has 1 to ${NAME_MAX} characters.`)]
+}
+
+const colourOf = (value: unknown) =>
+  typeof value === 'string' && COLOUR.test(value) ? value.toLowerCase() : undefined
+
 /**
  * The livery of the attributes of a PUT, or the JSON:API errors (422), one for each bad field.
  * The ratio in a message is cut to one decimal, so a ratio under 4.5 never shows as 4.5.
  */
 export function checkLivery(attributes: unknown): LiveryInput | JsonApiError[] {
-  const at = (field: string) => `/data/attributes${field ? `/${field}` : ''}`
-  const bad = (field: string, detail: string) => apiError(422, 'Not valid', detail, at(field))
   if (!isObject(attributes)) return [bad('', 'The attributes are an object.')]
-  const errors: JsonApiError[] = []
-  const raw = typeof attributes['name'] === 'string' ? attributes['name'] : ''
-  // trim() removes U+FEFF, so the check of the characters reads the name as it came.
-  const name = raw.trim()
-  const length = [...name].length
-  if (NAME_REFUSED.test(raw))
-    errors.push(
-      bad('name', 'Remove the control, zero-width and direction characters from the name.'),
-    )
-  else if (length < 1 || length > NAME_MAX)
-    errors.push(bad('name', `The name has 1 to ${NAME_MAX} characters.`))
-  const mark = typeof attributes['mark'] === 'string' ? attributes['mark'] : ''
+  const name = textOf(attributes['name'])
+  const mark = textOf(attributes['mark'])
+  const errors = nameErrors(name)
   if (!MARK.test(mark)) errors.push(bad('mark', 'The mark has 1 to 3 letters or digits.'))
-  const colours: Record<string, string> = {}
-  for (const field of ['accent', 'accentDark', 'paper']) {
-    const value = attributes[field]
-    if (typeof value === 'string' && COLOUR.test(value)) colours[field] = value.toLowerCase()
-    else errors.push(bad(field, `The ${field} is a colour as #rrggbb.`))
-  }
-  const shown = (ratio: number) => `${Math.floor(ratio * 10) / 10}:1`
-  const { accent, accentDark, paper } = colours
-  if (accent !== undefined) {
-    const ratio = contrast(accent, '#ffffff')
-    if (ratio < MIN_CONTRAST)
-      errors.push(
-        bad('accent', `The accent has ${shown(ratio)} on white. Use ${MIN_CONTRAST}:1 or more.`),
-      )
-  }
-  if (accentDark !== undefined) {
-    const ratio = contrast(accentDark, DARK_SURFACE)
-    if (ratio < MIN_CONTRAST)
-      errors.push(
-        bad(
-          'accentDark',
-          `The dark accent has ${shown(ratio)} on ${DARK_SURFACE}. Use ${MIN_CONTRAST}:1 or more.`,
-        ),
-      )
-  }
-  if (paper !== undefined) {
-    const ratio = contrast(MUTED_TEXT, paper)
-    if (ratio < MIN_CONTRAST)
-      errors.push(
-        bad(
-          'paper',
-          `The paper has ${shown(ratio)} with the muted text ${MUTED_TEXT}. Use ${MIN_CONTRAST}:1 or more.`,
-        ),
-      )
-  }
-  if (errors.length > 0 || accent === undefined || accentDark === undefined || paper === undefined)
-    return errors
-  return { name, mark, accent, accentDark, paper }
+  const accent = colourOf(attributes['accent'])
+  const accentDark = colourOf(attributes['accentDark'])
+  const paper = colourOf(attributes['paper'])
+  errors.push(...colourErrors({ accent, accentDark, paper }))
+  if (errors.length > 0 || !accent || !accentDark || !paper) return errors
+  return { name: name.trim(), mark, accent, accentDark, paper }
+}
+
+/** The errors of the colours: first each one that is no colour, then each low contrast. */
+function colourErrors(
+  colours: Record<(typeof COLOUR_RULES)[number]['field'], string | undefined>,
+): JsonApiError[] {
+  const missing = COLOUR_RULES.filter(({ field }) => colours[field] === undefined)
+  const low = COLOUR_RULES.flatMap(({ field, other, has, against }) => {
+    const ratio = contrast(colours[field] ?? other, other)
+    if (colours[field] === undefined || ratio >= MIN_CONTRAST) return []
+    const shown = `${Math.floor(ratio * 10) / 10}:1`
+    return [bad(field, `${has} ${shown} ${against}. Use ${MIN_CONTRAST}:1 or more.`)]
+  })
+  return [...missing.map(({ field }) => bad(field, `The ${field} is a colour as #rrggbb.`)), ...low]
 }
