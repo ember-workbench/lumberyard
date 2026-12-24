@@ -259,8 +259,8 @@ export class TeamDatabases {
       [before],
     )
     for (const { tenant_id: id } of rows) {
-      const link = await this.#link(id)
       try {
+        const link = await this.#link(id)
         if (link) await this.#lazy(id, link.url).query('delete from tenants where id = $1', [id])
         await this.#o.db.query('delete from tenant_databases where tenant_id = $1', [id])
       } catch (error) {

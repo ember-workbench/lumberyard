@@ -336,6 +336,26 @@ describe('the move of a tenant', () => {
     assert.equal(await databases.info(acme.id), null)
   })
 
+  it('goes on with the purge when the server cannot open the URL of one tenant', async () => {
+    await databases.link(acme, TEAM_URL)
+    await databases.link(other, TEAM_URL)
+    await store.setState(acme.id, 'uninstalled')
+    await store.setState(other.id, 'uninstalled')
+    await shared.query(`update tenant_databases set url_sealed = 'x' where tenant_id = $1`, [
+      acme.id,
+    ])
+    const errors: unknown[] = []
+    const next = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => kept(team),
+      onError: error => void errors.push(error),
+    })
+    await next.purge(new Date(Date.now() + 60_000))
+    assert.equal(errors.length, 1)
+    assert.equal(await count(team, 'doc_updates', other.id), 0)
+  })
+
   it('closes a pool with no use for 5 minutes, and opens it again at the next query', async () => {
     let now = 0
     let closed = 0
