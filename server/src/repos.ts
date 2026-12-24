@@ -298,26 +298,12 @@ export class Repos {
     )
   }
 
+  /** Saves the fields that a user can change, so a publish at the same time keeps its state. */
   async updateDocument(d: KbDocument): Promise<void> {
     await this.db.query(
       `update documents set title = $2, project = $3, grp = $4, parent = $5, status = $6, owner_id = $7,
-         updated_at = $8, publish = $9::jsonb, pr_repo = $10, pr_number = $11, pr_branch = $12, base_hash = $13
-       where id = $1`,
-      [
-        d.id,
-        d.title,
-        d.project,
-        d.group,
-        d.parent,
-        d.status,
-        d.ownerId,
-        d.updatedAt,
-        JSON.stringify(d.publish),
-        d.prRepo,
-        d.prNumber,
-        d.prBranch,
-        d.baseHash,
-      ],
+         updated_at = $8 where id = $1`,
+      [d.id, d.title, d.project, d.group, d.parent, d.status, d.ownerId, d.updatedAt],
     )
   }
 

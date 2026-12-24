@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Db } from '../src/db.ts'
+import { NO_PUBLISH } from '../src/types.ts'
 import { testDb } from './helpers.ts'
 import {
   ADR,
@@ -608,7 +609,7 @@ describe('document', () => {
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
     const stored = await w.repos.document(id)
     assert.ok(stored)
-    await w.repos.updateDocument({
+    await w.repos.updatePublish(id, {
       ...stored,
       publish: {
         state: 'open',
@@ -630,6 +631,21 @@ describe('document', () => {
       ),
     )
     assert.equal((publish.attributes?.['publish'] as { state: string }).state, 'open')
+  })
+
+  it('keeps the state of a publish that starts while the server saves a change of the note', async () => {
+    const id = randomUUID()
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
+    const read = w.repos.document.bind(w.repos)
+    w.repos.document = async asked => {
+      const found = await read(asked)
+      await w.repos.claimPublish(asked, { ...NO_PUBLISH, state: 'pending' })
+      return found
+    }
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, { title: 'New title' })))
+    const stored = await read(id)
+    assert.equal(stored?.title, 'New title')
+    assert.equal(stored?.publish.state, 'pending')
   })
 
   it('cannot be deleted', async () => {
