@@ -498,21 +498,22 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   // The jobs of Vercel Cron (ADR-0007). Each job ends before the answer.
   const cronSecret = config.cronSecret
   if (cronSecret) {
-    const jobs: Record<string, () => Promise<unknown>> = {
-      pulls: checkPulls,
-      index: async () => {
-        await reload()
-        tell({ from: instance, kind: 'reload' })
-        if (!indexer) return
-        await indexer.catchUp()
-        await indexer.idle()
-      },
-      purge,
+    const readIndexes = async () => {
+      await reload()
+      tell({ from: instance, kind: 'reload' })
+      if (!indexer) return
+      await indexer.catchUp()
+      await indexer.idle()
     }
+    const jobs = new Map([
+      ['pulls', checkPulls],
+      ['index', readIndexes],
+      ['purge', purge],
+    ])
     app.get('/api/cron/:job', async c => {
       const given = c.req.header('authorization') ?? ''
       if (!sameSecret(given, `Bearer ${cronSecret}`)) return fail(c, 401, 'Not authorized')
-      const job = jobs[c.req.param('job')]
+      const job = jobs.get(c.req.param('job'))
       if (!job) return fail(c, 404, 'Not found')
       await job()
       c.header('cache-control', 'no-store')
