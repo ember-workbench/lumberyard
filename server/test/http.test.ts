@@ -455,6 +455,9 @@ describe('the built app', () => {
     const route = await call(kb, '/ember-workbench/notes/0b9f2c1e/edit')
     assert.equal(await route.text(), APP_HTML)
 
+    const dotted = await call(kb, '/ember-workbench/p/millwork/prd/2026-11-20-release-1.2')
+    assert.equal(await dotted.text(), APP_HTML, 'a page id can have a dot')
+
     const asset = await call(kb, '/assets/app-1a2b3c.js')
     assert.equal(await asset.text(), APP_JS)
     assert.equal(asset.headers.get('content-type'), 'text/javascript; charset=utf-8')

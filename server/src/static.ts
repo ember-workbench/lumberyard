@@ -4,6 +4,9 @@ import { readFile, realpath, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { typeOf } from './mime.ts'
 
+/** The route of a page in the app: `/<slug>/p/<page id>`. */
+const PAGE_ROUTE = /^\/[^/]+\/p\/./
+
 /** The file of `root` for a URL path, or null. A folder gives its `index.html`. */
 async function fileOf(root: string, pathname: string): Promise<string | null> {
   let path: string
@@ -33,8 +36,9 @@ export async function serveApp(root: string, request: Request): Promise<Response
   const { pathname } = new URL(request.url)
   let file = await fileOf(absolute, pathname)
   let fallback = false
-  // An app route (no file extension) gets index.html, so the router of the app can show it.
-  if (file === null && extname(pathname) === '') {
+  // An app route gets index.html, so the router of the app can show it: a path with no file
+  // extension, or a page of a team. The id of a page can have a dot (`release-1.2`).
+  if (file === null && (extname(pathname) === '' || PAGE_ROUTE.test(pathname))) {
     file = await fileOf(absolute, '/index.html')
     fallback = true
   }
