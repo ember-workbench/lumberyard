@@ -85,8 +85,47 @@ export async function fixtureRepo(fixtures: string): Promise<Map<string, Uint8Ar
   return files
 }
 
+/** The logins of the people of a tenant with no given logins: `<slug>-1` to `<slug>-<count>`. */
+export const seedLogins = (slug: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `${slug}-${i + 1}`)
+
 /** The slug of tenant `n` (from 1) of a seed. */
 export const seedSlug = (prefix: string, n: number) => `${prefix}-${String(n).padStart(2, '0')}`
+
+/** Makes the people of a tenant. Each one is an editor. */
+async function seedPeople(db: Db, tenant: { id: string; slug: string }, logins: string[]) {
+  const people: SeededPerson[] = []
+  for (const login of logins) {
+    if (!LOGIN.test(login)) throw new Error(`The login ${login} is not a GitHub login.`)
+    const person = { id: `${SEED_USER}${tenant.slug}.${login}`, login }
+    await db.query('insert into users (id, login, name) values ($1, $2, $2)', [person.id, login])
+    people.push(person)
+  }
+  const scoped = tenantDb(db, tenant.id)
+  for (const person of people)
+    await scoped.query("insert into memberships (user_id, role) values ($1, 'editor')", [person.id])
+  return people
+}
+
+/** Makes the repo of a tenant with the pages of the files. Gives the ids of the pages. */
+async function seedPages(
+  db: Db,
+  tenant: { id: string; slug: string },
+  repoId: number,
+  files: ReadonlyMap<string, Uint8Array>,
+): Promise<string[]> {
+  const scoped = tenantDb(db, tenant.id)
+  const config = configOf(null)
+  const ref = { repo: `${tenant.slug}/${SEED_REPO}`, project: SEED_REPO }
+  await scoped.query(
+    'insert into tenant_repos (repo, repo_id, private, project) values ($1, $2, true, $3)',
+    [ref.repo, repoId, ref.project],
+  )
+  const index = repoIndex(ref, config, files)
+  if (index.project.problem) throw new Error(`The files of the seed: ${index.project.problem}`)
+  await saveRepo(scoped, repoId, 'seed', index, rootOf(config), new Date().toISOString())
+  return index.pages.map(page => page.id)
+}
 
 /** Makes the tenants of a seed, with their people and their pages. Removes an old seed first. */
 export async function seed(db: Db, options: SeedOptions): Promise<Seed> {
@@ -94,7 +133,6 @@ export async function seed(db: Db, options: SeedOptions): Promise<Seed> {
   if (!Number.isInteger(options.tenants) || options.tenants < 1 || options.tenants > 99)
     throw new Error('Seed 1 to 99 tenants.')
   await removeSeed(db, options.prefix)
-  const config = configOf(null)
   const tenants: SeededTenant[] = []
   let pages: string[] = []
   for (let n = 1; n <= options.tenants; n++) {
@@ -105,33 +143,9 @@ export async function seed(db: Db, options: SeedOptions): Promise<Seed> {
        values ($1, $2, $2, 'Organization', 'installed', false, 'active')`,
       [id, slug],
     )
-    const logins =
-      options.logins ?? Array.from({ length: options.people ?? 10 }, (_, i) => `${slug}-${i + 1}`)
-    const people: SeededPerson[] = []
-    for (const login of logins) {
-      if (!LOGIN.test(login)) throw new Error(`The login ${login} is not a GitHub login.`)
-      const person = { id: `${SEED_USER}${slug}.${login}`, login }
-      await db.query('insert into users (id, login, name) values ($1, $2, $2)', [person.id, login])
-      people.push(person)
-    }
-    const scoped = tenantDb(db, id)
-    for (const person of people)
-      await scoped.query("insert into memberships (user_id, role) values ($1, 'editor')", [
-        person.id,
-      ])
-    const repoId = n
-    await scoped.query(
-      'insert into tenant_repos (repo, repo_id, private, project) values ($1, $2, true, $3)',
-      [`${slug}/${SEED_REPO}`, repoId, SEED_REPO],
-    )
-    const index = repoIndex(
-      { repo: `${slug}/${SEED_REPO}`, project: SEED_REPO },
-      config,
-      options.files,
-    )
-    if (index.project.problem) throw new Error(`The files of the seed: ${index.project.problem}`)
-    await saveRepo(scoped, repoId, 'seed', index, rootOf(config), new Date().toISOString())
-    pages = index.pages.map(page => page.id)
+    const logins = options.logins ?? seedLogins(slug, options.people ?? 10)
+    const people = await seedPeople(db, { id, slug }, logins)
+    pages = await seedPages(db, { id, slug }, n, options.files)
     tenants.push({ id, slug, people })
   }
   return { tenants, pages }
@@ -282,133 +296,164 @@ class Connection {
   }
 }
 
-/**
- * Runs the clients: each one joins the room of the page in its tenant, writes a thread, then
- * writes a comment each `everyMs` for `forMs`. Gives the times of the writes.
- */
-export async function runLoad(options: LoadOptions): Promise<LoadResult> {
-  const log = options.log ?? (() => {})
-  const timeoutMs = options.timeoutMs ?? 10_000
-  const origin = options.origin.replace(/\/$/, '')
-  const wsUrl = `${origin.replace(/^http/, 'ws')}/dovetail/ws`
-  const result: LoadResult = {
-    clients: options.clients.length,
-    joined: 0,
-    writes: 0,
-    acked: 0,
-    rejected: 0,
-    times: [],
-    pings: [],
-    errors: [],
-  }
-  const fail = (text: string) => {
-    if (result.errors.length < 100) result.errors.push(text)
-  }
-  const hashes = new Map<string, string>()
+/** The write of a record in a room. */
+const writeOf = (room: string, data: object) => ({
+  type: 'write',
+  id: randomUUID(),
+  room,
+  op: { op: 'upsert', document: { data } },
+})
 
-  async function pageHash(client: LoadClient): Promise<string> {
-    const known = hashes.get(client.slug)
-    if (known) return known
-    const response = await fetch(`${origin}/api/orgs/${client.slug}/index`, {
-      headers: { cookie: client.cookie },
-    })
-    if (!response.ok) throw new Error(`the index of ${client.slug}: HTTP ${response.status}`)
-    const index = (await response.json()) as { pages: { id: string; sha256: string }[] }
-    const page = index.pages.find(p => p.id === options.page)
-    if (!page) throw new Error(`the index of ${client.slug} has no page ${options.page}`)
-    hashes.set(client.slug, page.sha256)
-    return page.sha256
+/** The record of a thread on a text that is not in the page: only the load test makes one. */
+const threadOf = (id: string, page: string, pageHash: string) => ({
+  type: 'comment-thread',
+  id,
+  attributes: {
+    page,
+    anchor: { section: null, exact: 'load test', prefix: '', suffix: '', pageHash },
+    state: 'open',
+  },
+})
+
+const commentOf = (thread: string, count: number) => ({
+  type: 'comment',
+  id: randomUUID(),
+  attributes: { body: `Comment ${count} of a load client.` },
+  relationships: { thread: { data: { type: 'comment-thread', id: thread } } },
+})
+
+/** One run of the load test: its clients, and what they count. */
+class LoadRun {
+  readonly #o: LoadOptions
+  readonly #origin: string
+  /** The sha256 of the page in each tenant, by slug. */
+  readonly #hashes = new Map<string, string>()
+  readonly result: LoadResult
+
+  constructor(options: LoadOptions) {
+    this.#o = options
+    this.#origin = options.origin.replace(/\/$/, '')
+    this.result = {
+      clients: options.clients.length,
+      joined: 0,
+      writes: 0,
+      acked: 0,
+      rejected: 0,
+      times: [],
+      pings: [],
+      errors: [],
+    }
   }
 
-  async function one(client: LoadClient, n: number): Promise<void> {
-    await sleep(((options.rampMs ?? 0) * n) / Math.max(1, options.clients.length))
-    const sha256 = await pageHash(client)
-    const response = await fetch(`${origin}/api/token`, { headers: { cookie: client.cookie } })
-    if (!response.ok) throw new Error(`the token: HTTP ${response.status}`)
-    const { token } = (await response.json()) as { token: string }
-    const connection = new Connection(wsUrl, origin, timeoutMs, options.agent)
+  fail(text: string): void {
+    if (this.result.errors.length < 100) this.result.errors.push(text)
+  }
+
+  /** Runs client `n`: it joins the room, writes a thread, then writes the comments. */
+  async client(client: LoadClient, n: number): Promise<void> {
+    const { rampMs = 0, clients, timeoutMs = 10_000, agent } = this.#o
+    await sleep((rampMs * n) / Math.max(1, clients.length))
+    const sha256 = await this.#pageHash(client)
+    const token = await this.#token(client)
+    const url = `${this.#origin.replace(/^http/, 'ws')}/dovetail/ws`
+    const connection = new Connection(url, this.#origin, timeoutMs, agent)
     try {
       await connection.open()
-      const welcome = await connection.hello(token)
-      if (welcome.type !== 'welcome')
-        throw new Error(`hello: ${welcome.type} ${welcome.message ?? ''}`)
-      const room = `${client.slug}/page:${options.page}`
-      const [join] = await connection.request({ type: 'join', id: randomUUID(), room })
-      if (join.type !== 'ack') throw new Error(`join: ${join.type} ${join.message ?? ''}`)
-      result.joined++
+      const room = `${client.slug}/page:${this.#o.page}`
+      await this.#join(connection, token, room)
       const thread = randomUUID()
-      const [made] = await connection.request({
-        type: 'write',
-        id: randomUUID(),
-        room,
-        op: {
-          op: 'upsert',
-          document: {
-            data: {
-              type: 'comment-thread',
-              id: thread,
-              attributes: {
-                page: options.page,
-                anchor: {
-                  section: null,
-                  exact: 'load test',
-                  prefix: '',
-                  suffix: '',
-                  pageHash: sha256,
-                },
-                state: 'open',
-              },
-            },
-          },
-        },
-      })
+      const data = threadOf(thread, this.#o.page, sha256)
+      const [made] = await connection.request(writeOf(room, data))
       if (made.type !== 'ack') throw new Error(`the thread: ${made.type} ${made.status ?? ''}`)
-      const end = Date.now() + options.forMs
-      let count = 0
-      while (Date.now() < end && !connection.closed) {
-        const next = Date.now() + options.everyMs
-        count++
-        result.writes++
-        const [answer, ms] = await connection.request({
-          type: 'write',
-          id: randomUUID(),
-          room,
-          op: {
-            op: 'upsert',
-            document: {
-              data: {
-                type: 'comment',
-                id: randomUUID(),
-                attributes: { body: `Comment ${count} of a load client.` },
-                relationships: { thread: { data: { type: 'comment-thread', id: thread } } },
-              },
-            },
-          },
-        })
-        if (answer.type === 'ack') {
-          result.acked++
-          result.times.push(ms)
-        } else if (answer.type === 'reject') {
-          result.rejected++
-          fail(`${client.slug}: reject ${answer.status ?? ''}`)
-        } else fail(`${client.slug}: ${answer.type} ${answer.message ?? ''}`)
-        const [pong, pingMs] = await connection.request({ type: 'ping', id: randomUUID() })
-        if (pong.type === 'pong') result.pings.push(pingMs)
+      const end = Date.now() + this.#o.forMs
+      for (let count = 1; Date.now() < end && !connection.closed; count++) {
+        const next = Date.now() + this.#o.everyMs
+        await this.#comment(connection, client.slug, writeOf(room, commentOf(thread, count)))
         await sleep(Math.max(0, next - Date.now()))
       }
-      if (connection.closed) fail(`${client.slug}: the server closed the connection`)
+      if (connection.closed) this.fail(`${client.slug}: the server closed the connection`)
     } finally {
       connection.close()
     }
   }
 
-  log(
-    `${options.clients.length} clients, a comment each ${options.everyMs} ms, for ${options.forMs} ms`,
-  )
+  async #pageHash({ slug, cookie }: LoadClient): Promise<string> {
+    const known = this.#hashes.get(slug)
+    if (known) return known
+    const response = await fetch(`${this.#origin}/api/orgs/${slug}/index`, { headers: { cookie } })
+    if (!response.ok) throw new Error(`the index of ${slug}: HTTP ${response.status}`)
+    const index = (await response.json()) as { pages: { id: string; sha256: string }[] }
+    const page = index.pages.find(p => p.id === this.#o.page)
+    if (!page) throw new Error(`the index of ${slug} has no page ${this.#o.page}`)
+    this.#hashes.set(slug, page.sha256)
+    return page.sha256
+  }
+
+  async #token({ cookie }: LoadClient): Promise<string> {
+    const response = await fetch(`${this.#origin}/api/token`, { headers: { cookie } })
+    if (!response.ok) throw new Error(`the token: HTTP ${response.status}`)
+    return ((await response.json()) as { token: string }).token
+  }
+
+  async #join(connection: Connection, token: string, room: string): Promise<void> {
+    const welcome = await connection.hello(token)
+    if (welcome.type !== 'welcome')
+      throw new Error(`hello: ${welcome.type} ${welcome.message ?? ''}`)
+    const [join] = await connection.request({ type: 'join', id: randomUUID(), room })
+    if (join.type !== 'ack') throw new Error(`join: ${join.type} ${join.message ?? ''}`)
+    this.result.joined++
+  }
+
+  /** Writes one comment, counts its answer, then sends a ping for the time of the network. */
+  async #comment(
+    connection: Connection,
+    slug: string,
+    write: Record<string, unknown> & { id: string },
+  ): Promise<void> {
+    const { result } = this
+    result.writes++
+    const [answer, ms] = await connection.request(write)
+    if (answer.type === 'ack') {
+      result.acked++
+      result.times.push(ms)
+    } else if (answer.type === 'reject') {
+      result.rejected++
+      this.fail(`${slug}: reject ${answer.status ?? ''}`)
+    } else this.fail(`${slug}: ${answer.type} ${answer.message ?? ''}`)
+    const [pong, pingMs] = await connection.request({ type: 'ping', id: randomUUID() })
+    if (pong.type === 'pong') result.pings.push(pingMs)
+  }
+}
+
+/**
+ * Runs the clients: each one joins the room of the page in its tenant, writes a thread, then
+ * writes a comment each `everyMs` for `forMs`. Gives the times of the writes.
+ */
+export async function runLoad(options: LoadOptions): Promise<LoadResult> {
+  const { clients, everyMs, forMs, log } = options
+  const run = new LoadRun(options)
+  log?.(`${clients.length} clients, a comment each ${everyMs} ms, for ${forMs} ms`)
   await Promise.all(
-    options.clients.map((client, n) =>
-      one(client, n).catch((error: unknown) => fail(`${client.slug}: ${String(error)}`)),
+    clients.map((client, n) =>
+      run.client(client, n).catch((error: unknown) => run.fail(`${client.slug}: ${String(error)}`)),
     ),
   )
-  return result
+  return run.result
+}
+
+/** What `pnpm load run` shows: the counts, and the times in whole milliseconds. */
+export function summaryOf(result: LoadResult) {
+  const at = (values: number[], p: number) => Math.round(percentile(values, p))
+  const { times, pings, errors, ...counts } = result
+  return {
+    ...counts,
+    writeMs: {
+      p50: at(times, 50),
+      p95: at(times, 95),
+      p99: at(times, 99),
+      max: Math.round(Math.max(...times)),
+    },
+    pingMs: { p50: at(pings, 50), p95: at(pings, 95) },
+    errors,
+  }
 }
