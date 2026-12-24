@@ -254,7 +254,12 @@ export class TenantIndexer {
     let read = 0
     for (const repo of repos) {
       if (!want.all && !want.ids.has(repo.repoId)) continue
-      if (await this.#refreshRepo(tenant.installationId, db, repo, known.get(repo.repoId))) read++
+      try {
+        if (await this.#refreshRepo(tenant.installationId, db, repo, known.get(repo.repoId))) read++
+      } catch (error) {
+        // One repo that the database refuses does not stop the other repos.
+        this.#o.onError(error)
+      }
     }
     // The pages of a repo that left the install go.
     await db.query('delete from pages where repo_id is not null and repo_id <> all($1::bigint[])', [

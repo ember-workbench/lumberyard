@@ -396,6 +396,33 @@ describe('the index of an installed tenant', () => {
     })
   })
 
+  it('reads a page with a NUL character', async () => {
+    const html = pageHtml({ title: 'Nul' }).replace('</main>', '<p>a\0b</p></main>')
+    gh.push('Acme-Labs/billing-api', { 'docs/adr/0002-nul/index.html': html })
+    await installBoth()
+    assert.deepEqual(errors, [])
+    const { rows } = await db.query<{ html: string }>('select html from pages where key = $1', [
+      'billing-api/adr/0002-nul',
+    ])
+    assert.match(rows[0]?.html ?? '', /<p>ab<\/p>/)
+  })
+
+  it('reads the other repos when the server cannot keep the index of one', async () => {
+    // Postgres JSON takes no half of a surrogate pair.
+    const tree = TREE.replace('Billing API', '\\ud83d')
+    gh.push('Acme-Labs/billing-api', { 'docs/tree.json': tree })
+    await installBoth()
+    assert.equal(errors.length, 1)
+    const { projects } = await indexOf('acme-labs', ANA)
+    assert.deepEqual(
+      projects.map(p => [p.slug, p.problem]),
+      [
+        ['billing-api', NOT_READ],
+        ['widgets', noTree('docs/tree.json')],
+      ],
+    )
+  })
+
   it('keeps the last index when GitHub fails, and reads the repo at the next start', async () => {
     gh.failing.add(
       '/repos/Acme-Labs/billing-api/tarball/' + gh.repos.get('Acme-Labs/billing-api')?.at(-1)?.sha,
