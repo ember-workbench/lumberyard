@@ -13,10 +13,9 @@ import { Badge, Icon } from '@ember-joinery/ember'
 import { CHEVRON } from 'kb/lib/icons'
 import type KbService from 'kb/services/kb'
 import { currentOrg } from 'kb/lib/org'
-import type { TreePage } from 'kb/lib/kb-index'
-import { DocumentKind } from 'kb/lib/enums'
+import type { TreeGroup, TreePage, TreeProject } from 'kb/lib/kb-index'
+import { kindLabel } from 'kb/lib/enums'
 
-const kindLabel = (kind: string) => DocumentKind.valueFor(kind)?.label ?? kind
 const deeper = (depth: number | undefined) => (depth ?? 0) + 1
 const pageCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
 const isActive = (id: string, activeId: string | null | undefined) => id === activeId
@@ -60,6 +59,82 @@ const TreeNode: TOC<{
   </li>
 </template>
 
+/** One group of a project: its title and its pages. */
+const TreeGroupList: TOC<{ Args: { group: TreeGroup; activeId?: string | null } }> = <template>
+  <div class='kb-tree-group' data-test-tree-group={{@group.id}}>
+    <h3 class='kb-tree-group-title' data-test-tree-group-title>{{@group.title}}</h3>
+    <ul class='kb-tree-pages'>
+      {{#each @group.pages key='page.id' as |node|}}
+        <TreeNode @node={{node}} @activeId={{@activeId}} />
+      {{/each}}
+    </ul>
+  </div>
+</template>
+
+/** One project of the sidebar: a disclosure button, then its groups. */
+const SideProject: TOC<{
+  Args: {
+    entry: TreeProject
+    open: boolean
+    onToggle: (slug: string) => void
+    activeId?: string | null
+  }
+}> = <template>
+  <section
+    class='kb-tree-project'
+    aria-labelledby='side-project-{{@entry.project.slug}}'
+    data-test-tree-project={{@entry.project.slug}}
+  >
+    <h2
+      id='side-project-{{@entry.project.slug}}'
+      class='kb-tree-project-name'
+      data-test-tree-project-name
+    >
+      <button
+        type='button'
+        class='kb-tree-toggle'
+        aria-expanded={{if @open 'true' 'false'}}
+        aria-controls='side-pages-{{@entry.project.slug}}'
+        data-test-tree-toggle={{@entry.project.slug}}
+        {{on 'click' (fn @onToggle @entry.project.slug)}}
+      >
+        <Icon @icon={{CHEVRON}} @size={{12}} class='kb-tree-chev' />
+        {{@entry.project.name}}
+        <span class='kb-tree-count'>{{pageCount @entry.count}}</span>
+      </button>
+    </h2>
+    <div id='side-pages-{{@entry.project.slug}}' hidden={{if @open false true}}>
+      {{#each @entry.groups key='id' as |group|}}
+        <TreeGroupList @group={{group}} @activeId={{@activeId}} />
+      {{/each}}
+    </div>
+  </section>
+</template>
+
+/** One project of the home page: its name, its problem and its groups. */
+const ProjectTree: TOC<{ Args: { entry: TreeProject } }> = <template>
+  <section
+    class='kb-tree-project'
+    aria-labelledby='project-{{@entry.project.slug}}'
+    data-test-tree-project={{@entry.project.slug}}
+  >
+    <h2
+      id='project-{{@entry.project.slug}}'
+      class='kb-tree-project-name'
+      data-test-tree-project-name
+    >
+      {{@entry.project.name}}
+      <span class='kb-muted'>{{pageCount @entry.count}}</span>
+    </h2>
+    {{#if @entry.project.problem}}
+      <p class='kb-muted'>{{@entry.project.problem}}</p>
+    {{/if}}
+    {{#each @entry.groups key='id' as |group|}}
+      <TreeGroupList @group={{group}} />
+    {{/each}}
+  </section>
+</template>
+
 export interface PageTreeSignature {
   Args: {
     /** The tree of the sidebar: disclosures, sticky headers and the active page. */
@@ -87,77 +162,18 @@ export default class PageTree extends Component<PageTreeSignature> {
     {{#if @sidebar}}
       <div class='kb-tree kb-tree--side' data-test-tree>
         {{#each this.kb.tree key='project.slug' as |entry|}}
-          <section
-            class='kb-tree-project'
-            aria-labelledby='side-project-{{entry.project.slug}}'
-            data-test-tree-project={{entry.project.slug}}
-          >
-            <h2
-              id='side-project-{{entry.project.slug}}'
-              class='kb-tree-project-name'
-              data-test-tree-project-name
-            >
-              <button
-                type='button'
-                class='kb-tree-toggle'
-                aria-expanded={{if (this.isOpen entry.project.slug) 'true' 'false'}}
-                aria-controls='side-pages-{{entry.project.slug}}'
-                data-test-tree-toggle={{entry.project.slug}}
-                {{on 'click' (fn this.toggle entry.project.slug)}}
-              >
-                <Icon @icon={{CHEVRON}} @size={{12}} class='kb-tree-chev' />
-                {{entry.project.name}}
-                <span class='kb-tree-count'>{{pageCount entry.count}}</span>
-              </button>
-            </h2>
-            <div
-              id='side-pages-{{entry.project.slug}}'
-              hidden={{if (this.isOpen entry.project.slug) false true}}
-            >
-              {{#each entry.groups key='id' as |group|}}
-                <div class='kb-tree-group' data-test-tree-group={{group.id}}>
-                  <h3 class='kb-tree-group-title' data-test-tree-group-title>{{group.title}}</h3>
-                  <ul class='kb-tree-pages'>
-                    {{#each group.pages key='page.id' as |node|}}
-                      <TreeNode @node={{node}} @activeId={{@activeId}} />
-                    {{/each}}
-                  </ul>
-                </div>
-              {{/each}}
-            </div>
-          </section>
+          <SideProject
+            @entry={{entry}}
+            @open={{this.isOpen entry.project.slug}}
+            @onToggle={{this.toggle}}
+            @activeId={{@activeId}}
+          />
         {{/each}}
       </div>
     {{else}}
       <div class='kb-tree' data-test-tree>
         {{#each this.kb.tree key='project.slug' as |entry|}}
-          <section
-            class='kb-tree-project'
-            aria-labelledby='project-{{entry.project.slug}}'
-            data-test-tree-project={{entry.project.slug}}
-          >
-            <h2
-              id='project-{{entry.project.slug}}'
-              class='kb-tree-project-name'
-              data-test-tree-project-name
-            >
-              {{entry.project.name}}
-              <span class='kb-muted'>{{pageCount entry.count}}</span>
-            </h2>
-            {{#if entry.project.problem}}
-              <p class='kb-muted'>{{entry.project.problem}}</p>
-            {{/if}}
-            {{#each entry.groups key='id' as |group|}}
-              <div class='kb-tree-group' data-test-tree-group={{group.id}}>
-                <h3 class='kb-tree-group-title' data-test-tree-group-title>{{group.title}}</h3>
-                <ul class='kb-tree-pages'>
-                  {{#each group.pages key='page.id' as |node|}}
-                    <TreeNode @node={{node}} />
-                  {{/each}}
-                </ul>
-              </div>
-            {{/each}}
-          </section>
+          <ProjectTree @entry={{entry}} />
         {{/each}}
       </div>
     {{/if}}

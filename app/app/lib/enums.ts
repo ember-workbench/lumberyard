@@ -15,6 +15,9 @@ import {
 
 export { CommentEventKind, DocumentKind, DocumentStatus, PublishState, ThreadState }
 
+/** The label of a kind of page, or the kind itself when the contract does not have it. */
+export const kindLabel = (kind: string): string => DocumentKind.valueFor(kind)?.label ?? kind
+
 /** The variants of a Joinery `Badge`. */
 export type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline'
 
