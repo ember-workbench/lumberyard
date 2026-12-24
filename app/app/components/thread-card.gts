@@ -13,6 +13,7 @@ import { ThreadChart, ThreadMode } from 'kb/lib/charts'
 import { ThreadState } from 'kb/lib/enums'
 import { nameOf } from 'kb/lib/records'
 import type { Comment, CommentThread } from 'kb/lib/records'
+import { cut } from 'kb/lib/text'
 import { timeAgo } from 'kb/lib/time'
 import type CommentsService from 'kb/services/comments'
 import type SessionService from 'kb/services/session'
@@ -21,10 +22,7 @@ import CommentComposer from './comment-composer.gts'
 const QUOTE = 240
 
 /** A long quote, cut. A record whose anchor did not hydrate has no quote. */
-const short = (text: string | undefined) => {
-  const quote = text ?? ''
-  return quote.length > QUOTE ? `${quote.slice(0, QUOTE)}…` : quote
-}
+const short = (text: string | undefined) => cut(text ?? '', QUOTE)
 
 export interface ThreadCardSignature {
   Element: HTMLElement

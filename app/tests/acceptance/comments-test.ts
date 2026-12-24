@@ -146,6 +146,18 @@ module('Acceptance | comments', function (hooks) {
     assert.strictEqual(text()?.value, 'Is this one, two or three?')
   })
 
+  test('a long quote is cut at a whole character', async function () {
+    const exact = `${'a'.repeat(239)}🎉${'b'.repeat(20)}`
+    kb.backend.seedThread({
+      page: CODEGEN,
+      anchor: { section: 'design', exact },
+      author: BEN,
+      comments: [{ author: BEN, body: 'Why?' }],
+    })
+    const view = await openPage()
+    await view.margin.thread(0).quote.should.equal(`${'a'.repeat(239)}…`)
+  })
+
   test('another reader sees a new thread live, and the two reply to each other', async function (assert) {
     const ben = await kb.client(BEN)
     ben.subscribe(ROOM)

@@ -2,6 +2,7 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { Avatar, Button, DropdownMenu } from '@ember-joinery/ember'
+import { initialsOf } from 'kb/lib/text'
 import type SessionService from 'kb/services/session'
 
 export interface UserMenuSignature {
@@ -13,13 +14,7 @@ export default class UserMenu extends Component<UserMenuSignature> {
   @service declare session: SessionService
 
   get initials(): string {
-    const name = this.session.user?.name || this.session.user?.login || '?'
-    return name
-      .split(/\s+/)
-      .map(part => part.charAt(0))
-      .join('')
-      .slice(0, 2)
-      .toUpperCase()
+    return initialsOf(this.session.user?.name || this.session.user?.login || '?')
   }
 
   get label(): string {
