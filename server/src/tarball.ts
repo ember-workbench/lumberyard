@@ -54,6 +54,11 @@ class Bytes {
     return out
   }
 
+  /** Stops the stream: a stream of `fetch` else keeps its connection. */
+  async stop(): Promise<void> {
+    await this.#chunks.return?.()
+  }
+
   /** Skips `n` bytes. */
   async skip(n: number): Promise<void> {
     let left = n
@@ -121,6 +126,18 @@ export async function untar(
   const maxFile = options.maxFileBytes ?? 10 * 1024 * 1024
   const maxKept = options.maxKeptBytes ?? 64 * 1024 * 1024
   const bytes = new Bytes(source, options.maxTarBytes ?? 1024 * 1024 * 1024)
+  try {
+    return await readEntries(bytes, options, { maxFile, maxKept })
+  } finally {
+    await bytes.stop()
+  }
+}
+
+async function readEntries(
+  bytes: Bytes,
+  options: UntarOptions,
+  { maxFile, maxKept }: { maxFile: number; maxKept: number },
+): Promise<Untarred> {
   const files = new Map<string, Uint8Array>()
   let commit: string | null = null
   let kept = 0

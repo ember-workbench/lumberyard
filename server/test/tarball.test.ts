@@ -81,6 +81,20 @@ describe('the tarball reader', () => {
     )
   })
 
+  it('stops the download when it refuses the tarball, and when it has read the end', async () => {
+    let cancelled = 0
+    const endless = () =>
+      new ReadableStream<Uint8Array>({
+        start: controller => controller.enqueue(new Uint8Array(repo())),
+        pull: controller => controller.enqueue(new Uint8Array(512)),
+        cancel: () => void cancelled++,
+      }) as unknown as AsyncIterable<Uint8Array>
+    await assert.rejects(untar(endless(), { keep: () => true, maxKeptBytes: 1000 }), TarError)
+    assert.equal(cancelled, 1)
+    await untar(endless(), { keep: () => true })
+    assert.equal(cancelled, 2)
+  })
+
   it('refuses a header with a bad checksum and a tarball that ends too soon', async () => {
     const bad = repo()
     bad[512 * 3 + 10] = 0x41
