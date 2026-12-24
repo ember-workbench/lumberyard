@@ -5,19 +5,18 @@ import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
-import { fn } from '@ember/helper'
 import { modifier } from 'ember-modifier'
-import { Badge, Button } from '@ember-joinery/ember'
+import { Badge } from '@ember-joinery/ember'
 import { machine } from '@switchyard-ts/ember'
 import { ThreadChart, ThreadMode } from 'kb/lib/charts'
 import { ThreadState } from 'kb/lib/enums'
-import { nameOf } from 'kb/lib/records'
 import type { Comment, CommentThread } from 'kb/lib/records'
 import { cut } from 'kb/lib/text'
-import { timeAgo } from 'kb/lib/time'
 import type CommentsService from 'kb/services/comments'
 import type SessionService from 'kb/services/session'
 import CommentComposer from './comment-composer.gts'
+import ThreadActions from './thread-actions.gts'
+import ThreadComment from './thread-comment.gts'
 
 const QUOTE = 240
 
@@ -79,8 +78,6 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
   isMine = (comment: Comment): boolean => this.comments.isMine(comment)
   isEditing = (comment: Comment): boolean => this.chart.isEditing(comment.id)
   isConfirming = (comment: Comment): boolean => this.chart.isConfirming(comment.id)
-  author = (comment: Comment): string => nameOf(comment.author)
-  ago = (iso: string | undefined): string => timeAgo(iso)
 
   /** Does the work and closes the form. Gives false when it fails: then the form keeps its text. */
   async #run(work: () => Promise<unknown>): Promise<boolean> {
@@ -171,75 +168,18 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
 
       <ol class='kb-comments'>
         {{#each this.list key='id' as |comment|}}
-          <li class='kb-comment' data-test-comment={{comment.id}}>
-            <p class='kb-comment-head'>
-              <strong data-test-comment-author>{{this.author comment}}</strong>
-              <span class='kb-muted'>{{this.ago comment.createdAt}}</span>
-              {{#if comment.editedAt}}<span
-                  class='kb-muted'
-                  data-test-comment-edited
-                >(edited)</span>{{/if}}
-            </p>
-            {{#if comment.deleted}}
-              <p class='kb-comment-body kb-muted' data-test-comment-body>Comment deleted.</p>
-            {{else if (this.isEditing comment)}}
-              <CommentComposer
-                @name='edit-{{comment.id}}'
-                @label='Edit the comment'
-                @submitLabel='Save'
-                @body={{comment.body}}
-                @onSubmit={{this.saveEdit}}
-                @onCancel={{this.close}}
-                @onTyping={{@onTyping}}
-                data-test-edit-form
-              />
-            {{else}}
-              <p class='kb-comment-body' data-test-comment-body>{{comment.body}}</p>
-              {{#if (this.isConfirming comment)}}
-                <div
-                  class='kb-confirm'
-                  role='group'
-                  aria-label='Delete the comment?'
-                  data-test-confirm-delete
-                >
-                  <span>Delete this comment?</span>
-                  <Button
-                    @variant='destructive'
-                    @size='sm'
-                    data-test-delete-yes
-                    {{on 'click' this.confirmDelete}}
-                  >
-                    Delete
-                  </Button>
-                  <Button
-                    @variant='ghost'
-                    @size='sm'
-                    data-test-delete-no
-                    {{on 'click' this.close}}
-                  >Keep</Button>
-                </div>
-              {{else if (this.isMine comment)}}
-                <div class='kb-comment-actions'>
-                  <Button
-                    @variant='ghost'
-                    @size='sm'
-                    data-test-comment-edit
-                    {{on 'click' (fn this.edit comment)}}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    @variant='ghost'
-                    @size='sm'
-                    data-test-comment-delete
-                    {{on 'click' (fn this.askDelete comment)}}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              {{/if}}
-            {{/if}}
-          </li>
+          <ThreadComment
+            @comment={{comment}}
+            @mine={{this.isMine comment}}
+            @editing={{this.isEditing comment}}
+            @confirming={{this.isConfirming comment}}
+            @onEdit={{this.edit}}
+            @onSave={{this.saveEdit}}
+            @onAskDelete={{this.askDelete}}
+            @onDelete={{this.confirmDelete}}
+            @onClose={{this.close}}
+            @onTyping={{@onTyping}}
+          />
         {{/each}}
       </ol>
 
@@ -260,35 +200,12 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
             data-test-reply-form
           />
         {{else}}
-          <div class='kb-thread-actions'>
-            {{#unless this.isResolved}}
-              <Button
-                @variant='outline'
-                @size='sm'
-                data-test-thread-reply
-                {{on 'click' this.startReply}}
-              >
-                Reply
-              </Button>
-              <Button
-                @variant='ghost'
-                @size='sm'
-                data-test-thread-resolve
-                {{on 'click' this.resolve}}
-              >
-                Resolve
-              </Button>
-            {{else}}
-              <Button
-                @variant='ghost'
-                @size='sm'
-                data-test-thread-reopen
-                {{on 'click' this.reopen}}
-              >
-                Reopen
-              </Button>
-            {{/unless}}
-          </div>
+          <ThreadActions
+            @resolved={{this.isResolved}}
+            @onReply={{this.startReply}}
+            @onResolve={{this.resolve}}
+            @onReopen={{this.reopen}}
+          />
         {{/if}}
       {{/if}}
     </article>

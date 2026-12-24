@@ -10,11 +10,9 @@ import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { cached, tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
-import { on } from '@ember/modifier'
 import { htmlSafe } from '@ember/template'
 import type { SafeString } from '@ember/template'
 import { modifier } from 'ember-modifier'
-import { Button } from '@ember-joinery/ember'
 import type { DovetailService, LivePresence } from '@dovetail-ts/ember'
 import type { JsonApiDocument } from '@dovetail-ts/protocol'
 import { anchorOfSelection, placeAnchor, pageText } from 'kb/lib/anchor'
@@ -33,6 +31,7 @@ import CommentMargin from './comment-margin.gts'
 import type { MarginGroup, PlacedThread } from './comment-margin.gts'
 import PageFrame from './page-frame.gts'
 import Inspector from './inspector.gts'
+import SelectionTools from './selection-tools.gts'
 
 /** The text of a new thread: its anchor, and its range in the frame. */
 interface Selected {
@@ -202,6 +201,11 @@ export default class PageReader extends Component<PageReaderSignature> {
     return htmlSafe(`top: ${Math.round(top)}px; left: ${Math.round(left)}px;`)
   }
 
+  /** True when the selection can get a comment. */
+  get canAdd(): boolean {
+    return Boolean(this.selected?.anchor)
+  }
+
   setDocument = (doc: Document | null): void => {
     this.doc = doc
     const frame = doc?.defaultView?.frameElement
@@ -362,24 +366,12 @@ export default class PageReader extends Component<PageReaderSignature> {
           @onDocument={{this.setDocument}}
         >
           {{#if this.buttonStyle}}
-            {{#if this.selected.anchor}}
-              <Button
-                @size='sm'
-                class='kb-add-comment'
-                style={{this.buttonStyle}}
-                data-test-add-comment
-                {{on 'click' this.addComment}}
-              >Add comment</Button>
-            {{else if this.selected.problem}}
-              <p
-                class='kb-selection-note'
-                style={{this.buttonStyle}}
-                role='status'
-                data-test-selection-note
-              >
-                {{this.selected.problem}}
-              </p>
-            {{/if}}
+            <SelectionTools
+              @style={{this.buttonStyle}}
+              @canAdd={{this.canAdd}}
+              @problem={{this.selected.problem}}
+              @onAdd={{this.addComment}}
+            />
           {{/if}}
           <span
             hidden
