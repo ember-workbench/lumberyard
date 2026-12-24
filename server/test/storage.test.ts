@@ -134,6 +134,28 @@ describe('the record setting', () => {
     assert.equal(answer.status, 409)
   })
 
+  it('refuses a body over 1 MB with 413, before it reads the end', async () => {
+    await kb.tenants.store.setMembership(acme.id, CY.id, 'owner')
+    const routes = [
+      ['PATCH', 'storage'],
+      ['PUT', 'storage/database'],
+      ['PUT', 'livery'],
+    ]
+    for (const [method = '', path] of routes) {
+      let read = 0
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (++read > 40) controller.close()
+          else controller.enqueue(new Uint8Array(1024 * 1024))
+        },
+      })
+      const init = { method, body, duplex: 'half' }
+      const answer = await call(`/api/orgs/acme-labs/${path}`, CY, init)
+      assert.equal(answer.status, 413, path)
+      assert.ok(read < 5, `${path}: ${read} MB`)
+    }
+  })
+
   it('refuses a value that is not postgres or claude', async () => {
     await kb.tenants.store.setMembership(acme.id, CY.id, 'owner')
     assert.equal((await patch(CY, { record: 'paper' })).status, 422)

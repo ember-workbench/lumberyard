@@ -12,6 +12,7 @@ import type { JsonObject } from '@dovetail-ts/protocol'
 import type { FlagSet } from '@benchdog-ts/core'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { WebSocketServer } from 'ws'
 import * as Y from 'yjs'
 import { Access, canRead, canReadPages, isEditor } from './access.ts'
@@ -88,13 +89,16 @@ export interface KbOptions {
 /** The owner of a repo `owner/name`. */
 const ownerOf = (repo: string): string => repo.split('/')[0] ?? repo
 
-/** A message of the bus of Lumberyard. `from` is the instance that sent it. */
+/** The most bytes of a JSON body of a tenant route. Each owner can send one. */
+const MAX_JSON_BYTES = 1024 * 1024
+
 /** The fixture folder of the seed routes, when KB_LOAD_FIXTURES is not set. */
 const LOAD_FIXTURES = fileURLToPath(new URL('../test/fixtures', import.meta.url))
 
 /** The shortest time between two loads of a configured index that did not load. */
 const INDEX_RETRY_MS = 30_000
 
+/** A message of the bus of Lumberyard. `from` is the instance that sent it. */
 type BusNote =
   | { from: string; kind: 'index'; tenant: string }
   | { from: string; kind: 'reload' }
@@ -595,6 +599,11 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   /** The API of one tenant. `tenantOf` finds the tenant of the request, or null (404). */
   function tenantApi(tenantOf: (c: Context) => Promise<TenantContext | null>): Hono {
     const api = new Hono()
+    const jsonLimit = bodyLimit({
+      maxSize: MAX_JSON_BYTES,
+      onError: c => fail(c, 413, 'Too large', 'A JSON body has 1 MB or less.'),
+    })
+    for (const path of ['/livery', '/storage', '/storage/database']) api.use(path, jsonLimit)
 
     /** The path of the request after `/<name>/` in the routes of the tenant. */
     const rest = (c: Context, name: string): string | null => {
