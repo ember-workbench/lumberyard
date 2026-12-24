@@ -16,6 +16,11 @@ export function githubIdOf(user: KbUser): number | null {
   return match ? Number(match[1]) : null
 }
 
+/** True for a tenant whose roles GitHub knows: it has an install of the app. */
+const onGitHub = (tenant: Tenant) => tenant.kind === 'installed' && tenant.installationId !== null
+
+const keyOf = (tenant: Tenant, user: KbUser) => `${tenant.id} ${user.id}`
+
 export interface MembershipsOptions {
   store: TenantStore
   /** Null: the roles come from the table only (dev runs and tests). */
@@ -39,33 +44,40 @@ export class Memberships {
   async role(tenant: Tenant, user: KbUser, force = false): Promise<Role | null> {
     const { store, app, onError } = this.#o
     const row = await store.membership(tenant.id, user.id)
+    const role = row?.role ?? null
     const githubId = githubIdOf(user)
-    if (!app || tenant.kind !== 'installed' || tenant.installationId === null || githubId === null)
-      return row?.role ?? null
-    const now = this.#now()
-    const key = `${tenant.id} ${user.id}`
-    if (!force) {
-      if (row && now - Date.parse(row.checkedAt) < CHECK_MS) return row.role
-      const none = this.#none.get(key)
-      if (!row && none !== undefined && now - none < CHECK_MS) return null
-    }
+    if (!app || !onGitHub(tenant) || githubId === null) return role
+    const checkedAt = row ? Date.parse(row.checkedAt) : this.#none.get(keyOf(tenant, user))
+    if (!force && checkedAt !== undefined && this.#now() - checkedAt < CHECK_MS) return role
     try {
-      const role = await app.roleOf(tenant, await store.repos(tenant.id), {
-        githubId,
-        login: user.login,
-      })
-      if (role) {
-        await store.setMembership(tenant.id, user.id, role)
-        this.#none.delete(key)
-      } else {
-        await store.removeMembership(tenant.id, user.id)
-        this.#none.set(key, now)
-      }
-      return role
+      return await this.#check(app, tenant, user, githubId)
     } catch (error) {
       onError(error)
-      return row?.role ?? null
+      return role
     }
+  }
+
+  /** Reads the role from GitHub, and saves it. */
+  async #check(
+    app: GitHubApp,
+    tenant: Tenant,
+    user: KbUser,
+    githubId: number,
+  ): Promise<Role | null> {
+    const { store } = this.#o
+    const now = this.#now()
+    const role = await app.roleOf(tenant, await store.repos(tenant.id), {
+      githubId,
+      login: user.login,
+    })
+    if (role) {
+      await store.setMembership(tenant.id, user.id, role)
+      this.#none.delete(keyOf(tenant, user))
+    } else {
+      await store.removeMembership(tenant.id, user.id)
+      this.#none.set(keyOf(tenant, user), now)
+    }
+    return role
   }
 
   /**
@@ -78,12 +90,13 @@ export class Memberships {
     const seen = new Set<string>()
     for (const id of await app.installationsOf(userToken)) {
       const tenant = await store.byInstallation(id)
-      if (!tenant || tenant.kind !== 'installed' || tenant.state !== 'active') continue
+      if (tenant?.kind !== 'installed' || tenant.state !== 'active') continue
       seen.add(tenant.id)
       await this.role(tenant, user, true)
     }
-    for (const m of await store.memberships(user.id))
-      if (m.tenant.kind === 'installed' && !seen.has(m.tenant.id))
-        await store.removeMembership(m.tenant.id, user.id)
+    const lost = (await store.memberships(user.id)).filter(
+      m => m.tenant.kind === 'installed' && !seen.has(m.tenant.id),
+    )
+    for (const m of lost) await store.removeMembership(m.tenant.id, user.id)
   }
 }
