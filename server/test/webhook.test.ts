@@ -257,7 +257,8 @@ describe('the installs', () => {
       const answer = await deliver(event, payload)
       assert.deepEqual([answer.code, answer.errors?.[0]?.detail], [422, detail])
     }
-    await deliver('installation', { ...created(), repositories: null, sender: null })
+    const bare = await deliver('installation', { ...created(), repositories: null, sender: null })
+    assert.equal(bare.status, 'installed')
     const push = await deliver('push', { installation: { id: 501 } })
     assert.equal(push.errors?.[0]?.detail, 'The payload has no repository.')
     assert.equal(await kb.tenants.store.membership('gh-9001', DANA.id), null, 'no sender')

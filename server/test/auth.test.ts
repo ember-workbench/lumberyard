@@ -327,6 +327,7 @@ describe('Auth', () => {
       const { back, session } = await githubSignIn(broken)
       assert.equal(back.headers.get('location'), '/?signin=failed', name)
       assert.equal(session, undefined, name)
+      if (ofToken) assert.ok(!gh.calls.includes('GET /user'), name)
     }
     assert.ok((await githubSignIn(app)).session, 'the same sign-in with good answers')
   })
