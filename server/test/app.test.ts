@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import { createKb } from '../src/app.ts'
+import * as Y from 'yjs'
+import { createKb, isNoteUpdate, presenceOf } from '../src/app.ts'
 import type { Kb } from '../src/app.ts'
 import type { Bus } from '../src/bus.ts'
 import type { Db } from '../src/db.ts'
@@ -113,6 +114,28 @@ describe('an error of a route', () => {
     assert.equal((await call(kb, '/api/documents/1/publish', ANA, post)).status, 404)
     assert.equal((await call(kb, '/api/documents/1', ANA)).status, 404)
     assert.equal((await call(kb, `/api/documents/${id}`, ANA)).status, 404)
+  })
+})
+
+describe('the hooks of Dovetail', () => {
+  it('put the name of the signed-in user in the presence', () => {
+    assert.equal(presenceOf(null, {}), false)
+    assert.deepEqual(presenceOf(ANA, { page: 'x' }), { page: 'x' })
+    const { id, name, login, avatarUrl } = ANA
+    assert.deepEqual(presenceOf(ANA, { user: { name: 'Bo', colour: 'red' }, page: 'x' }), {
+      user: { id, name, login, avatarUrl, colour: 'red' },
+      page: 'x',
+    })
+  })
+
+  it('take a Yjs update for the body of a note only', () => {
+    const update = Y.encodeStateAsUpdate(new Y.Doc())
+    const room = `acme/doc:${randomUUID()}`
+    assert.equal(isNoteUpdate(update, room, 'body'), true)
+    assert.equal(isNoteUpdate(update, room, 'other'), false)
+    assert.equal(isNoteUpdate(new Uint8Array([9, 9, 9]), room, 'body'), false)
+    for (const other of ['acme/kb', `acme/page:${PRD}`, 'nothing', 'acme/doc:1'])
+      assert.equal(isNoteUpdate(update, other, 'body'), false, other)
   })
 })
 
