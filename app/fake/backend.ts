@@ -23,7 +23,7 @@ import type {
   WriteContext,
   WriteResult,
 } from '@dovetail-ts/server/browser'
-import { CONTEXT, MAX_EXACT, isLost, pageText } from 'kb/lib/anchor'
+import { isLost, pageText } from 'kb/lib/anchor'
 import type { Anchor } from 'kb/lib/anchor'
 import type { KbIndex } from 'kb/lib/kb-index'
 import { DEFAULT_ORG, setOrg } from 'kb/lib/org'
@@ -31,6 +31,19 @@ import { DEFAULT_LIVERY, checkDraft } from 'kb/lib/livery'
 import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
+import { bodyOf, databaseRefusal, error, json, logoRefusal } from './http.ts'
+import {
+  anchorProblem,
+  attrs,
+  characters,
+  isBody,
+  isEventKind,
+  isThreadState,
+  noteAttributes,
+  noteProblem,
+  relId,
+  userRef,
+} from './records.ts'
 
 export type FlagKey =
   'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery' | 'lumberyard.storage-modes'
@@ -144,13 +157,6 @@ export class NetworkSwitch implements NetworkSignal {
 }
 
 const key = (ref: ResourceIdentifier) => `${ref.type}:${ref.id}`
-const MAX_BODY = 10000
-const MAX_TITLE = 200
-const STATUSES = ['draft', 'in-review', 'current', 'superseded']
-const THREAD_STATES = ['open', 'resolved', 'outdated']
-
-/** The count of characters, as the server counts them: an emoji is one. */
-const characters = (text: string): number => [...text].length
 
 let runs = 0
 
@@ -169,30 +175,138 @@ function reject(status: number, detail: string): WriteResult {
   return { ok: false, status, errors }
 }
 
-function json(body: unknown, status = 200): Response {
-  return new Response(body === null ? null : JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/vnd.api+json' },
-  })
+/** The page of a `page:` room of the team, or null for another room. */
+function pageOfRoom(room: string): string | null {
+  const inner = innerRoom(room) ?? ''
+  return inner.startsWith('page:') ? inner.slice(5) : null
 }
 
-function error(status: number, detail: string): Response {
-  return json({ errors: [{ status: String(status), title: detail, detail }] }, status)
+/** The slug of a team in a URL, or null for a bad escape. */
+function decodedSlug(slug: string): string | null {
+  try {
+    return decodeURIComponent(slug)
+  } catch {
+    return null
+  }
 }
 
-const attrs = (resource: Resource | undefined): JsonObject => resource?.attributes ?? {}
+/** The routes with no team that need a user. */
+const USER_ROUTES: ReadonlySet<string> = new Set([
+  'GET /api/me',
+  'GET /api/token',
+  'GET /dovetail/notifications',
+  'POST /dovetail/notifications/read-all',
+])
 
-function relId(resource: Resource | undefined, name: string): string | null {
-  const data = resource?.relationships?.[name]?.data
-  return data && !Array.isArray(data) ? data.id : null
-}
-
-const userRef = (id: string) => ({ data: { type: 'user', id } })
+/** `GET /api/token`: the token of the Dovetail client. */
+const tokenOf = (me: KbUser): Response =>
+  json({ token: `fake:${me.id}`, expiresAt: new Date(Date.now() + 600_000).toISOString() })
 
 /** The mark of a team with no livery: the first letters of the words of its slug (as the server). */
 const markOf = (slug: string): string => {
   const [first = 'LY', second] = slug.split(/[^A-Za-z0-9]+/).filter(Boolean)
   return (second ? `${first[0]}${second[0]}` : first.slice(0, 2)).toUpperCase()
+}
+
+/** The anchor of a seed: the parts that the test does not give have a default. */
+type SeedAnchor = Pick<Anchor, 'section' | 'exact'> & Partial<Anchor>
+
+const fullAnchor = (anchor: SeedAnchor, sha256: string): Anchor => ({
+  section: anchor.section,
+  exact: anchor.exact,
+  prefix: anchor.prefix ?? '',
+  suffix: anchor.suffix ?? '',
+  pageHash: anchor.pageHash ?? sha256,
+})
+
+/** The attributes of a notification on a comment event of a note. */
+const eventAttributes = (note: Resource, event: Resource): JsonObject => ({
+  title: String(attrs(note)['title'] ?? ''),
+  threadId: String(attrs(event)['threadId'] ?? ''),
+  commentId: String(attrs(event)['commentId'] ?? ''),
+})
+
+/** The texts of a livery, from a function that reads one field. */
+const draftOf = (text: (field: string) => string) => ({
+  name: text('name'),
+  mark: text('mark'),
+  accent: text('accent'),
+  accentDark: text('accentDark'),
+  paper: text('paper'),
+})
+
+/** The `publish` of a new note. */
+const NOT_PUBLISHED = { state: 'none', prUrl: null, key: null, hash: null, error: null }
+
+/** A request to a route of a team. */
+interface TeamCall {
+  org: string
+  /** The path in the team, as `/index`. */
+  rest: string
+  method: string
+  url: URL
+  me: KbUser | null
+  init: RequestInit
+  role: Role | null
+  /** True for the configured team: it has the pages and the records. */
+  home: boolean
+}
+
+/** A notification: who did what, on which record. */
+interface Notice {
+  actor: KbUser
+  verb: string
+  target: ResourceIdentifier
+  attributes: JsonObject
+}
+
+/** The people, the teams and the flags of the options, with their defaults. */
+function peopleOf(options: FakeBackendOptions) {
+  const users = [...(options.users ?? USERS)]
+  return {
+    users,
+    me: options.me === undefined ? ANA : options.me,
+    editors: new Set(options.editors ?? users.map(user => user.login)),
+    members: new Set(options.members ?? []),
+    owners: new Set(options.owners ?? []),
+    teams: [...(options.teams ?? [])],
+    install:
+      options.install === undefined
+        ? 'https://github.com/apps/lumberyard/installations/new'
+        : options.install,
+  }
+}
+
+const FLAGS: Record<FlagKey, boolean> = {
+  'kb.comments': true,
+  'kb.editing': true,
+  'kb.viewer-v2': false,
+  'kb.team-livery': false,
+  'lumberyard.storage-modes': false,
+}
+
+/** The configured team of the options: its index, livery and storage, with their defaults. */
+function teamOf(options: FakeBackendOptions) {
+  const storage: FakeStorage = { record: 'postgres', database: null, ...options.storage }
+  return {
+    index: options.index ?? fixtureIndex(),
+    org: options.org ?? DEFAULT_ORG,
+    livery: options.livery ?? null,
+    repoLivery: options.repoLivery ?? null,
+    storage,
+  }
+}
+
+/** The times and the switches of the options, with their defaults. */
+function behaviourOf(options: FakeBackendOptions) {
+  return {
+    devLogin: options.devLogin ?? true,
+    latency: options.latency ?? 0,
+    prUrl: options.prUrl ?? 'https://github.com/joegaudet/example/pull/7',
+    publishAfter: options.publishAfter ?? null,
+    moveAfter: options.moveAfter ?? null,
+    name: options.name ?? `kb-fake-${Date.now()}-${++runs}`,
+  }
 }
 
 /** The text of each section, as a page in the fixture has it. */
@@ -249,37 +363,30 @@ export class FakeBackend {
   #starts = 0
 
   constructor(options: FakeBackendOptions = {}) {
-    this.index = options.index ?? fixtureIndex()
-    this.users = [...(options.users ?? USERS)]
-    this.me = options.me === undefined ? ANA : options.me
-    this.flags = {
-      'kb.comments': true,
-      'kb.editing': true,
-      'kb.viewer-v2': false,
-      'kb.team-livery': false,
-      'lumberyard.storage-modes': false,
-      ...options.flags,
-    }
-    this.org = options.org ?? DEFAULT_ORG
-    this.editors = new Set(options.editors ?? this.users.map(user => user.login))
-    this.members = new Set(options.members ?? [])
-    this.teams = [...(options.teams ?? [])]
-    this.install =
-      options.install === undefined
-        ? 'https://github.com/apps/lumberyard/installations/new'
-        : options.install
+    const team = teamOf(options)
+    this.index = team.index
+    const people = peopleOf(options)
+    this.users = people.users
+    this.me = people.me
+    this.editors = people.editors
+    this.members = people.members
+    this.owners = people.owners
+    this.teams = people.teams
+    this.install = people.install
+    this.flags = { ...FLAGS, ...options.flags }
+    this.org = team.org
     // Each test starts in the configured team: the rooms of the seeds are of that team.
     setOrg(this.org)
-    this.devLogin = options.devLogin ?? true
-    this.latency = options.latency ?? 0
-    this.prUrl = options.prUrl ?? 'https://github.com/joegaudet/example/pull/7'
-    this.publishAfter = options.publishAfter ?? null
-    this.livery = options.livery ?? null
-    this.repoLivery = options.repoLivery ?? null
-    this.owners = new Set(options.owners ?? [])
-    this.storage = { record: 'postgres', database: null, ...options.storage }
-    this.moveAfter = options.moveAfter ?? null
-    this.name = options.name ?? `kb-fake-${Date.now()}-${++runs}`
+    const behaviour = behaviourOf(options)
+    this.devLogin = behaviour.devLogin
+    this.latency = behaviour.latency
+    this.prUrl = behaviour.prUrl
+    this.publishAfter = behaviour.publishAfter
+    this.moveAfter = behaviour.moveAfter
+    this.name = behaviour.name
+    this.livery = team.livery
+    this.repoLivery = team.repoLivery
+    this.storage = team.storage
     for (const [id, text] of Object.entries(PAGE_TEXT)) this.#texts.set(id, text)
     this.live = inPageServer<KbUser>({
       authenticate: token => this.#userOfToken(token),
@@ -333,18 +440,22 @@ export class FakeBackend {
     const url = this.#urls.get(pageId)
     if (url) URL.revokeObjectURL(url)
     this.#urls.delete(pageId)
-    for (const thread of this.all('comment-thread')) {
-      if (attrs(thread)['page'] !== pageId) continue
-      const lost = this.isLost(pageId, attrs(thread)['anchor'] as unknown as Anchor)
-      this.#lost.set(thread.id, lost)
-      const old = attrs(thread)['state']
-      const state = old === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
-      if (state !== old)
-        this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [
-          pageRoom(pageId),
-          kbRoom(),
-        ])
-    }
+    for (const thread of this.all('comment-thread'))
+      if (attrs(thread)['page'] === pageId) this.#reanchor(pageId, thread)
+  }
+
+  /** Checks the anchor of a thread on the text of its page now. */
+  #reanchor(pageId: string, thread: Resource): void {
+    const lost = this.isLost(pageId, attrs(thread)['anchor'] as unknown as Anchor)
+    this.#lost.set(thread.id, lost)
+    const old = attrs(thread)['state']
+    if (old === 'resolved') return
+    const state = lost ? 'outdated' : 'open'
+    if (state !== old)
+      this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [
+        pageRoom(pageId),
+        kbRoom(),
+      ])
   }
 
   /** A new transport to the in-page Dovetail server, for the app. */
@@ -394,69 +505,79 @@ export class FakeBackend {
     if (this.latency) await new Promise(resolve => setTimeout(resolve, this.latency))
     const path = url.pathname
     // The routes of a team: `/api/orgs/<org>/...` (CONTRACT.md, "HTTP routes").
-    const scoped = /^\/api\/orgs\/([^/]+)(\/.*)$/.exec(path)
-    if (scoped?.[1] && scoped[2]) {
-      let org: string
-      try {
-        org = decodeURIComponent(scoped[1])
-      } catch {
-        return error(404, 'Not found.')
-      }
-      return this.#teamFetch(org, scoped[2], method, url, me, init)
+    const [, slug, rest] = /^\/api\/orgs\/([^/]+)(\/.*)$/.exec(path) ?? []
+    if (slug && rest) {
+      const org = decodedSlug(slug)
+      if (org === null) return error(404, 'Not found.')
+      const role = this.roleIn(org, me)
+      return this.#teamFetch({ org, rest, method, url, me, init, role, home: org === this.org })
     }
-    if (method === 'GET' && path === '/api/me') {
-      if (!me) return error(401, 'Sign in.')
-      const role = this.roleIn(this.org, me)
-      return json({
-        data: this.userResource(me),
-        meta: {
-          editor: role === 'owner' || role === 'editor',
-          tenants: this.teamsOf(me),
-          install: this.install,
-        },
-      })
-    }
-    if (method === 'GET' && path === '/api/token') {
-      if (!me) return error(401, 'Sign in.')
-      return json({
-        token: `fake:${me.id}`,
-        expiresAt: new Date(Date.now() + 600_000).toISOString(),
-      })
-    }
-    if (method === 'POST' && path === '/auth/dev') {
-      if (!this.devLogin) return error(404, 'Not found.')
-      const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
-        login?: string
-      }
-      const login = body.login ?? ''
-      let user = this.users.find(u => u.login === login)
-      if (!user) {
-        user = { id: `gh:dev-${login}`, login, name: login, avatarUrl: '' }
-        this.users.push(user)
-      }
-      this.me = user
-      return json({ data: this.userResource(user) })
-    }
-    if (method === 'POST' && path === '/auth/logout') {
+    return this.#rootFetch(`${method} ${path}`, init, me, url.searchParams)
+  }
+
+  /** The routes with no team. */
+  async #rootFetch(
+    route: string,
+    init: RequestInit,
+    me: KbUser | null,
+    params: URLSearchParams,
+  ): Promise<Response> {
+    if (route === 'POST /auth/dev') return this.#devSignIn(init)
+    if (route === 'POST /auth/logout') {
       this.me = null
       return json(null, 204)
     }
-    if (path === '/dovetail/notifications/read-all' && method === 'POST') {
-      if (!me) return error(401, 'Sign in.')
-      return json({ meta: { updated: await this.live.server.markAllRead(me.id) } })
+    if (!USER_ROUTES.has(route)) return error(404, `The fake server has no route ${route}.`)
+    return me ? this.#userRoute(route, me, params) : error(401, 'Sign in.')
+  }
+
+  /** A route of `USER_ROUTES`, for the user. */
+  async #userRoute(route: string, me: KbUser, params: URLSearchParams): Promise<Response> {
+    if (route === 'GET /api/me') return this.#meDocument(me)
+    if (route === 'GET /api/token') return tokenOf(me)
+    if (route === 'GET /dovetail/notifications') return this.#notifications(me, params)
+    return json({ meta: { updated: await this.live.server.markAllRead(me.id) } })
+  }
+
+  /** `GET /api/me`: the user, with the teams and the link that adds a team. */
+  #meDocument(me: KbUser): Response {
+    const role = this.roleIn(this.org, me)
+    return json({
+      data: this.userResource(me),
+      meta: {
+        editor: role === 'owner' || role === 'editor',
+        tenants: this.teamsOf(me),
+        install: this.install,
+      },
+    })
+  }
+
+  /** `POST /auth/dev`: signs in a login. A login that the server does not know is a new user. */
+  #devSignIn(init: RequestInit): Response {
+    if (!this.devLogin) return error(404, 'Not found.')
+    const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+      login?: string
     }
-    if (path === '/dovetail/notifications' && method === 'GET') {
-      if (!me) return error(401, 'Sign in.')
-      const before = url.searchParams.get('before')
-      const page = await this.live.server.notifications.list(me.id, {
-        filter: url.searchParams.get('filter') === 'unread' ? 'unread' : 'all',
-        limit: Number(url.searchParams.get('limit')) || 20,
-        ...(before ? { before } : {}),
-      })
-      const unread = await this.live.server.notifications.unreadCount(me.id)
-      return json({ data: page.data, meta: { next: page.next, unread } })
+    const login = body.login ?? ''
+    let user = this.users.find(u => u.login === login)
+    if (!user) {
+      user = { id: `gh:dev-${login}`, login, name: login, avatarUrl: '' }
+      this.users.push(user)
     }
-    return error(404, `The fake server has no route ${method} ${path}.`)
+    this.me = user
+    return json({ data: this.userResource(user) })
+  }
+
+  /** `GET /dovetail/notifications`: one part of the inbox of the user. */
+  async #notifications(me: KbUser, params: URLSearchParams): Promise<Response> {
+    const before = params.get('before')
+    const page = await this.live.server.notifications.list(me.id, {
+      filter: params.get('filter') === 'unread' ? 'unread' : 'all',
+      limit: Number(params.get('limit')) || 20,
+      ...(before ? { before } : {}),
+    })
+    const unread = await this.live.server.notifications.unreadCount(me.id)
+    return json({ data: page.data, meta: { next: page.next, unread } })
   }
 
   // ---------- teams ----------
@@ -501,82 +622,93 @@ export class FakeBackend {
    * The routes of a team. The configured team has the pages and the records. Another team has no
    * pages and no records. A private team is not there (404) for a person with no role in it.
    */
-  async #teamFetch(
-    org: string,
-    rest: string,
-    method: string,
-    url: URL,
-    me: KbUser | null,
-    init: RequestInit = {},
-  ): Promise<Response> {
-    const role = this.roleIn(org, me)
-    const home = org === this.org
-    const team = this.teams.find(t => t.org === org)
-    if (!home && (!team || (!team.public && role === null))) return error(404, 'Not found.')
+  async #teamFetch(call: TeamCall): Promise<Response> {
+    const { org, rest, method, url, role, home } = call
+    if (!home && !this.#canSee(org, role)) return error(404, 'Not found.')
     const override = home ? this.overrides.get(`${method} ${rest}`) : undefined
-    if (override) return override()
-    if (method === 'GET' && rest === '/index')
-      return json(home ? this.index : { ...EMPTY_INDEX, name: team?.name ?? org })
-    if (method === 'GET' && rest.startsWith('/pages/')) {
-      const html = home ? this.html(decodeURIComponent(rest.slice('/pages/'.length))) : null
-      if (html === null) return error(404, 'Not found.')
-      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    const answer =
+      override?.() ??
+      this.#ownerRoute(call) ??
+      (method === 'GET' ? this.#readRoute(call) : this.#publishRoute(call))
+    return answer ?? error(404, `The fake server has no route ${method} ${url.pathname}.`)
+  }
+
+  /** True when a person with `role` can see a team that is not the configured one. */
+  #canSee(org: string, role: Role | null): boolean {
+    const team = this.teams.find(t => t.org === org)
+    return Boolean(team && (team.public || role !== null))
+  }
+
+  /** The storage and the writes of the livery: owners only (FR-12). Null for another route. */
+  #ownerRoute(call: TeamCall): Response | Promise<Response> | null {
+    const { rest, method } = call
+    if (rest === '/storage' || rest === '/storage/database')
+      return this.#ownerRefusal(call, 'storage') ?? this.#storage(call)
+    if (rest === '/livery/logo' || (rest === '/livery' && method !== 'GET'))
+      return this.#ownerRefusal(call, 'livery') ?? this.#writeLivery(call)
+    return null
+  }
+
+  #ownerRefusal({ me, role, home }: TeamCall, part: string): Response | null {
+    if (!me) return error(401, 'Sign in.')
+    return role === 'owner' && home ? null : error(403, `Only an owner can change the ${part}.`)
+  }
+
+  /** `PUT` and `DELETE` of the livery and of its logo. Null for another method. */
+  #writeLivery({ org, rest, method, init }: TeamCall): Response | Promise<Response> | null {
+    const isLogo = rest === '/livery/logo'
+    if (method === 'PUT') return isLogo ? this.#saveLogo(org, init) : this.#saveLivery(org, init)
+    if (method !== 'DELETE') return null
+    if (!isLogo) this.livery = null
+    // The team livery stays, with no logo (server: `LiveryStore.deleteLogo`).
+    else if (this.livery) this.livery = { ...this.livery, logo: null, logoType: undefined }
+    return json({ data: this.liveryResource(org) })
+  }
+
+  /** The `GET` routes. Null for another route. */
+  #readRoute(call: TeamCall): Response | null {
+    return this.#publicRoute(call) ?? this.#recordRoute(call)
+  }
+
+  /** The reads for each person who can see the team. Null for another route. */
+  #publicRoute({ org, rest, home }: TeamCall): Response | null {
+    if (rest === '/flags') return json({ ...this.flags })
+    if (rest === '/livery') return json({ data: this.liveryResource(org) })
+    if (rest === '/index') {
+      const name = this.teams.find(t => t.org === org)?.name ?? org
+      return json(home ? this.index : { ...EMPTY_INDEX, name })
     }
-    if (method === 'GET' && rest === '/flags') {
-      return json({ ...this.flags })
-    }
-    if (rest === '/storage' || rest === '/storage/database') {
-      // The storage of the team (server: app.ts): owners only.
-      if (!me) return error(401, 'Sign in.')
-      if (role !== 'owner' || !home) return error(403, 'Only an owner can change the storage.')
-      return this.#storage(org, method, rest, init)
-    }
-    if (method === 'GET' && rest === '/livery') return json({ data: this.liveryResource(org) })
-    if (rest === '/livery' || rest === '/livery/logo') {
-      // The writes of the livery: owners only (FR-12).
-      if (!me) return error(401, 'Sign in.')
-      if (role !== 'owner' || !home) return error(403, 'Only an owner can change the livery.')
-      if (method === 'PUT' && rest === '/livery') return this.#saveLivery(org, init)
-      if (method === 'DELETE' && rest === '/livery') {
-        this.livery = null
-        return json({ data: this.liveryResource(org) })
-      }
-      if (method === 'PUT') return this.#saveLogo(org, init)
-      if (method === 'DELETE') {
-        // The team livery stays, with no logo (server: `LiveryStore.deleteLogo`).
-        if (this.livery) this.livery = { ...this.livery, logo: null, logoType: undefined }
-        return json({ data: this.liveryResource(org) })
-      }
-    }
-    // The comments and the notes: for the people of the team.
-    const read = (): Response | null =>
-      !me ? error(401, 'Sign in.') : role === null ? error(403, 'Only the team reads them.') : null
-    if (method === 'GET' && rest === '/threads') {
-      const refused = read()
-      if (refused) return refused
-      if (!home) return json({ data: [], included: [] })
-      return json(this.threadsDocument(url.searchParams.get('page'), url.searchParams.get('state')))
-    }
-    if (method === 'GET' && rest === '/documents') {
-      const refused = read()
-      if (refused) return refused
-      return json(home ? this.documentsDocument() : { data: [], included: [] })
-    }
-    const one = /^\/documents\/([^/]+)$/.exec(rest)
-    if (method === 'GET' && one?.[1]) {
-      const refused = read()
-      if (refused) return refused
-      const note = home ? this.get('document', decodeURIComponent(one[1])) : undefined
-      return note ? json({ data: note, included: this.#usersOf([note]) }) : error(404, 'Not found.')
-    }
-    const publish = /^\/documents\/([^/]+)\/publish$/.exec(rest)
-    if (method === 'POST' && publish?.[1]) {
-      if (!me) return error(401, 'Sign in.')
-      if (role !== 'owner' && role !== 'editor') return error(403, 'Only an editor can publish.')
-      if (!home) return error(404, 'Not found.')
-      return this.#publish(decodeURIComponent(publish[1]))
-    }
-    return error(404, `The fake server has no route ${method} ${url.pathname}.`)
+    if (!rest.startsWith('/pages/')) return null
+    const html = home ? this.html(decodeURIComponent(rest.slice('/pages/'.length))) : null
+    if (html === null) return error(404, 'Not found.')
+    return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+  }
+
+  /** The comments and the notes: for the people of the team. Null for another route. */
+  #recordRoute({ rest, url, me, role, home }: TeamCall): Response | null {
+    const note = /^\/documents\/([^/]+)$/.exec(rest)?.[1]
+    if (rest !== '/threads' && rest !== '/documents' && !note) return null
+    if (!me) return error(401, 'Sign in.')
+    if (role === null) return error(403, 'Only the team reads them.')
+    if (note) return this.#noteDocument(home, note)
+    if (!home) return json({ data: [], included: [] })
+    if (rest === '/documents') return json(this.documentsDocument())
+    return json(this.threadsDocument(url.searchParams.get('page'), url.searchParams.get('state')))
+  }
+
+  /** `GET /documents/<id>`: a note with its owner. */
+  #noteDocument(home: boolean, id: string): Response {
+    const note = home ? this.get('document', decodeURIComponent(id)) : undefined
+    return note ? json({ data: note, included: this.#usersOf([note]) }) : error(404, 'Not found.')
+  }
+
+  /** `POST /documents/<id>/publish`: for an owner or an editor. Null for another route. */
+  #publishRoute({ rest, method, me, role, home }: TeamCall): Response | null {
+    const id = /^\/documents\/([^/]+)\/publish$/.exec(rest)?.[1]
+    if (method !== 'POST' || !id) return null
+    if (!me) return error(401, 'Sign in.')
+    if (role !== 'owner' && role !== 'editor') return error(403, 'Only an editor can publish.')
+    return home ? this.#publish(decodeURIComponent(id)) : error(404, 'Not found.')
   }
 
   // ---------- the storage (ADR-0008) ----------
@@ -587,44 +719,38 @@ export class FakeBackend {
   #moveTimer: ReturnType<typeof setTimeout> | undefined
 
   /** `GET`, `PATCH /storage` and `PUT /storage/database`, as the server answers them. */
-  #storage(org: string, method: string, rest: string, init: RequestInit): Response {
+  #storage({ org, method, rest, init }: TeamCall): Response {
     const { record, database } = this.storage
     if (method === 'GET' && rest === '/storage') return json({ org, record, database })
-    let body: Record<string, unknown> = {}
-    try {
-      body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
-    } catch {
-      body = {}
-    }
-    if (method === 'PATCH' && rest === '/storage') {
-      if (this.storage.fixedRecord)
-        return error(409, 'KB_RECORD sets the record setting of this deploy.')
-      if (body['record'] !== 'postgres' && body['record'] !== 'claude')
-        return error(422, 'record is postgres or claude.')
-      this.storage = { ...this.storage, record: body['record'] }
-      return json({ org, record: body['record'] })
-    }
-    if (method === 'PUT' && rest === '/storage/database') {
-      const provider = body['provider']
-      if (provider === 'neon' || provider === 'supabase')
-        return error(422, 'The Neon and Supabase logins come later. Give a URL.')
-      if (provider !== 'url' && provider !== 'hosted')
-        return error(422, 'provider is url or hosted.')
-      if (this.storage.databases === false)
-        return error(503, 'Set KB_DATABASE_KEY to link a team database.')
-      const url = body['url']
-      if (provider === 'url' && (typeof url !== 'string' || !/^postgres(ql)?:\/\//.test(url)))
-        return error(422, 'The URL is not a Postgres URL.')
-      const state = provider === 'hosted' ? 'unlinking' : 'copying'
-      this.storage = {
-        ...this.storage,
-        database: { provider: 'url', project: '', state, error: '' },
-      }
-      if (this.moveAfter !== null)
-        this.#moveTimer = setTimeout(() => this.finishMove(), this.moveAfter)
-      return json({ org, database: { provider, state } }, 202)
-    }
+    const body = bodyOf(init)
+    if (method === 'PATCH' && rest === '/storage') return this.#setRecord(org, body['record'])
+    if (method === 'PUT' && rest === '/storage/database')
+      return this.#setDatabase(org, body['provider'], body['url'])
     return error(405, 'Not allowed.')
+  }
+
+  /** `PATCH /storage`: where the records go. */
+  #setRecord(org: string, record: unknown): Response {
+    if (this.storage.fixedRecord)
+      return error(409, 'KB_RECORD sets the record setting of this deploy.')
+    if (record !== 'postgres' && record !== 'claude')
+      return error(422, 'record is postgres or claude.')
+    this.storage = { ...this.storage, record }
+    return json({ org, record })
+  }
+
+  /** `PUT /storage/database`: starts the move of the rows to a team database, or back. */
+  #setDatabase(org: string, provider: unknown, url: unknown): Response {
+    const refused = databaseRefusal(provider, url, this.storage.databases)
+    if (refused) return refused
+    const state = provider === 'hosted' ? 'unlinking' : 'copying'
+    this.storage = {
+      ...this.storage,
+      database: { provider: 'url', project: '', state, error: '' },
+    }
+    if (this.moveAfter !== null)
+      this.#moveTimer = setTimeout(() => this.finishMove(), this.moveAfter)
+    return json({ org, database: { provider, state } }, 202)
   }
 
   /** Ends the move of the database: a link is `linked`, a move back has no team database. */
@@ -678,14 +804,7 @@ export class FakeBackend {
       data?: { attributes?: Record<string, unknown> }
     }
     const at = body.data?.attributes ?? {}
-    const text = (key: string) => (typeof at[key] === 'string' ? at[key] : '')
-    const draft = {
-      name: text('name'),
-      mark: text('mark'),
-      accent: text('accent'),
-      accentDark: text('accentDark'),
-      paper: text('paper'),
-    }
+    const draft = draftOf(key => (typeof at[key] === 'string' ? at[key] : ''))
     const issues: Record<string, string> = checkDraft(draft)
     // As the server: no control, zero-width or direction character in the name.
     if (/[\p{Cc}\p{Cf}]/u.test(draft.name))
@@ -713,22 +832,12 @@ export class FakeBackend {
   async #saveLogo(org: string, init: RequestInit): Promise<Response> {
     const bytes = new Uint8Array(await new Response(init.body ?? null).arrayBuffer())
     const type = new Headers(init.headers).get('content-type') ?? ''
-    if (bytes.length > 256 * 1024) return error(413, 'Use a file of 256 KB or less.')
-    const png = [0x89, 0x50, 0x4e, 0x47].every((byte, i) => bytes[i] === byte)
-    const svg = new TextDecoder().decode(bytes)
-    if (!(type === 'image/png' && png) && !(type === 'image/svg+xml' && svg.includes('<svg')))
-      return error(415, 'Use a PNG or an SVG file.')
-    if (type === 'image/svg+xml' && /<script/i.test(svg))
-      return error(422, 'The SVG has a script element. Remove it and upload again.')
+    const refused = logoRefusal(bytes, type)
+    if (refused) return refused
     // A team with no team livery gets one from the effective livery.
     const now = attrs(this.liveryResource(org))
-    const text = (key: string) => String(now[key] ?? '')
     this.livery = {
-      name: text('name'),
-      mark: text('mark'),
-      accent: text('accent'),
-      accentDark: text('accentDark'),
-      paper: text('paper'),
+      ...draftOf(key => String(now[key] ?? '')),
       logo: bytes,
       logoType: type,
     }
@@ -819,26 +928,14 @@ export class FakeBackend {
    */
   seedThread(options: {
     page: string
-    anchor: {
-      section: string | null
-      exact: string
-      prefix?: string
-      suffix?: string
-      pageHash?: string
-    }
+    anchor: SeedAnchor
     author: KbUser
     comments: { author: KbUser; body: string }[]
     state?: 'open' | 'resolved' | 'outdated'
   }): string {
     const id = crypto.randomUUID()
-    const entry = this.index.pages.find(p => p.id === options.page)
-    const anchor: Anchor = {
-      section: options.anchor.section,
-      exact: options.anchor.exact,
-      prefix: options.anchor.prefix ?? '',
-      suffix: options.anchor.suffix ?? '',
-      pageHash: options.anchor.pageHash ?? entry?.sha256 ?? '',
-    }
+    const sha256 = this.index.pages.find(p => p.id === options.page)?.sha256
+    const anchor = fullAnchor(options.anchor, sha256 ?? '')
     const lost = this.isLost(options.page, anchor)
     this.#lost.set(id, lost)
     const thread: Resource = {
@@ -854,21 +951,22 @@ export class FakeBackend {
       relationships: { author: userRef(options.author.id), resolvedBy: { data: null } },
     }
     this.#save(thread, [pageRoom(options.page), kbRoom()])
-    for (const comment of options.comments) {
-      this.#save(
-        {
-          type: 'comment',
-          id: crypto.randomUUID(),
-          attributes: { body: comment.body, createdAt: this.now(), editedAt: null, deleted: false },
-          relationships: {
-            thread: { data: { type: 'comment-thread', id } },
-            author: userRef(comment.author.id),
-          },
-        },
-        [pageRoom(options.page)],
-      )
-    }
+    for (const { author, body } of options.comments)
+      this.#save(this.#newComment(crypto.randomUUID(), id, author, body), [pageRoom(options.page)])
     return id
+  }
+
+  /** The record of a new comment, at the time of the server. */
+  #newComment(id: string, threadId: string, author: KbUser, body: string): Resource {
+    return {
+      type: 'comment',
+      id,
+      attributes: { body, createdAt: this.now(), editedAt: null, deleted: false },
+      relationships: {
+        thread: { data: { type: 'comment-thread', id: threadId } },
+        author: userRef(author.id),
+      },
+    }
   }
 
   /** Puts a note in the server, as if a user had made it. Gives its id. */
@@ -894,7 +992,7 @@ export class FakeBackend {
           status: fields.status ?? 'draft',
           createdAt: time,
           updatedAt: time,
-          publish: { state: 'none', prUrl: null, key: null, hash: null, error: null },
+          publish: { ...NOT_PUBLISHED },
         },
         relationships: { owner: userRef(fields.owner.id) },
       },
@@ -929,6 +1027,10 @@ export class FakeBackend {
     if (op.op === 'delete') return reject(422, 'The knowledge base keeps each record: change it.')
     const data = op.document.data
     if (!data || Array.isArray(data)) return reject(422, 'A write has one record.')
+    return this.#writeRecord(user, room, data)
+  }
+
+  #writeRecord(user: KbUser, room: string, data: Resource): WriteResult {
     switch (data.type) {
       case 'comment-thread':
         return this.#writeThread(user, room, data)
@@ -944,75 +1046,59 @@ export class FakeBackend {
   }
 
   #writeThread(user: KbUser, room: string, data: Resource): WriteResult {
-    const inner = innerRoom(room) ?? ''
-    const page = inner.startsWith('page:') ? inner.slice(5) : null
+    const page = pageOfRoom(room)
     if (!page) return reject(422, 'A thread goes to the room of its page.')
     const old = this.get('comment-thread', data.id)
+    if (!old) return this.#newThread(user, page, data)
+    if (attrs(old)['page'] !== page) return reject(422, 'The thread is on another page.')
     const state = attrs(data)['state']
-    if (old) {
-      if (attrs(old)['page'] !== page) return reject(422, 'The thread is on another page.')
-      const same: WriteResult = {
-        ok: true,
-        document: { data: old, included: this.#usersOf([old]) },
-      }
-      if (state === undefined) return same
-      if (typeof state !== 'string' || !THREAD_STATES.includes(state))
-        return reject(422, 'The state is not known.')
-      const resolved = state === 'resolved'
-      // Only a resolve or a reopen changes the state. A reopen of a thread whose text is gone
-      // gives `outdated`: only the server sets it.
-      if (resolved === (attrs(old)['state'] === 'resolved')) return same
-      const next: Resource = {
-        ...old,
-        attributes: {
-          ...attrs(old),
-          state: resolved ? 'resolved' : this.#lost.get(old.id) ? 'outdated' : 'open',
-          resolvedAt: resolved ? this.now() : null,
-        },
-        relationships: {
-          ...old.relationships,
-          resolvedBy: resolved ? userRef(user.id) : { data: null },
-        },
-      }
-      const author = relId(old, 'author')
-      if (resolved && attrs(old)['state'] !== 'resolved' && author && author !== user.id) {
-        void this.#notify(
-          author,
-          user,
-          'resolved',
-          { type: 'comment-thread', id: old.id },
-          this.#pageAttributes(page),
-        )
-      }
-      return { ok: true, document: this.#save(next, [room, kbRoom()]) }
+    if (state !== undefined && !isThreadState(state)) return reject(422, 'The state is not known.')
+    const resolved = state === 'resolved'
+    // Only a resolve or a reopen changes the state. A reopen of a thread whose text is gone
+    // gives `outdated`: only the server sets it.
+    if (state === undefined || resolved === (attrs(old)['state'] === 'resolved'))
+      return { ok: true, document: { data: old, included: this.#usersOf([old]) } }
+    return this.#setResolved(user, page, old, resolved)
+  }
+
+  /** Resolves or reopens a thread. A resolve tells the author of the thread. */
+  #setResolved(user: KbUser, page: string, old: Resource, resolved: boolean): WriteResult {
+    const open = this.#lost.get(old.id) ? 'outdated' : 'open'
+    const next: Resource = {
+      ...old,
+      attributes: {
+        ...attrs(old),
+        state: resolved ? 'resolved' : open,
+        resolvedAt: resolved ? this.now() : null,
+      },
+      relationships: {
+        ...old.relationships,
+        resolvedBy: resolved ? userRef(user.id) : { data: null },
+      },
     }
+    if (resolved) this.#tellAuthor(old, user, page)
+    return { ok: true, document: this.#save(next, [pageRoom(page), kbRoom()]) }
+  }
+
+  /** Tells the author of a thread that another person resolved it. */
+  #tellAuthor(thread: Resource, actor: KbUser, page: string): void {
+    const author = relId(thread, 'author')
+    if (!author || author === actor.id) return
+    const target = { type: 'comment-thread', id: thread.id }
+    const attributes = this.#pageAttributes(page)
+    void this.#notify(author, { actor, verb: 'resolved', target, attributes })
+  }
+
+  #newThread(user: KbUser, page: string, data: Resource): WriteResult {
     if (attrs(data)['page'] !== page)
       return reject(422, 'The page of a thread is the page of its room.')
-    const anchor = attrs(data)['anchor']
-    if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor))
-      return reject(422, 'A thread needs its anchor.')
-    // The checks of the server (server/src/writes.ts, `checkAnchor`).
-    const { section, exact, prefix, suffix, pageHash } = anchor
-    if (
-      section !== null &&
-      (typeof section !== 'string' || section === '' || section.length > 256)
-    ) {
-      return reject(422, 'The section is the id of a section of the page, or null.')
-    }
-    if (typeof exact !== 'string' || exact === '' || exact.length > MAX_EXACT) {
-      return reject(422, `The exact text has 1 to ${MAX_EXACT} characters.`)
-    }
-    for (const part of [prefix, suffix]) {
-      if (typeof part !== 'string' || part.length > CONTEXT)
-        return reject(422, `The prefix and the suffix have at most ${CONTEXT} characters.`)
-    }
-    if (typeof pageHash !== 'string' || pageHash.length > 128)
-      return reject(422, 'The pageHash is the sha256 of the page.')
+    const problem = anchorProblem(attrs(data)['anchor'])
+    if (problem) return reject(422, problem)
+    const anchor = attrs(data)['anchor'] as unknown as Anchor
     const entry = this.index.pages.find(p => p.id === page)
     if (!entry) return reject(422, `No page ${page} in the index.`)
     // The client made the anchor on another version of the page: the server checks it.
-    const lost =
-      anchor['pageHash'] !== entry.sha256 && this.isLost(page, anchor as unknown as Anchor)
+    const lost = anchor.pageHash !== entry.sha256 && this.isLost(page, anchor)
     this.#lost.set(data.id, lost)
     const next: Resource = {
       type: 'comment-thread',
@@ -1026,7 +1112,7 @@ export class FakeBackend {
       },
       relationships: { author: userRef(user.id), resolvedBy: { data: null } },
     }
-    return { ok: true, document: this.#save(next, [room, kbRoom()]) }
+    return { ok: true, document: this.#save(next, [pageRoom(page), kbRoom()]) }
   }
 
   #writeComment(user: KbUser, room: string, data: Resource): WriteResult {
@@ -1036,86 +1122,64 @@ export class FakeBackend {
     if (room !== pageRoom(String(attrs(thread)['page'])))
       return reject(422, 'The thread is on another page.')
     const old = this.get('comment', data.id)
+    if (old) return this.#changeComment(user, room, old, attrs(data))
     const body = attrs(data)['body']
-    if (old) {
-      if (relId(old, 'author') !== user.id)
-        return reject(403, 'Only the author can change a comment.')
-      if (attrs(data)['deleted'] === true) {
-        const next = { ...old, attributes: { ...attrs(old), body: '', deleted: true } }
-        return { ok: true, document: this.#save(next, [room]) }
-      }
-      if (attrs(old)['deleted'] === true) return reject(422, 'The comment is deleted.')
-      if (typeof body !== 'string' || !body.trim() || characters(body) > MAX_BODY) {
-        return reject(422, 'A comment has 1 to 10000 characters.')
-      }
-      const next = { ...old, attributes: { ...attrs(old), body, editedAt: this.now() } }
+    if (!isBody(body)) return reject(422, 'A comment has 1 to 10000 characters.')
+    const earlier = this.all('comment').filter(c => relId(c, 'thread') === thread.id)
+    const document = this.#save(this.#newComment(data.id, thread.id, user, body), [room])
+    this.#tellReaders(thread, earlier, user, body)
+    return { ok: true, document }
+  }
+
+  /** Tells the readers of a thread, but not its writer, about a new comment. */
+  #tellReaders(thread: Resource, earlier: Resource[], actor: KbUser, body: string): void {
+    const verb = earlier.length === 0 ? 'commented' : 'replied'
+    const target = { type: 'comment-thread', id: thread.id }
+    const attributes = this.#pageAttributes(String(attrs(thread)['page']), body)
+    for (const id of this.#readersOf(thread, earlier))
+      if (id !== actor.id) void this.#notify(id, { actor, verb, target, attributes })
+  }
+
+  /** An edit or a soft delete of a comment, by its author. */
+  #changeComment(user: KbUser, room: string, old: Resource, change: JsonObject): WriteResult {
+    if (relId(old, 'author') !== user.id)
+      return reject(403, 'Only the author can change a comment.')
+    if (change['deleted'] === true) {
+      const next = { ...old, attributes: { ...attrs(old), body: '', deleted: true } }
       return { ok: true, document: this.#save(next, [room]) }
     }
-    if (typeof body !== 'string' || !body.trim() || characters(body) > MAX_BODY) {
-      return reject(422, 'A comment has 1 to 10000 characters.')
-    }
-    const earlier = this.all('comment').filter(c => relId(c, 'thread') === thread.id)
-    const next: Resource = {
-      type: 'comment',
-      id: data.id,
-      attributes: { body, createdAt: this.now(), editedAt: null, deleted: false },
-      relationships: {
-        thread: { data: { type: 'comment-thread', id: thread.id } },
-        author: userRef(user.id),
-      },
-    }
-    const document = this.#save(next, [room])
-    const target = { type: 'comment-thread', id: thread.id }
-    if (earlier.length === 0) {
-      // A new thread: the owner of the page.
-      const owner = this.index.pages.find(p => p.id === attrs(thread)['page'])?.owner ?? ''
-      const login = PEOPLE[owner]
-      const to = this.users.find(u => u.login === login)
-      if (to && to.id !== user.id)
-        void this.#notify(
-          to.id,
-          user,
-          'commented',
-          target,
-          this.#pageAttributes(String(attrs(thread)['page']), body),
-        )
-    } else {
-      const authors = new Set(
-        earlier.map(c => relId(c, 'author')).filter(id => id && id !== user.id),
-      )
-      const attributes = this.#pageAttributes(String(attrs(thread)['page']), body)
-      for (const id of authors) if (id) void this.#notify(id, user, 'replied', target, attributes)
-    }
-    return { ok: true, document }
+    if (attrs(old)['deleted'] === true) return reject(422, 'The comment is deleted.')
+    const body = change['body']
+    if (!isBody(body)) return reject(422, 'A comment has 1 to 10000 characters.')
+    const next = { ...old, attributes: { ...attrs(old), body, editedAt: this.now() } }
+    return { ok: true, document: this.#save(next, [room]) }
+  }
+
+  /** Who gets a new comment: the authors before it, or the owner of the page for a new thread. */
+  #readersOf(thread: Resource, earlier: Resource[]): Set<string> {
+    if (earlier.length > 0)
+      return new Set(earlier.flatMap(comment => relId(comment, 'author') || []))
+    const owner = this.index.pages.find(p => p.id === attrs(thread)['page'])?.owner ?? ''
+    const login = PEOPLE[owner]
+    const to = this.users.find(u => u.login === login)
+    return new Set(to ? [to.id] : [])
   }
 
   #writeDocument(user: KbUser, room: string, data: Resource): WriteResult {
     if (room !== docRoom(data.id)) return reject(422, 'A note goes to its own room.')
     const fields = attrs(data)
-    const title = fields['title']
-    if (typeof title !== 'string' || !title.trim() || characters(title) > MAX_TITLE) {
-      return reject(422, 'A title has 1 to 200 characters.')
-    }
-    const status = fields['status']
-    if (typeof status !== 'string' || !STATUSES.includes(status))
-      return reject(422, 'The status is not known.')
+    const problem = noteProblem(fields)
+    if (problem) return reject(422, problem)
     const old = this.get('document', data.id)
     const time = this.now()
     const next: Resource = {
       type: 'document',
       id: data.id,
       attributes: {
-        title,
-        kind: 'note',
-        project: typeof fields['project'] === 'string' ? fields['project'] : 'workbench',
-        group: typeof fields['group'] === 'string' ? fields['group'] : '',
-        parent: typeof fields['parent'] === 'string' ? fields['parent'] : null,
-        status,
-        createdAt: old ? (attrs(old)['createdAt'] ?? time) : time,
+        ...noteAttributes(fields),
+        createdAt: attrs(old)['createdAt'] ?? time,
         updatedAt: time,
-        publish: old
-          ? (attrs(old)['publish'] ?? null)
-          : { state: 'none', prUrl: null, key: null, hash: null, error: null },
+        publish: old ? (attrs(old)['publish'] ?? null) : { ...NOT_PUBLISHED },
       },
       relationships: { owner: old?.relationships?.['owner'] ?? userRef(user.id) },
     }
@@ -1123,17 +1187,14 @@ export class FakeBackend {
   }
 
   #writeEvent(user: KbUser, room: string, data: Resource): WriteResult {
-    const documentId = attrs(data)['document']
-    const kind = attrs(data)['kind']
-    if (typeof documentId !== 'string' || room !== docRoom(documentId)) {
+    const { document: documentId, kind } = attrs(data)
+    if (typeof documentId !== 'string' || room !== docRoom(documentId))
       return reject(422, 'A comment event goes to the room of its note.')
-    }
-    if (kind !== 'commented' && kind !== 'replied' && kind !== 'resolved') {
-      return reject(422, 'The kind of the event is not known.')
-    }
+    if (!isEventKind(kind)) return reject(422, 'The kind of the event is not known.')
     const note = this.get('document', documentId)
     if (!note) return reject(422, 'The note is not there.')
-    const earlier = this.all('comment-event').filter(e => attrs(e)['document'] === documentId)
+    const readers = this.#eventReaders(note)
+    readers.delete(user.id)
     // The fake keeps the author of an event in `meta`, for the next notifications.
     const next: Resource = {
       type: 'comment-event',
@@ -1142,32 +1203,26 @@ export class FakeBackend {
       meta: { author: user.id },
     }
     this.records.set(key(next), next)
-    const to = new Set<string>()
-    const owner = relId(note, 'owner')
-    if (owner) to.add(owner)
-    for (const event of earlier) {
-      const author = event.meta?.['author']
-      if (typeof author === 'string') to.add(author)
-    }
-    to.delete(user.id)
-    const attributes: JsonObject = {
-      title: String(attrs(note)['title'] ?? ''),
-      threadId: String(attrs(data)['threadId'] ?? ''),
-      commentId: String(attrs(data)['commentId'] ?? ''),
-    }
-    for (const id of to)
-      void this.#notify(id, user, kind, { type: 'document', id: documentId }, attributes)
+    const attributes = eventAttributes(note, next)
+    const target = { type: 'document', id: documentId }
+    for (const id of readers) void this.#notify(id, { actor: user, verb: kind, target, attributes })
     return { ok: true, document: { data: next } }
   }
 
+  /** Who gets a comment on a note: its owner, and the author of each event before. */
+  #eventReaders(note: Resource): Set<string> {
+    const readers = new Set<string>()
+    const owner = relId(note, 'owner')
+    if (owner) readers.add(owner)
+    for (const event of this.all('comment-event')) {
+      const author = event.meta?.['author']
+      if (attrs(event)['document'] === note.id && typeof author === 'string') readers.add(author)
+    }
+    return readers
+  }
+
   /** A notification, with the attributes that the server gives (server/src/writes.ts). */
-  #notify(
-    to: string,
-    actor: KbUser,
-    verb: string,
-    target: ResourceIdentifier,
-    attributes: JsonObject = {},
-  ) {
+  #notify(to: string, { actor, verb, target, attributes }: Notice) {
     return this.live.server.notify(to, {
       verb,
       actor: { type: 'user', id: actor.id },
@@ -1181,8 +1236,7 @@ export class FakeBackend {
     const title = this.index.pages.find(p => p.id === pageId)?.title ?? pageId
     const attributes: JsonObject = { page: pageId, title }
     if (body !== undefined)
-      attributes['excerpt'] =
-        characters(body) > 140 ? `${[...body].slice(0, 139).join('')}…` : body
+      attributes['excerpt'] = characters(body) > 140 ? `${[...body].slice(0, 139).join('')}…` : body
     return attributes
   }
 
