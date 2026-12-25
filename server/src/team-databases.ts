@@ -42,6 +42,8 @@ const USER_KEYS = [
 export const TEAM_POOL_MAX = 2
 /** A pool with no use for this time closes. */
 export const TEAM_IDLE_MS = 5 * 60_000
+/** The time that the old team database has to answer before a move out of it. */
+export const LEAVE_CHECK_MS = 10_000
 
 export type LinkState = 'copying' | 'linked' | 'unlinking' | 'failed'
 
@@ -153,6 +155,23 @@ async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Prom
   })
 }
 
+/** Refuses when a database does not answer, or when it does not let the rows of a tenant go. */
+async function canLeave(db: Db): Promise<void> {
+  await db.transaction(async tx => {
+    for (const { name } of CHILDREN_FIRST) await tx.query(`delete from ${name} where false`)
+    await tx.query('delete from tenants where false')
+  })
+}
+
+/** Rejects when the work takes more than `ms`. */
+async function within(ms: number, work: Promise<void>): Promise<void> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer in ${ms} ms.`)), ms)
+  })
+  await Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+
 /** True when the shared database still has a row of the tenant in a table that moves. */
 async function hasRows(db: Db, tenantId: string): Promise<boolean> {
   const checks = TABLES.map(t => `exists (select 1 from ${t.name} where tenant_id = $1)`)
@@ -221,6 +240,27 @@ export class TeamDatabases {
       throw new LinkError(422, 'Lumberyard cannot connect to this database.')
     } finally {
       await probe.close().catch(() => {})
+    }
+  }
+
+  /**
+   * Checks that the rows of a tenant can leave its team database, before a move to the database
+   * of `url` (null: the hosted one). Throws a LinkError when they cannot: the link then stays.
+   */
+  async checkLeave(tenantId: string, url: string | null): Promise<void> {
+    const old = await (url === null ? this.#link(tenantId) : this.#otherLink(tenantId, url))
+    if (!old || old.state === 'failed') return
+    const probe = this.#connect(old.url)
+    try {
+      await within(LEAVE_CHECK_MS, canLeave(probe))
+    } catch {
+      throw new LinkError(
+        409,
+        'The data of the team cannot leave its database of now: this database does not answer, or it refuses the change. The team stays on it.',
+      )
+    } finally {
+      // With no wait: a database that does not answer can also hold the close.
+      void probe.close().catch(() => {})
     }
   }
 
@@ -337,7 +377,19 @@ export class TeamDatabases {
     if (!this.#o.key)
       throw new LinkError(503, 'KB_DATABASE_KEY is not set: a team database is linked.')
     const { url_sealed: sealed, ...info } = row
-    return { ...info, url: openSealed(this.#o.key, sealed) }
+    return { ...info, url: this.#open(this.#o.key, sealed) }
+  }
+
+  /** The URL of a seal. Another KB_DATABASE_KEY does not open it. */
+  #open(key: string, sealed: string): string {
+    try {
+      return openSealed(key, sealed)
+    } catch {
+      throw new LinkError(
+        409,
+        'KB_DATABASE_KEY changed, so the server cannot open the team database. Link it again.',
+      )
+    }
   }
 
   async #setState(tenantId: string, state: LinkState, error = ''): Promise<void> {

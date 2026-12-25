@@ -352,8 +352,9 @@ const storageRoutes: Routes = (api, requests, options) => {
     if (problem) return fail(c, 422, 'Not valid', problem)
     if (!databases.enabled)
       return fail(c, 503, 'Not available', 'Set KB_DATABASE_KEY to link a team database.')
-    const refused =
-      provider === 'hosted' ? unlink(options, tenant) : await link(c, options, tenant, url)
+    const refused = await (provider === 'hosted'
+      ? unlink(c, options, tenant)
+      : link(c, options, tenant, url))
     if (refused) return refused
     log(`The database of ${tenant.slug} moves to ${provider}, by ${loginOf(found.user)}.`)
     const state = provider === 'hosted' ? 'unlinking' : 'copying'
@@ -382,13 +383,30 @@ function move(
   background(run().catch(onError))
 }
 
-function unlink(options: TenantApiOptions, tenant: Tenant): null {
-  const { databases } = options
-  move(options, tenant.slug, onState => databases.unlink(tenant.id, onState))
-  return null
+/** The answer when a check refuses the move of a database, or null. */
+async function refusalOf(c: Context, check: () => Promise<void>): Promise<Response | null> {
+  try {
+    await check()
+    return null
+  } catch (error) {
+    if (error instanceof LinkError) return fail(c, error.status, 'Cannot link', error.message)
+    throw error
+  }
 }
 
-/** Checks the database of a URL and starts the link. Gives an answer when the server refuses it. */
+/** Checks the team database and starts the move back. Gives an answer when the server refuses it. */
+async function unlink(
+  c: Context,
+  options: TenantApiOptions,
+  tenant: Tenant,
+): Promise<Response | null> {
+  const { databases } = options
+  const refused = await refusalOf(c, () => databases.checkLeave(tenant.id, null))
+  if (!refused) move(options, tenant.slug, onState => databases.unlink(tenant.id, onState))
+  return refused
+}
+
+/** Checks the database of a URL and the old one, and starts the link. Gives an answer when the server refuses it. */
 async function link(
   c: Context,
   options: TenantApiOptions,
@@ -399,12 +417,10 @@ async function link(
   if (tenant.kind === 'configured')
     return fail(c, 409, 'Cannot link', 'The configured tenant uses DATABASE_URL.')
   const { databases } = options
-  try {
+  const refused = await refusalOf(c, async () => {
     await databases.check(url)
-  } catch (error) {
-    if (error instanceof LinkError) return fail(c, error.status, 'Cannot link', error.message)
-    throw error
-  }
-  move(options, tenant.slug, onState => databases.link(tenant, url, { onState }))
-  return null
+    await databases.checkLeave(tenant.id, url)
+  })
+  if (!refused) move(options, tenant.slug, onState => databases.link(tenant, url, { onState }))
+  return refused
 }

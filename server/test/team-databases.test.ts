@@ -8,7 +8,7 @@ import type { Kb } from '../src/app.ts'
 import { pgliteDb, migrate, tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
 import { checkDatabaseUrl, openSealed, seal } from '../src/seal.ts'
-import { LinkError, TeamDatabases } from '../src/team-databases.ts'
+import { LEAVE_CHECK_MS, LinkError, TeamDatabases } from '../src/team-databases.ts'
 import type { Tenant } from '../src/tenants.ts'
 import { TenantStore } from '../src/tenants.ts'
 import type { KbUser, Thread } from '../src/types.ts'
@@ -51,6 +51,13 @@ function threadRow(authorId = ANA.id): Thread {
 const kept = (db: Db): Db => ({
   query: (sql, params) => db.query(sql, params),
   transaction: work => db.transaction(work),
+  close: async () => {},
+})
+
+/** A database that gives this error, or the answer of `query`, for each query. */
+const broken = (query: () => Promise<never>): Db => ({
+  query,
+  transaction: async work => work(broken(query)),
   close: async () => {},
 })
 
@@ -384,6 +391,80 @@ describe('the move of a tenant', () => {
     assert.deepEqual(events, ['saved', 'told', 'out of team', 'saved'])
   })
 
+  it('refuses a move out of a database that is gone, and not a move that leaves no rows', async () => {
+    const NEXT = 'postgres://acme:pw@db2.acme.example/kb'
+    const gone = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => broken(() => Promise.reject(new Error('secret host'))),
+      onError: () => {},
+    })
+    const refused = (e: unknown) =>
+      e instanceof LinkError && e.status === 409 && !e.message.includes('secret')
+    await gone.checkLeave(acme.id, NEXT)
+    await gone.checkLeave(acme.id, null)
+    await databases.link(acme, TEAM_URL)
+    await databases.checkLeave(acme.id, NEXT)
+    await databases.checkLeave(acme.id, null)
+    await assert.rejects(gone.checkLeave(acme.id, NEXT), refused)
+    await assert.rejects(gone.checkLeave(acme.id, null), refused)
+    await gone.checkLeave(acme.id, 'postgres://acme:new@db.acme.example:5432/kb')
+    await shared.query(`update tenant_databases set state = 'failed'`)
+    await gone.checkLeave(acme.id, null)
+  })
+
+  it('refuses a move out of a database that takes no change', async () => {
+    await databases.link(acme, TEAM_URL)
+    const readOnly: Db = {
+      ...kept(team),
+      transaction: work =>
+        team.transaction(async tx => {
+          await tx.query('set transaction read only')
+          return work(tx)
+        }),
+    }
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => readOnly,
+      onError: () => {},
+    })
+    await assert.rejects(all.checkLeave(acme.id, null), /does not answer, or it refuses/)
+  })
+
+  it('does not wait more than 10 seconds for a database that gives no answer', async t => {
+    await databases.link(acme, TEAM_URL)
+    let asked = () => {}
+    const started = new Promise<void>(resolve => (asked = resolve))
+    const silent = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () =>
+        broken(() => {
+          asked()
+          return new Promise(() => {})
+        }),
+      onError: () => {},
+    })
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const check = silent.checkLeave(acme.id, null)
+    await started
+    t.mock.timers.tick(LEAVE_CHECK_MS)
+    await assert.rejects(check, /does not answer/)
+  })
+
+  it('says it when another KB_DATABASE_KEY sealed the link', async () => {
+    await databases.link(acme, TEAM_URL)
+    const other = new TeamDatabases({
+      db: shared,
+      key: 'another-key-with-more-than-32-characters!!',
+      connect: () => kept(team),
+      onError: () => {},
+    })
+    await assert.rejects(other.checkLeave(acme.id, null), /KB_DATABASE_KEY changed/)
+    await other.checkLeave(acme.id, 'postgres://acme:pw@db2.acme.example/kb')
+  })
+
   it('keeps all rows in the shared database when the team database refuses them', async () => {
     const broken: Db = {
       query: async () => ({ rows: [] }),
@@ -534,7 +615,7 @@ describe('the storage routes of an owner', () => {
 
   async function start(
     env: Record<string, string> = { KB_DATABASE_KEY: KEY },
-    connect: () => Db = () => kept(team),
+    connect: (url: string) => Db = () => kept(team),
     shared = db,
   ) {
     team = await pgliteDb()
@@ -579,6 +660,24 @@ describe('the storage routes of an owner', () => {
       await new Promise(r => setTimeout(r, 10))
     assert.equal((await state()).database?.state, end)
   }
+
+  it('answers 409 when the old team database is gone, and the link stays', async () => {
+    let gone = false
+    const down = broken(() => Promise.reject(new Error('getaddrinfo ENOTFOUND')))
+    await start(undefined, url => (gone && url === TEAM_URL ? down : kept(team)))
+    assert.equal((await put(CY, { provider: 'url', url: TEAM_URL })).status, 202)
+    await until('linked')
+    gone = true
+    const next = 'postgres://acme:pw@db2.acme.example/kb'
+    for (const body of [{ provider: 'url', url: next }, { provider: 'hosted' }]) {
+      const answer = await put(CY, body)
+      assert.equal(answer.status, 409, body.provider)
+      const { errors } = (await answer.json()) as { errors: { title: string; detail: string }[] }
+      assert.equal(errors[0]?.title, 'Cannot link')
+      assert.match(errors[0]?.detail ?? '', /does not answer, or it refuses the change/)
+      assert.equal((await state()).database?.state, 'linked')
+    }
+  })
 
   it('makes no context that writes to a database that the tenant leaves', async () => {
     const seen: string[] = []
