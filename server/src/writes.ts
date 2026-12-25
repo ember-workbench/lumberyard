@@ -202,6 +202,8 @@ function withState(stored: Thread, state: ThreadState, actor: KbUser, now: () =>
 const checkBody = (attrs: JsonObject) =>
   checkText(attrs['body'], '/data/attributes/body', 10_000, 'body')
 
+const deletedComment = () => invalid('/data/attributes/body', 'A deleted comment cannot change.')
+
 /** Checks `deleted`, and refuses a write that brings back or changes a deleted comment. */
 function checkDeleted(stored: Comment, attrs: JsonObject): void {
   if ('deleted' in attrs && typeof attrs['deleted'] !== 'boolean')
@@ -209,8 +211,7 @@ function checkDeleted(stored: Comment, attrs: JsonObject): void {
   if (!stored.deleted) return
   if (attrs['deleted'] === false)
     throw invalid('/data/attributes/deleted', 'A deleted comment stays deleted.')
-  if ('body' in attrs && attrs['body'] !== '')
-    throw invalid('/data/attributes/body', 'A deleted comment cannot change.')
+  if ('body' in attrs && attrs['body'] !== '') throw deletedComment()
 }
 
 /** The refusal of a delete of a record that is not a comment. */
@@ -458,7 +459,7 @@ export class Writes {
       return commentDocument(this.#repos, stored)
     if (stored.authorId !== actor.id) throw forbidden('Only the author can change a comment.')
     const next: Comment = { ...stored, body: checkBody(attrs), editedAt: this.#now() }
-    await this.#repos.updateComment(next)
+    if (!(await this.#repos.updateComment(next))) throw deletedComment()
     return commentDocument(this.#repos, next)
   }
 
@@ -466,7 +467,7 @@ export class Writes {
   async #softDelete(actor: KbUser, stored: Comment): Promise<JsonApiDocument> {
     if (stored.authorId !== actor.id) throw forbidden('Only the author can delete a comment.')
     const next: Comment = { ...stored, body: '', deleted: true }
-    await this.#repos.updateComment(next)
+    if (!(await this.#repos.updateComment(next))) throw notFound(`No comment ${stored.id}.`)
     return commentDocument(this.#repos, next)
   }
 

@@ -500,6 +500,37 @@ describe('comment', () => {
     )
   })
 
+  it('stays deleted when an edit read it before the delete', async () => {
+    const threadId = await thread()
+    const id = await comment(threadId)
+    const read = w.repos.comment.bind(w.repos)
+    // The author deletes the comment in another window, after the read of the edit.
+    w.repos.comment = async asked => {
+      const found = await read(asked)
+      w.repos.comment = read
+      okData(await w.write(ANA, room, commentOp(id, threadId, { deleted: true })))
+      return found
+    }
+    const edit = await w.write(ANA, room, commentOp(id, threadId, { body: 'Changed' }))
+    assert.equal(rejected(edit).status, 422)
+    assert.equal(rejected(edit).pointer, '/data/attributes/body')
+    const stored = await read(id)
+    assert.deepEqual([stored?.deleted, stored?.body], [true, ''])
+  })
+
+  it('is not deleted when its row is not there any more', async () => {
+    const threadId = await thread()
+    const id = await comment(threadId)
+    const read = w.repos.comment.bind(w.repos)
+    w.repos.comment = async asked => {
+      const found = await read(asked)
+      await w.db.query('delete from comments where id = $1', [asked])
+      return found
+    }
+    const gone = await w.write(ANA, room, commentOp(id, threadId, { deleted: true }))
+    assert.equal(rejected(gone).status, 404)
+  })
+
   it('starts not deleted', async () => {
     const threadId = await thread()
     const result = await w.write(

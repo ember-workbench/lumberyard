@@ -277,11 +277,17 @@ export class Repos {
     )
   }
 
-  async updateComment(c: Comment): Promise<void> {
-    await this.db.query(
-      'update comments set body = $2, deleted = $3, edited_at = $4 where id = $1',
+  /**
+   * Saves the text and the delete of a comment. False when the comment is deleted now and the
+   * change does not delete it (a deleted comment stays deleted), or when it is not there.
+   */
+  async updateComment(c: Comment): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `update comments set body = $2, deleted = $3, edited_at = $4
+       where id = $1 and (not deleted or $3) returning id`,
       [c.id, c.body, c.deleted, c.editedAt],
     )
+    return rows.length > 0
   }
 
   // ---- documents ----
