@@ -72,11 +72,32 @@ it('the release is KB_RELEASE, else the git sha of the build, else none', () => 
   )
 })
 
+it('the demo has the hash routes at its path, and a test has its own root element', () => {
+  for (const name of NAMES) delete process.env[name]
+  const { rootURL, locationType, kb } = environment('production')
+  assert.deepEqual([rootURL, locationType, kb.devLogin], ['/', 'history', false])
+  assert.equal(environment('development').kb.devLogin, true)
+  const test = environment('test')
+  assert.deepEqual([test.rootURL, test.locationType, test.kb.devLogin], ['/', 'none', true])
+  assert.deepEqual(test.APP, {
+    LOG_ACTIVE_GENERATION: false,
+    LOG_VIEW_LOOKUPS: false,
+    rootElement: '#ember-testing',
+    autoboot: false,
+  })
+  process.env.LUMBERYARD_DEMO = '1'
+  const demo = environment('production')
+  assert.deepEqual([demo.rootURL, demo.locationType], ['/lumberyard/demo/', 'hash'])
+  assert.deepEqual(demo.APP, {})
+})
+
 it('refuses a KB_RUM_ENDPOINT that is not a plain http or https URL: it goes in the public bundle', () => {
   for (const bad of [
     'otel.example',
     'ftp://otel.example',
     'https://user:pass@otel.example',
+    'https://user@otel.example',
+    'https://:pass@otel.example',
     'https://otel.example/?api_key=x',
     'https://otel.example/#x',
   ])

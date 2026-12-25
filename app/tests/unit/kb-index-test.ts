@@ -42,6 +42,30 @@ module('Unit | kb-index', function () {
     )
   })
 
+  test('a group shows each page of its project one time, and no other page', function (assert) {
+    const index = fixtureIndex()
+    const [millwork] = index.projects
+    const codegen = index.pages.find(p => p.id === CODEGEN)
+    if (!millwork || !codegen) throw new Error('The fixture has no Millwork.')
+    codegen.parent = CODEGEN
+    millwork.groups = [
+      { id: 'a', title: 'First', summary: 'S', pages: [CODEGEN, 'gone/prd/x', OFFLINE, CODEGEN] },
+      { id: 'b', title: 'Second', summary: '', pages: [CODEGEN] },
+    ]
+    const extra = { ...codegen, id: 'millwork/prd/extra', parent: 'dovetail/prd/none' }
+    index.pages.push(extra)
+    const tree = buildTree(index)[0]
+    assert.deepEqual(
+      tree?.groups.map(g => [g.id, g.title, g.summary, g.pages.map(n => n.page.id)]),
+      [
+        ['a', 'First', 'S', [CODEGEN]],
+        [OTHER_GROUP, 'Other pages', '', ['millwork/prd/extra']],
+      ],
+      'a page that is its own parent is a root; the empty group does not show',
+    )
+    assert.strictEqual(tree?.count, 3)
+  })
+
   test('the search has a document for each page and each section', function (assert) {
     const docs = searchDocs(fixtureIndex())
     const queue = docs.find(doc => doc.id === `${OFFLINE}#queue`)
@@ -76,5 +100,43 @@ module('Unit | kb-index', function () {
     )
     assert.strictEqual(pageIdAt(index, 'https://other.example/'), null, 'another site')
     assert.strictEqual(pageIdAt(index, '/api/pages/nope/adr/1'), null, 'no such page')
+  })
+
+  test('a link that is not a URL, or has a bad escape, does not stop the search', function (assert) {
+    const index = fixtureIndex()
+    assert.strictEqual(pageIdAt(index, 'http://'), null)
+    assert.strictEqual(pageIdAt(index, '/docs/%E0%A4%A/index.html'), null)
+    const [first] = index.pages
+    if (first) first.url = 'http://['
+    assert.strictEqual(
+      pageIdAt(index, 'https://example.com/dovetail/docs/prd/2026-10-01-offline-sync/'),
+      OFFLINE,
+      'a page with a bad URL is left out',
+    )
+  })
+
+  test('a key that two projects have goes to the project of the page of the link', function (assert) {
+    const index = fixtureIndex()
+    const offline = index.pages.find(p => p.id === OFFLINE)
+    const codegen = index.pages.find(p => p.id === CODEGEN)
+    if (!offline || !codegen) throw new Error('The fixture has no page.')
+    offline.key = codegen.key
+    const link = `/x/${codegen.key}/index.html`
+    assert.strictEqual(pageIdAt(index, link, OFFLINE), OFFLINE)
+    assert.strictEqual(pageIdAt(index, link, ONE_CONTRACT), CODEGEN)
+    assert.strictEqual(pageIdAt(index, link), CODEGEN, 'with no page, the first one')
+    assert.strictEqual(pageIdAt(index, `/${codegen.key}`), CODEGEN)
+    assert.strictEqual(pageIdAt(index, `/api/orgs/acme/pages/${OFFLINE}`), OFFLINE)
+  })
+
+  test('the public URL of a page with a space or an accent in its folder is found', function (assert) {
+    const index = fixtureIndex()
+    const page = index.pages.find(p => p.id === OFFLINE)
+    if (page) page.url = 'https://example.com/docs/Écrire hors ligne/index.html'
+    for (const link of [
+      'https://example.com/docs/Écrire hors ligne/',
+      'https://example.com/docs/%C3%89crire%20hors%20ligne/index.html#queue',
+    ])
+      assert.strictEqual(pageIdAt(index, link), OFFLINE, link)
   })
 })

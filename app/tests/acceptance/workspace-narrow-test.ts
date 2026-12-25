@@ -125,6 +125,20 @@ module('Acceptance | workspace, narrow', function (hooks) {
     )
   })
 
+  test('the drawer of the inspector closes when the user leaves the page', async function (assert) {
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+    await width('320px')
+    const shell = new WorkspaceHarness(ember())
+    await new PageToolbarHarness(ember()).toggleInspector()
+    await shell.drawer.should.equal('inspector')
+    await settled()
+    // The Back button of the browser: a change of route with no click in the app.
+    await visit('/ember-workbench')
+    await shell.drawer.should.equal(null)
+    await settled()
+    assert.strictEqual(find('[inert]'), null, 'nothing is inert on the next screen')
+  })
+
   test('a link of the drawer closes it, and the backdrop closes it', async function (assert) {
     await visit('/ember-workbench')
     await width('320px')
