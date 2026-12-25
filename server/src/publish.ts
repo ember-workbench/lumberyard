@@ -333,6 +333,6 @@ export class Publisher {
           error: `The pull request ${pr.url} was closed with no merge.`,
         }
     const baseHash = pr.merged ? note.publish.hash : note.baseHash
-    if (await this.#o.repos.settlePull(note.id, publish, baseHash)) await this.#announce(note.id)
+    if (await this.#o.repos.settlePull(note, publish, baseHash)) await this.#announce(note.id)
   }
 }

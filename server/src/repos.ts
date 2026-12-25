@@ -367,14 +367,20 @@ export class Repos {
   }
 
   /**
-   * Sets the end state of the pull request of a note that is `open` now. False when the state is
-   * not `open` any more (a new publish started), so that publish keeps its state.
+   * Sets the end state of the pull request of a note. `read` is the note as the server read it
+   * before it asked GitHub. False when the note is not `open` any more, or when it has another
+   * pull request or another page than `read` (a new publish), so that publish keeps its state.
    */
-  async settlePull(id: string, publish: PublishState, baseHash: string | null): Promise<boolean> {
+  async settlePull(
+    read: KbDocument,
+    publish: PublishState,
+    baseHash: string | null,
+  ): Promise<boolean> {
     const { rows } = await this.db.query(
       `update documents set publish = $2::jsonb, base_hash = $3
-       where id = $1 and publish->>'state' = 'open' returning id`,
-      [id, JSON.stringify(publish), baseHash],
+       where id = $1 and publish->>'state' = 'open' and pr_number = $4
+         and publish->>'hash' is not distinct from $5 returning id`,
+      [read.id, JSON.stringify(publish), baseHash, read.prNumber, read.publish.hash],
     )
     return rows.length > 0
   }

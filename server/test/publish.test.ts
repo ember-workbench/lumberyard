@@ -452,6 +452,8 @@ describe('the state of the pull request', () => {
 
   it('does not change a publish that started after the pull request was open', async () => {
     const { id } = await note()
+    const read = await w.repos.document(id)
+    assert.ok(read)
     await w.repos.updatePublish(id, {
       publish: { state: 'pending', prUrl: null, key: null, hash: null, error: null },
       prRepo: MILLWORK,
@@ -459,8 +461,51 @@ describe('the state of the pull request', () => {
       prBranch: 'kb/x',
       baseHash: null,
     })
-    assert.equal(await w.repos.settlePull(id, { ...NO_PUBLISH, state: 'merged' }, null), false)
+    const copy = { ...read, prNumber: 1 }
+    assert.equal(await w.repos.settlePull(copy, { ...NO_PUBLISH, state: 'merged' }, null), false)
     assert.equal((await w.repos.document(id))?.publish.state, 'pending')
+  })
+})
+
+describe('a publish at the same time as another one', () => {
+  /** A check of the pull requests that read its notes before, and ends now. */
+  async function checkWith(notes: KbDocument[]): Promise<void> {
+    const read = w.repos.documents.bind(w.repos)
+    w.repos.documents = async () => notes
+    await publisher.checkPulls()
+    w.repos.documents = read
+  }
+
+  it('does not get the end of its old pull request', async () => {
+    const { id, add } = await note()
+    await add('paragraph', 'Text.')
+    const first = await publish(id)
+    gh.merge(MILLWORK, 1)
+    await add('paragraph', 'More text.')
+    assert.equal((await publish(id)).prNumber, 2)
+    await checkWith([first])
+    const now = await w.repos.document(id)
+    assert.deepEqual([now?.publish.state, now?.prNumber], ['open', 2])
+    gh.merge(MILLWORK, 2)
+    await publisher.checkPulls()
+    await add('paragraph', 'The end.')
+    assert.equal((await publish(id)).publish.state, 'open', 'the next publish works')
+  })
+
+  it('does not get the hash of the page before its last change', async () => {
+    const { id, add } = await note()
+    await add('paragraph', 'Text.')
+    const first = await publish(id)
+    await add('paragraph', 'More text.')
+    const second = await publish(id)
+    assert.equal(second.prNumber, 1)
+    gh.merge(MILLWORK, 1)
+    await checkWith([first])
+    await publisher.checkPulls()
+    const now = await w.repos.document(id)
+    assert.deepEqual([now?.publish.state, now?.baseHash], ['merged', second.publish.hash])
+    await add('paragraph', 'The end.')
+    assert.equal((await publish(id)).publish.state, 'open', 'the next publish works')
   })
 })
 
