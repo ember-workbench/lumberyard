@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
+import type { JsonObject } from '@dovetail-ts/protocol'
 import type { Db } from '../src/db.ts'
+import { NO_PUBLISH } from '../src/types.ts'
 import { testDb } from './helpers.ts'
 import {
   ADR,
@@ -47,6 +49,28 @@ describe('every write', () => {
       rejected(await w.write(null, room, threadOp(randomUUID(), newThread()))).status,
       403,
     )
+  })
+
+  it('goes to a room of the tenant, with one record', async () => {
+    const op = threadOp(randomUUID(), newThread())
+    for (const other of ['page:', 'doc:1', 'nothing'])
+      assert.deepEqual(rejected(await w.write(ANA, other, op)), {
+        status: 422,
+        pointer: '/',
+        detail: `The room ${other} takes no writes.`,
+      })
+    const none = await w.write(ANA, room, { op: 'upsert', document: { data: null } })
+    assert.equal(rejected(none).pointer, '/data')
+  })
+
+  it('names one record of the right type in a relationship', async () => {
+    const owners = [{ type: 'comment', id: ANA.id }, [{ type: 'user', id: ANA.id }]]
+    for (const data of owners) {
+      const id = randomUUID()
+      const op = upsert('document', id, { title: 'T', project: 'millwork' }, { owner: { data } })
+      const pointer = rejected(await w.write(ANA, `doc:${id}`, op)).pointer
+      assert.equal(pointer, '/data/relationships/owner')
+    }
   })
 
   it('needs a UUID v4 id in lower case', async () => {
@@ -177,6 +201,20 @@ describe('comment-thread', () => {
     assert.ok(whole.ok)
   })
 
+  it('takes an anchor whose context starts or ends in the middle of an emoji', async () => {
+    const id = randomUUID()
+    const [high, low] = [...'😀'.split('')]
+    const anchor = { ...newThread().anchor, prefix: `${low} before`, suffix: `after ${high}` }
+    const saved = okData(await w.write(ANA, room, threadOp(id, { page: PRD, anchor })))
+    assert.deepEqual(saved.attributes?.['anchor'], {
+      ...anchor,
+      prefix: ' before',
+      suffix: 'after ',
+    })
+    const again = await w.write(ANA, room, threadOp(id, { anchor, state: 'resolved' }))
+    assert.equal(okData(again).attributes?.['state'], 'resolved', 'the same anchor is no change')
+  })
+
   it('starts open', async () => {
     const result = await w.write(
       ANA,
@@ -258,6 +296,14 @@ describe('comment-thread', () => {
     assert.equal(found.attributes?.['state'], 'open')
   })
 
+  it('stays open, to check again, when the server cannot read the page', async () => {
+    w.index.html = () => Promise.reject(new Error('no page'))
+    const id = await thread(ANA, newThread(anchorOf('Text of an old version.', 'summary', 'old')))
+    const stored = await w.repos.thread(id)
+    assert.equal(stored?.state, 'open')
+    assert.equal(stored?.checkedHash, 'old')
+  })
+
   it('changes nothing on a resend, and feeds nothing again', async () => {
     const id = randomUUID()
     const first = okData(await w.write(ANA, room, threadOp(id, newThread())))
@@ -276,6 +322,17 @@ describe('comment-thread', () => {
 })
 
 describe('comment', () => {
+  it('is on the page of its thread, and deleted is a boolean', async () => {
+    const threadId = await thread()
+    const id = await comment(threadId)
+    const moved = await w.write(ANA, `page:${ADR}`, commentOp(id, threadId, { body: 'New.' }))
+    assert.equal(rejected(moved).detail, 'The comment is on another page.')
+    const bad = await w.write(ANA, room, commentOp(id, threadId, { deleted: 'yes' }))
+    assert.equal(rejected(bad).pointer, '/data/attributes/deleted')
+    const other = await w.write(ANA, room, { op: 'delete', ref: { type: 'user', id: ANA.id } })
+    assert.equal(rejected(other).pointer, '/ref/type')
+  })
+
   it('saves a new comment: the server sets the author and the times', async () => {
     const threadId = await thread()
     const id = randomUUID()
@@ -608,7 +665,7 @@ describe('document', () => {
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
     const stored = await w.repos.document(id)
     assert.ok(stored)
-    await w.repos.updateDocument({
+    await w.repos.updatePublish(id, {
       ...stored,
       publish: {
         state: 'open',
@@ -630,6 +687,32 @@ describe('document', () => {
       ),
     )
     assert.equal((publish.attributes?.['publish'] as { state: string }).state, 'open')
+  })
+
+  it('takes a new group and a new parent', async () => {
+    const id = randomUUID()
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
+    const write = (change: JsonObject) => w.write(ANA, docRoom(id), upsert('document', id, change))
+    const moved = okData(await write({ group: 'Other', parent: ADR }))
+    assert.equal(moved.attributes?.['group'], 'Other')
+    assert.equal(moved.attributes?.['parent'], ADR)
+    assert.equal(rejected(await write({ group: 1 })).pointer, '/data/attributes/group')
+    assert.equal(rejected(await write({ parent: 'gone' })).pointer, '/data/attributes/parent')
+  })
+
+  it('keeps the state of a publish that starts while the server saves a change of the note', async () => {
+    const id = randomUUID()
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
+    const read = w.repos.document.bind(w.repos)
+    w.repos.document = async asked => {
+      const found = await read(asked)
+      await w.repos.claimPublish(asked, { ...NO_PUBLISH, state: 'pending' })
+      return found
+    }
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, { title: 'New title' })))
+    const stored = await read(id)
+    assert.equal(stored?.title, 'New title')
+    assert.equal(stored?.publish.state, 'pending')
   })
 
   it('cannot be deleted', async () => {

@@ -18,7 +18,7 @@ import { NO_PUBLISH } from '../src/types.ts'
 import type { KbDocument } from '../src/types.ts'
 import { FakeGitHub } from './fake-github.ts'
 import { testDb } from './helpers.ts'
-import { ANA, BO, world } from './world.ts'
+import { ANA, BO, CY, world } from './world.ts'
 import type { World } from './world.ts'
 
 const MILLWORK = 'ember-workbench/millwork'
@@ -187,6 +187,13 @@ describe('publish a new note', () => {
     assert.deepEqual(errors, [])
   })
 
+  it('keeps a title with a line break in its code span, so a name in it pings nobody', async () => {
+    const { id, add } = await note({ title: 'Plan\n\n@octocat' })
+    await add('paragraph', 'Text.')
+    await publish(id)
+    assert.match(pullOf(MILLWORK, 1).body, /from the note `Plan @octocat` \(/)
+  })
+
   it('sends a note of the project workbench to the Workbench repo, in KB_WORKBENCH_DIR', async () => {
     publisher = makePublisher({ workbenchDir: 'ember-workbench/' })
     const { id, add } = await note({ project: 'workbench' })
@@ -197,6 +204,23 @@ describe('publish a new note', () => {
     assert.equal(pull.base, 'master')
     assert.ok(gh.fileText(SITE, pull.head, `ember-workbench/${FILE}`))
     assert.equal(gh.pulls.filter(p => p.repo === MILLWORK).length, 0)
+  })
+
+  it('uses the login of a person with no name, and Unknown for no owner', async () => {
+    await w.repos.upsertUser({ ...CY, name: '' })
+    const file = async (ownerId: string) => {
+      const { id, add } = await note({ ownerId, title: `Of ${ownerId}` })
+      await add('paragraph', 'Text.')
+      const done = await publish(id, { ...BO, name: '' })
+      const at = `docs/${done.publish.key}/index.html`
+      return gh.fileText(MILLWORK, done.prBranch ?? '', at) ?? ''
+    }
+    const page = await file(CY.id)
+    assert.match(page, /<dd data-meta="owner">cy<\/dd>/)
+    assert.match(page, /<td>bo<\/td><td>First version\.<\/td>/)
+    assert.match(pullOf(MILLWORK, 1).body, /Published by: `bo`/)
+    await w.repos.upsertUser({ ...CY, id: 'gh:104', login: '', name: '' })
+    assert.match(await file('gh:104'), /<dd data-meta="owner">Unknown<\/dd>/)
   })
 
   it('keeps the key of the first publish when the title changes', async () => {
@@ -275,6 +299,14 @@ describe('publish again', () => {
     const second = await publish(id)
     assert.equal(second.publish.state, 'open')
     assert.equal(second.prNumber, 2)
+  })
+
+  it('makes no commit when nothing changed, also with two spaces in the name of the writer', async () => {
+    const { id, add } = await note()
+    await add('paragraph', 'Text.')
+    const writer = { ...ANA, name: 'Ana  Lima' }
+    const first = await publish(id, writer)
+    assert.equal((await publish(id, writer)).publish.hash, first.publish.hash)
   })
 
   it('makes no commit when nothing changed', async () => {
@@ -368,6 +400,29 @@ describe('the guard: no write over a change in git', () => {
 })
 
 describe('the state of the pull request', () => {
+  it('goes to onError when GitHub fails, and the check of the other notes goes on', async () => {
+    const [one, two] = [await note({ title: 'One' }), await note({ title: 'Two' })]
+    for (const { id, add } of [one, two]) {
+      await add('paragraph', 'Text.')
+      const { prNumber } = await publish(id)
+      Object.assign(pullOf(MILLWORK, prNumber ?? 0), { merged: true, state: 'closed' })
+    }
+    gh.failures.set(`GET /repos/${MILLWORK}/pulls/1`, 500)
+    await publisher.checkPulls()
+    assert.equal((await w.repos.document(one.id))?.publish.state, 'open')
+    assert.equal((await w.repos.document(two.id))?.publish.state, 'merged')
+    assert.equal(errors.length, 1)
+  })
+
+  it('is not checked with no GitHub token, or with no number of a pull request', async () => {
+    const publish = { ...NO_PUBLISH, state: 'open' as const }
+    const { id } = await note({ publish, prRepo: MILLWORK })
+    await publisher.checkPulls()
+    await makePublisher({ github: null }).checkPulls()
+    assert.equal((await w.repos.document(id))?.publish.state, 'open')
+    assert.deepEqual(errors, [])
+  })
+
   it('is failed when the pull request is closed with no merge, and a new publish opens a new one', async () => {
     const { id, add } = await note()
     await add('paragraph', 'Text.')
@@ -410,6 +465,14 @@ describe('the state of the pull request', () => {
 })
 
 describe('a publish that cannot start or fails', () => {
+  it('goes to onError when the server cannot save the state', async () => {
+    const { id, add } = await note()
+    await add('paragraph', 'Text.')
+    w.repos.updatePublish = () => Promise.reject(new Error('no database'))
+    await publish(id)
+    assert.deepEqual(errors.map(String), ['Error: no database'])
+  })
+
   it('answers 503 with no GitHub token, 404 for no note, and 409 while a publish is in progress', async () => {
     const { id, add } = await note()
     await add('paragraph', 'Text.')
