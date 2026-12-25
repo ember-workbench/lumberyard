@@ -212,6 +212,70 @@ module('Unit | layout', function (hooks) {
     }
   })
 
+  test('a shortcut with Alt or Shift, and a key that a part used, do nothing', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    document.body.append(root)
+    const stop = layout.start(root)
+    try {
+      for (const more of [{ altKey: true }, { shiftKey: true }])
+        assert.false(key(root, { key: 'b', ctrlKey: true, ...more }).defaultPrevented)
+      assert.false(key(root, { key: 'k', ctrlKey: true }).defaultPrevented)
+      assert.true(layout.sidebarOpen)
+      layout.narrow = true
+      layout.toggleSidebar()
+      const used = (event: Event) => event.preventDefault()
+      root.addEventListener('keydown', used)
+      key(root, { key: 'Escape' })
+      key(root, { key: 'b', ctrlKey: true })
+      root.removeEventListener('keydown', used)
+      assert.strictEqual(layout.drawer, 'sidebar', 'the drawer stays')
+      assert.false(key(root, { key: 'Tab', ctrlKey: true }).defaultPrevented, 'no drawer element')
+    } finally {
+      stop()
+      root.remove()
+    }
+  })
+
+  test('Tab stays in the open drawer: from the last part to the first, and back', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    root.innerHTML = `<button>Out</button><div id='kb-sidebar'></div>`
+    document.body.append(root)
+    const drawer = root.querySelector('#kb-sidebar') as HTMLElement
+    const stop = layout.start(root)
+    const focused = () => document.activeElement?.textContent
+    try {
+      layout.narrow = true
+      layout.toggleSidebar()
+      assert.false(key(root, { key: 'Tab' }).defaultPrevented, 'an empty drawer keeps no focus')
+      drawer.innerHTML = `<button>One</button><button>Two</button><button hidden>No</button><button>Three</button>`
+      const [one, two, , three] = [...drawer.querySelectorAll('button')]
+      three?.focus()
+      assert.true(key(root, { key: 'Tab' }).defaultPrevented)
+      assert.strictEqual(focused(), 'One')
+      assert.true(key(root, { key: 'Tab', shiftKey: true }).defaultPrevented)
+      assert.strictEqual(focused(), 'Three')
+      two?.focus()
+      assert.false(key(root, { key: 'Tab' }).defaultPrevented, 'in the middle, the browser moves')
+      assert.false(key(root, { key: 'Tab', shiftKey: true }).defaultPrevented)
+      one?.focus()
+      assert.false(key(root, { key: 'Tab' }).defaultPrevented)
+      const out = root.querySelector('button')
+      out?.focus()
+      key(root, { key: 'Tab' })
+      assert.strictEqual(focused(), 'One', 'from outside, Tab goes to the first')
+      out?.focus()
+      key(root, { key: 'Tab', shiftKey: true })
+      assert.strictEqual(focused(), 'Three', 'and Shift+Tab to the last')
+    } finally {
+      stop()
+      root.remove()
+    }
+  })
+
   test('with no inspector on the screen, the inspector toggle does nothing', function (assert) {
     withSystem(this.owner, false)
     const layout = this.owner.lookup('service:layout') as LayoutService

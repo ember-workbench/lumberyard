@@ -2,23 +2,37 @@
 // comments (`PageReader`). In the workspace (the flag `kb.viewer-v2`), a toolbar takes the place
 // of the head: the page shows its own title and meta, so the app does not repeat them (FR-5).
 import Component from '@glimmer/component'
+import type { TOC } from '@ember/component/template-only'
 import { service } from '@ember/service'
-import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
-import { Badge, Breadcrumb, Button, Empty, Icon } from '@ember-joinery/ember'
-import { DocumentKind } from 'kb/lib/enums'
-import { PANEL_RIGHT } from 'kb/lib/icons'
+import { Empty } from '@ember-joinery/ember'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
-import type LayoutService from 'kb/services/layout'
-import { SHORTCUT } from 'kb/services/layout'
+import PageHead from './page-head.gts'
+import PageToolbar from './page-toolbar.gts'
 import PageReader from './page-reader.gts'
-
-const kindLabel = (kind: string) => DocumentKind.valueFor(kind)?.label ?? kind
 
 /** One frame for each page: a new page makes a new frame, with a new state. */
 const keyed = (page: IndexPage) => [page]
+
+/** What the view shows for an id that the index does not have. */
+const PageMissing: TOC<{ Args: { id: string } }> = <template>
+  <div class='kb-page'>
+    <Empty data-test-page-missing as |e|>
+      <e.Header>
+        <e.Title>No page has this id</e.Title>
+        <e.Description>
+          The index has no page
+          <code>{{@id}}</code>. It may have moved or gone.
+        </e.Description>
+      </e.Header>
+      <e.Content>
+        <LinkTo @route='org.index'>See all pages</LinkTo>
+      </e.Content>
+    </Empty>
+  </div>
+</template>
 
 export interface PageViewSignature {
   Args: {
@@ -34,9 +48,6 @@ export interface PageViewSignature {
 export default class PageView extends Component<PageViewSignature> {
   @service declare flags: FlagsService
   @service declare kb: KbService
-  @service declare layout: LayoutService
-
-  inspectorTitle = `Side panel (${SHORTCUT.inspector})`
 
   get projectName(): string {
     const page = this.args.page
@@ -47,79 +58,9 @@ export default class PageView extends Component<PageViewSignature> {
     {{#if @page}}
       <article class='kb-reader' data-test-page-view={{@page.id}}>
         {{#if this.flags.viewerV2}}
-          <header class='kb-toolbar' data-test-page-toolbar>
-            <Breadcrumb class='kb-toolbar-crumbs' as |b|>
-              <b.List>
-                <b.Item data-test-crumb>{{this.projectName}}</b.Item>
-                {{#if @page.group}}
-                  <b.Separator>/</b.Separator>
-                  <b.Item data-test-crumb>{{@page.group}}</b.Item>
-                {{/if}}
-                <b.Separator>/</b.Separator>
-                <b.Item data-test-crumb>
-                  <b.Page data-test-page-title>{{@page.title}}</b.Page>
-                </b.Item>
-              </b.List>
-            </Breadcrumb>
-            <Badge @variant='outline' class='kb-kind' data-test-page-badge>
-              {{kindLabel @page.kind}}
-            </Badge>
-            {{#if @page.status}}
-              <Badge @variant='secondary' data-test-page-badge data-test-page-status>
-                {{@page.status}}
-              </Badge>
-            {{/if}}
-            <div class='kb-toolbar-tools'>
-              {{#if @page.url}}
-                <a
-                  href={{@page.url}}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  class='kb-toolbar-link'
-                  data-test-page-published
-                >Open the published page</a>
-              {{/if}}
-              <Button
-                @variant='ghost'
-                @size='icon'
-                aria-controls='kb-inspector'
-                aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
-                aria-label='Side panel'
-                aria-keyshortcuts='Control+. Meta+.'
-                title={{this.inspectorTitle}}
-                data-test-inspector-toggle
-                {{on 'click' this.layout.toggleInspector}}
-              >
-                <Icon @icon={{PANEL_RIGHT}} @size={{16}} />
-              </Button>
-            </div>
-          </header>
+          <PageToolbar @page={{@page}} @project={{this.projectName}} />
         {{else}}
-          <header class='kb-reader-head'>
-            <p class='kb-crumbs kb-muted'>
-              <LinkTo @route='org.index'>Pages</LinkTo>
-              <span aria-hidden='true'>/</span>
-              {{this.projectName}}
-              {{#if @page.group}}
-                <span aria-hidden='true'>/</span>
-                {{@page.group}}
-              {{/if}}
-            </p>
-            <h1 data-test-page-title>{{@page.title}}</h1>
-            <p class='kb-reader-meta'>
-              <Badge @variant='outline' class='kb-kind'>{{kindLabel @page.kind}}</Badge>
-              {{#if @page.status}}
-                <Badge @variant='secondary' data-test-page-status>{{@page.status}}</Badge>
-              {{/if}}
-              {{#if @page.owner}}<span>{{@page.owner}}</span>{{/if}}
-              {{#if @page.date}}<span class='kb-muted'>{{@page.date}}</span>{{/if}}
-              {{#if @page.url}}
-                <a href={{@page.url}} target='_blank' rel='noopener noreferrer' class='kb-muted'>
-                  Published page
-                </a>
-              {{/if}}
-            </p>
-          </header>
+          <PageHead @page={{@page}} @project={{this.projectName}} />
         {{/if}}
         {{#each (keyed @page) key='id' as |page|}}
           <PageReader
@@ -132,20 +73,7 @@ export default class PageView extends Component<PageViewSignature> {
         {{/each}}
       </article>
     {{else}}
-      <div class='kb-page'>
-        <Empty data-test-page-missing as |e|>
-          <e.Header>
-            <e.Title>No page has this id</e.Title>
-            <e.Description>
-              The index has no page
-              <code>{{@id}}</code>. It may have moved or gone.
-            </e.Description>
-          </e.Header>
-          <e.Content>
-            <LinkTo @route='org.index'>See all pages</LinkTo>
-          </e.Content>
-        </Empty>
-      </div>
+      <PageMissing @id={{@id}} />
     {{/if}}
   </template>
 }

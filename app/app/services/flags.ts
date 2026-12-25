@@ -40,6 +40,15 @@ export default class FlagsService extends Service {
     } catch {
       values = {}
     }
+    this.#give(values)
+  }
+
+  /** Each flag is off: the app shows no team. Benchdog needs values before the first render. */
+  allOff(): void {
+    this.#give({})
+  }
+
+  #give(values: Record<string, unknown>): void {
     const payload = {
       generatedAt: new Date().toISOString(),
       flags: Object.fromEntries(

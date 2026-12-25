@@ -65,6 +65,24 @@ module('Unit | notifications', function () {
     )
   })
 
+  test('with no title, the text names the note or the page of the store', function (assert) {
+    const store = storeWith({
+      'user:gh:101': { name: '', login: 'ana' },
+      'document:n1': { title: 'Release plan' },
+      'comment-thread:t1': { page: 'millwork/prd-1' },
+    })
+    const say = (verb: string, type: string, id: string) =>
+      describeNotification(item(verb, { type, id }, { title: 7 }), store, kb)
+    assert.strictEqual(say('replied', 'document', 'n1'), 'ana replied on Release plan')
+    assert.strictEqual(say('replied', 'document', 'n2'), 'ana replied on a note')
+    assert.strictEqual(
+      say('commented', 'comment-thread', 't1'),
+      'ana commented on Title of millwork/prd-1',
+    )
+    assert.strictEqual(say('commented', 'comment-thread', 't2'), 'ana commented on a page')
+    assert.strictEqual(say('pinned', 'board', 'b1'), 'ana pinned board b1')
+  })
+
   test('the URL of a thread opens its page at the thread, and of a note opens the note', function (assert) {
     const thread = item(
       'commented',

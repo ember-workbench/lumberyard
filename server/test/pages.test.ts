@@ -55,6 +55,8 @@ describe('checkIndex', () => {
       () => checkIndex({ version: 1, projects: [], pages: [{ id: 'x', url: 'y' }] }),
       /pages\[0\]/,
     )
+    const page = { id: 'x', url: 'y', sha256: '' }
+    assert.throws(() => checkIndex({ version: 1, projects: [], pages: [page] }), /no sections/)
   })
 })
 
@@ -67,6 +69,42 @@ describe('IndexSource with a local index', () => {
     assert.equal(source.project('millwork')?.repo, 'ember-workbench/millwork')
     assert.equal(source.page('nope'), undefined)
     assert.deepEqual([...source.hosts], ['joegaudet.com'])
+  })
+
+  it('has no index before the load', () => {
+    const source = new IndexSource({ location: join(FIXTURES, 'index.json') })
+    assert.equal(source.loaded, false)
+    assert.throws(() => source.index, /not loaded yet/)
+  })
+
+  it('gives 502 for a page whose URL is not a path, or whose folder is gone', async () => {
+    const dir = await fixtureCopy()
+    await writeIndex(dir, index => {
+      for (const p of index.pages) p.url = p.id === PRD ? 'http:///' : 'data:text/html,x'
+    })
+    const source = new IndexSource({ location: join(dir, 'index.json') })
+    await source.load()
+    assert.deepEqual([...source.hosts], ['joegaudet.com'])
+    await assert.rejects(source.html(ADR), /is not a path/)
+    await assert.rejects(source.file([...ADR.split('/'), 'index.html']), PageError)
+    await rm(dir, { recursive: true })
+    await assert.rejects(source.html(ADR), PageError)
+  })
+
+  it('makes the sha256 of a page that has none in the index, and does not keep the page', async () => {
+    const dir = await fixtureCopy()
+    await writeIndex(dir, index => {
+      for (const p of index.pages) p.sha256 = ''
+    })
+    const source = new IndexSource({ location: join(dir, 'index.json') })
+    await source.load()
+    const { html, sha256 } = await source.html(PRD)
+    assert.equal(sha256, sha(html))
+    const base = (await source.served(PRD, '/api/files/')).base
+    assert.equal(base, `/api/files/${PRD}/`)
+    await rm(dir, { recursive: true })
+    await assert.rejects(source.html(PRD), /No file for/)
+    await assert.rejects(source.served('gone', '/api/files/'), PageError)
   })
 
   it('reads a page next to index.json, with the sha256 of the index', async () => {
@@ -266,6 +304,25 @@ describe('IndexSource with remote pages', () => {
     assert.equal((await source.html('p/a')).html, html)
     await assert.rejects(source.html('p/b'), /not in the index/)
     assert.ok(!calls.includes('https://evil.example/x'))
+  })
+
+  it('gives 502 for too many redirects, and for a page that is too large', async () => {
+    const { fetch } = fakeFetch({
+      'https://kb.example/index.json': () =>
+        Response.json(
+          index([
+            { id: 'p/a', url: 'https://docs.example/loop' },
+            { id: 'p/b', url: 'https://docs.example/large' },
+          ]),
+        ),
+      'https://docs.example/loop': () =>
+        new Response(null, { status: 302, headers: { location: '/loop' } }),
+      'https://docs.example/large': () => new Response(new Uint8Array(10 * 1024 * 1024 + 1)),
+    })
+    const source = new IndexSource({ location: 'https://kb.example/index.json', fetch })
+    await source.load()
+    await assert.rejects(source.html('p/a'), /Too many redirects/)
+    await assert.rejects(source.html('p/b'), /too large/)
   })
 
   it('gives 502 when the source fails, and keeps the old index when a reload fails', async () => {

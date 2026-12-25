@@ -306,6 +306,21 @@ describe('the index of a repo', () => {
     assert.equal(billing({ 'docs/links.json': '{"version":2}' }).links, null)
   })
 
+  it('encodes the name of a page folder in its URL', () => {
+    const files = filesOf(
+      { 'docs/adr/0003-c#/index.html': { title: 'C#' } },
+      { 'docs/tree.json': JSON.stringify(TREE) },
+    )
+    const urlOf = (config: ReturnType<typeof configOf>) =>
+      repoIndex(REF, config, files).pages[0]?.url
+    assert.equal(urlOf(configOf(null)), `${BLOB}/docs/adr/0003-c%23/index.html`)
+    const pagesUrl = 'https://acme.example/kb'
+    assert.equal(
+      urlOf(configOf(JSON.stringify({ tracker: { pagesUrl } }))),
+      `${pagesUrl}/docs/adr/0003-c%23/index.html`,
+    )
+  })
+
   it('links the pages under tracker.pagesUrl', () => {
     const config = configOf('{"tracker":{"pagesUrl":"https://acme.github.io/billing/"}}')
     const tree = { ...TREE, published: {} }
@@ -361,6 +376,118 @@ describe('the index of a repo', () => {
         error.message === 'docs/tree.json: groups must be a list of { id, title }',
     )
     assert.throws(() => billing({ 'docs/tree.json': '{' }), /docs\/tree.json is not valid JSON/)
+    const bad: [unknown, string][] = [
+      [[], 'must be a JSON object'],
+      [{ title: 1 }, 'title and owner must be strings'],
+      [{ owner: null }, 'title and owner must be strings'],
+      [{ groups: [{ id: 'x' }] }, 'groups must be a list of { id, title }'],
+      [{ groups: [1] }, 'groups must be a list of { id, title }'],
+      [{ place: [] }, 'place must be an object of { group, parent, order }'],
+      [{ place: { x: 1 } }, 'place must be an object of { group, parent, order }'],
+      [{ published: 1 }, 'published must be an object of { url, hash }'],
+      [{ published: { x: 'y' } }, 'published must be an object of { url, hash }'],
+    ]
+    for (const [tree, why] of bad)
+      assert.throws(() => billing({ 'docs/tree.json': JSON.stringify(tree) }), {
+        message: `docs/tree.json: ${why}`,
+      })
+  })
+
+  it('has the defaults of Skillsaw for an empty tree.json, and no links for a bad links.json', () => {
+    const index = billing({ 'docs/tree.json': '{}', 'docs/links.json': '{' })
+    assert.equal(index.project.name, 'billing-api')
+    assert.equal(index.project.kb, '')
+    assert.equal(index.links, null)
+    assert.equal(billing({ 'docs/links.json': '[]' }).links, null)
+  })
+
+  it('finds a page from each form of a relative link', () => {
+    const one = '../../one-pagers/2026-10-01-invoices'
+    const parentOf = (href: string) => {
+      const pages = {
+        'docs/one-pagers/2026-10-01-invoices/index.html': { title: 'One' },
+        'docs/prd/a/index.html': { title: 'A', cites: [href] },
+      }
+      const files = filesOf(pages, { 'docs/tree.json': '{}' })
+      return repoIndex(REF, configOf(null), files).pages.find(p => p.key === 'prd/a')?.parent
+    }
+    for (const href of [one, `${one}/`, `${one}/index.html`, `${one}/index.html#top`, `${one}?x=1`])
+      assert.equal(parentOf(href), `billing-api/${INVOICES}`, href)
+    for (const href of ['#top', `/${one}/`, `x:/../../${one}`, 'mailto:a@b.example', '../gone', ''])
+      assert.equal(parentOf(href), null, href)
+  })
+
+  it('takes the oldest cited page as the parent, by its date, its changes, its kind and its key', () => {
+    const cites = ['../../adr/b/', '../../adr/a/', '../../one-pagers/old/', '../../prd/p/']
+    const build = (dates: Record<string, Partial<PageSpec>>) => {
+      const spec = (name: string): PageSpec => ({ title: name, ...dates[name] })
+      const pages = {
+        'docs/adr/a/index.html': spec('a'),
+        'docs/adr/b/index.html': spec('b'),
+        'docs/one-pagers/old/index.html': spec('old'),
+        'docs/prd/p/index.html': spec('p'),
+        'docs/walkthroughs/w/index.html': { title: 'W', cites },
+      }
+      const files = filesOf(pages, { 'docs/tree.json': '{}' })
+      return repoIndex(REF, configOf(null), files).pages.find(p => p.key === 'walkthrough/w')
+    }
+    const changes: PageSpec['changes'] = [
+      ['2026-03-01', 'Bo', 'Second'],
+      ['2026-01-01', 'Bo', 'First'],
+    ]
+    const later = { created: '2026-02-01' }
+    assert.equal(
+      build({ p: { changes }, a: later, b: later, old: later })?.parent,
+      'billing-api/prd/p',
+    )
+    assert.equal(build({})?.parent, 'billing-api/one-pager/old', 'no date: the lowest rank')
+    const first = { created: '2025-01-01' }
+    assert.equal(build({ a: first, b: first })?.parent, 'billing-api/adr/a', 'the same: the key')
+  })
+
+  it('puts a page under the group of its tracker project, or under a group with the same id', () => {
+    const project = (url: string) => ({ title: 'T', project: url })
+    const groupsOf = (pages: Record<string, PageSpec>, tree: object) =>
+      repoIndex(
+        REF,
+        configOf(null),
+        filesOf(pages, { 'docs/tree.json': JSON.stringify(tree) }),
+      ).project.groups.map(g => [g.id, g.title, g.pages.length])
+    const pages = {
+      'docs/triage/a/index.html': project('https://linear.app/x/project/zeta-team'),
+      'docs/triage/b/index.html': project('https://linear.app/x/project/alpha%20one?y=1'),
+      'docs/triage/c/index.html': project('https://linear.app/x/project/bad%zz'),
+      'docs/triage/d/index.html': project('https://linear.app'),
+    }
+    assert.deepEqual(groupsOf(pages, {}), [
+      ['project-alpha-one', 'Alpha one', 1],
+      ['project-bad-zz', 'Bad%zz', 1],
+      ['project-linear-app', 'Linear.app', 1],
+      ['project-zeta-team', 'Zeta team', 1],
+    ])
+    const groups = [
+      { id: 'project-zeta-team', title: 'Ours' },
+      { id: 'project-zeta-team', title: 'Twice' },
+    ]
+    const place = { 'triage/b': { group: 'project-zeta-team' }, 'triage/c': { group: 'gone' } }
+    assert.deepEqual(groupsOf(pages, { groups, place }).slice(0, 2), [
+      ['project-zeta-team', 'Ours', 2],
+      ['project-bad-zz', 'Bad%zz', 1],
+    ])
+  })
+
+  it('puts a page with an order before a page with none', () => {
+    const pages = {
+      'docs/adr/a/index.html': { title: 'A' },
+      'docs/adr/b/index.html': { title: 'B' },
+      'docs/adr/c/index.html': { title: 'C' },
+    }
+    const place = { 'adr/c': { order: 1 }, 'adr/b': { order: 'x' } }
+    const files = filesOf(pages, { 'docs/tree.json': JSON.stringify({ place }) })
+    assert.deepEqual(
+      repoIndex(REF, configOf(null), files).pages.map(p => p.key),
+      ['adr/c', 'adr/a', 'adr/b'],
+    )
   })
 })
 
@@ -370,5 +497,6 @@ describe('the summary of a page', () => {
     assert.equal(shortSummary('  One   line\n with  spaces  '), 'One line with spaces')
     const long = shortSummary(`${'word '.repeat(60)}end.`)
     assert.ok(long.length <= 200 && long.endsWith('…'), long)
+    assert.equal(shortSummary('x'.repeat(300)), `${'x'.repeat(199)}…`, 'one long word')
   })
 })

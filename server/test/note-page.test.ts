@@ -113,6 +113,26 @@ describe('splitBody', () => {
     assert.equal(sections[0]?.nodes.length, 2)
   })
 
+  it('gives a heading with no text the title Section, and a heading with no level a section', () => {
+    const { sections } = splitBody(doc({ type: 'heading' }, p('x')), 'T')
+    assert.deepEqual(
+      sections.map(s => [s.id, s.title, s.nodes.length]),
+      [['section', 'Section', 1]],
+    )
+  })
+
+  it('makes a Summary of a line before the first heading, and none of empty paragraphs', () => {
+    const only = (node: JSONContent) => splitBody(doc(p('Lead.'), node), 'T').sections.length
+    assert.equal(only({ type: 'horizontalRule' }), 1)
+    assert.equal(only(p('  ')), 0)
+  })
+
+  it('reads a line break in the lead as a space', () => {
+    const [one, two] = [p('One').content ?? [], p('two').content ?? []]
+    const lead = { type: 'paragraph', content: [...one, { type: 'hardBreak' }, ...two] }
+    assert.equal(splitBody(doc(lead), 'T').lead, 'One two')
+  })
+
   it('uses the title as the lead when the body has no paragraph before a heading', () => {
     const { lead, sections } = splitBody(doc(h(2, 'Only'), p('Text')), 'The  title')
     assert.equal(lead, 'The title')

@@ -54,6 +54,16 @@ module('Acceptance | page', function (hooks) {
     await view.notice.should.contain('No page of the knowledge base has the link')
   })
 
+  test('the notice of a bad link goes away at the next link that works', async function () {
+    await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+    await view.frame.clickLink('an old page')
+    await view.notice.should.contain('No page of the knowledge base has the link')
+    await view.frame.clickLink('the decision')
+    await view.notice.should.equal('')
+  })
+
   test('a page id that the index does not have shows the missing page', async function () {
     await visit('/ember-workbench/p/millwork/prd/nope')
     await new MissingPageHarness(ember()).text.should.contain(

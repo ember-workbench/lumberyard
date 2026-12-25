@@ -155,6 +155,64 @@ describe('Reanchor.run', () => {
     assert.deepEqual(await again.run(), [id])
   })
 
+  it('keeps a resolve that comes while the server reads the page', async () => {
+    const id = await thread('The three drift')
+    await changePage(html => html.replace('The three\n  drift', 'They differ'))
+    const read = w.index.html.bind(w.index)
+    w.index.html = async page => {
+      const html = await read(page)
+      okData(await w.write(ANA, room, threadOp(id, { state: 'resolved' })))
+      return html
+    }
+    await w.reanchor.run()
+    const stored = await w.repos.thread(id)
+    assert.equal(stored?.state, 'resolved')
+    assert.equal(stored?.resolvedById, ANA.id)
+    assert.equal(stored?.anchorLost, true)
+  })
+
+  /** Writes `state` as Ana after the check reads the thread, and before the check saves it. */
+  function writeAfterRead(id: string, state: 'open' | 'resolved'): void {
+    const read = w.repos.thread.bind(w.repos)
+    w.repos.thread = async threadId => {
+      const stored = await read(threadId)
+      w.repos.thread = read
+      okData(await w.write(ANA, room, threadOp(id, { state })))
+      return stored
+    }
+  }
+
+  it('keeps a resolve that comes between the read of the thread and the save', async () => {
+    const id = await thread('The three drift')
+    await changePage(html => html.replace('The three\n  drift', 'They differ'))
+    w.feed.clear()
+    writeAfterRead(id, 'resolved')
+    assert.deepEqual(await w.reanchor.run(), [id])
+    const stored = await w.repos.thread(id)
+    assert.equal(stored?.state, 'resolved')
+    assert.equal(stored?.resolvedById, ANA.id)
+    assert.ok(stored?.resolvedAt)
+    assert.equal(stored?.anchorLost, true)
+    assert.equal(stored?.checkedHash, w.index.page(PRD)?.sha256)
+    const data = w.feed.published.at(-1)?.document.data
+    assert.ok(data && !Array.isArray(data))
+    assert.deepEqual(
+      [data.attributes?.['state'], data.attributes?.['anchorLost']],
+      ['resolved', true],
+      'the feed has the saved thread',
+    )
+  })
+
+  it('keeps a reopen that comes between the read of the thread and the save', async () => {
+    const id = await thread('The three drift', 'summary', 'resolved')
+    await changePage(html => html.replace('The three\n  drift', 'They differ'))
+    writeAfterRead(id, 'open')
+    assert.deepEqual(await w.reanchor.run(), [id])
+    const stored = await w.repos.thread(id)
+    assert.deepEqual([stored?.state, stored?.anchorLost], ['outdated', true])
+    assert.deepEqual([stored?.resolvedById, stored?.resolvedAt], [null, null])
+  })
+
   it('tries again later when the page cannot be read', async () => {
     const id = await thread('The three drift')
     await changePage(html => html.replace('The three\n  drift', 'They differ'))

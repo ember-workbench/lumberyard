@@ -8,38 +8,28 @@ import type Owner from '@ember/owner'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
-import { Flag } from '@benchdog-ts/ember'
-import { Button, Icon } from '@ember-joinery/ember'
-import type { IconNode } from '@ember-joinery/ember/components/icon'
-import { ConnectionBadge, DeadLetters, SyncStatus } from '@dovetail-ts/ember'
+import { DeadLetters } from '@dovetail-ts/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import type CommentsService from 'kb/services/comments'
 import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
-import type LiveryService from 'kb/services/livery'
-import { SHORTCUT } from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
-import { COMMENTS, MOON, NOTES, PAGES, PANEL_LEFT, SUN } from 'kb/lib/icons'
 import { currentOrg } from 'kb/lib/org'
 import { kbRoom } from 'kb/lib/records'
-import config from 'kb/config/environment'
 import Palette from './palette.gts'
-import InboxMenu from './inbox-menu.gts'
-import UserMenu from './user-menu.gts'
-import SignIn from './sign-in.gts'
+import SidebarBrand from './sidebar-brand.gts'
+import SidebarFoot from './sidebar-foot.gts'
+import SidebarNav from './sidebar-nav.gts'
+import SidebarToggle from './sidebar-toggle.gts'
 import TeamMenu from './team-menu.gts'
 import PageTree from './page-tree.gts'
 import type RouterService from '@ember/routing/router-service'
-
-// Under the root URL of the build: the demo of the site is at /lumberyard/demo/.
-const LOGO = `${config.rootURL}logo.svg`
 
 export default class WorkspaceSidebar extends Component {
   @service declare comments: CommentsService
   @service declare dovetail: DovetailService
   @service declare flags: FlagsService
   @service declare layout: LayoutService
-  @service declare livery: LiveryService
   @service declare router: RouterService
   @service declare session: SessionService
 
@@ -84,107 +74,32 @@ export default class WorkspaceSidebar extends Component {
     if (event.target instanceof Element && event.target.closest('a')) this.layout.closeDrawer()
   }
 
-  toggleTitle = `Sidebar (${SHORTCUT.sidebar})`
-
-  get themeIcon(): IconNode {
-    return this.layout.theme === 'dark' ? SUN : MOON
-  }
-
-  get themeLabel(): string {
-    return `Use the ${this.layout.theme === 'dark' ? 'light' : 'dark'} theme`
+  /** The role and the name of the dialog, while the sidebar is the open drawer. */
+  get dialog(): { role: 'dialog'; modal: 'true'; label: string } | undefined {
+    return this.isDrawer ? { role: 'dialog', modal: 'true', label: 'Team' } : undefined
   }
 
   <template>
     <div
       class='kb-side'
       data-state={{if this.expanded 'open' 'closed'}}
-      role={{if this.isDrawer 'dialog'}}
-      aria-modal={{if this.isDrawer 'true'}}
-      aria-label={{if this.isDrawer 'Team'}}
+      role={{this.dialog.role}}
+      aria-modal={{this.dialog.modal}}
+      aria-label={{this.dialog.label}}
       data-test-workspace-sidebar
       {{on 'click' this.closeOnLink}}
     >
       <div class='kb-side-top'>
         <LinkTo @route='org.index' @model={{this.org}} class='kb-side-brand' data-test-brand>
-          {{! The team livery: the name and the mark are text only (the security review). }}
-          {{#if this.livery.team}}
-            {{#if this.livery.logo}}
-              <img
-                src={{this.livery.logo}}
-                alt=''
-                width='24'
-                height='24'
-                class='kb-side-logo'
-                data-test-brand-logo
-              />
-            {{else}}
-              <span class='kb-side-mark' aria-hidden='true' data-test-brand-mark>
-                {{this.livery.team.mark}}
-              </span>
-            {{/if}}
-            <span class='kb-side-label' data-test-brand-name>{{this.livery.team.name}}</span>
-          {{else}}
-            <img src={{LOGO}} alt='' width='24' height='24' />
-            <span class='kb-side-label' data-test-brand-name>Lumberyard</span>
-          {{/if}}
+          <SidebarBrand />
         </LinkTo>
-        <Button
-          @variant='ghost'
-          @size='icon'
-          class='kb-side-toggle'
-          aria-controls='kb-sidebar'
-          aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
-          aria-label='Sidebar'
-          aria-keyshortcuts='Control+B Meta+B'
-          title={{this.toggleTitle}}
-          data-test-sidebar-toggle
-          data-drawer-focus='sidebar'
-          {{on 'click' this.layout.toggleSidebar}}
-        >
-          <Icon @icon={{PANEL_LEFT}} @size={{16}} />
-        </Button>
+        <SidebarToggle />
       </div>
       {{#if this.session.signedIn}}
         <div class='kb-side-team'><TeamMenu /></div>
       {{/if}}
       <div class='kb-side-search'><Palette @workspace={{true}} /></div>
-      <ul class='kb-side-nav'>
-        <li>
-          <LinkTo @route='org.index' @model={{this.org}} class='kb-side-item' data-test-nav='pages'>
-            <Icon @icon={{PAGES}} @size={{16}} />
-            <span class='kb-side-label'>Pages</span>
-          </LinkTo>
-        </li>
-        <Flag @key='kb.comments'>
-          <li>
-            <LinkTo
-              @route='comments'
-              @model={{this.org}}
-              class='kb-side-item'
-              data-test-nav='comments'
-            >
-              <Icon @icon={{COMMENTS}} @size={{16}} />
-              <span class='kb-side-label'>Comments</span>
-              {{#if this.openThreads}}
-                <span class='kb-side-count' data-test-comments-count>{{this.openThreads}}<span
-                    class='kb-visually-hidden'
-                  > open</span></span>
-              {{/if}}
-            </LinkTo>
-          </li>
-        </Flag>
-        <Flag @key='kb.editing'>
-          <li>
-            <LinkTo @route='notes' @model={{this.org}} class='kb-side-item' data-test-nav='notes'>
-              <Icon @icon={{NOTES}} @size={{16}} />
-              <span class='kb-side-label'>Notes</span>
-            </LinkTo>
-          </li>
-        </Flag>
-        {{#if this.session.inbox}}
-          <li class='kb-side-inbox'><InboxMenu @inbox={{this.session.inbox}} /></li>
-        {{/if}}
-      </ul>
+      <SidebarNav @org={{this.org}} @openThreads={{this.openThreads}} />
       <div class='kb-side-body'>
         <PageTree @sidebar={{true}} @activeId={{this.activeId}} />
       </div>
@@ -193,31 +108,7 @@ export default class WorkspaceSidebar extends Component {
           <DeadLetters />
         </div>
       {{/if}}
-      <div class='kb-side-foot'>
-        {{#if this.session.signedIn}}
-          <UserMenu @workspace={{true}} />
-          <div class='kb-side-who'>
-            <span class='kb-side-name' data-test-sidebar-user>{{this.session.user.name}}</span>
-            <div class='kb-sync' data-test-sync>
-              <ConnectionBadge />
-              <SyncStatus />
-            </div>
-          </div>
-        {{else if this.session.signedOut}}
-          <SignIn />
-        {{/if}}
-        <Button
-          @variant='ghost'
-          @size='icon'
-          class='kb-side-theme'
-          aria-label={{this.themeLabel}}
-          title={{this.themeLabel}}
-          data-test-theme-toggle
-          {{on 'click' this.layout.toggleTheme}}
-        >
-          <Icon @icon={{this.themeIcon}} @size={{16}} />
-        </Button>
-      </div>
+      <SidebarFoot />
     </div>
   </template>
 }
