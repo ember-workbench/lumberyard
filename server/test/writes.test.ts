@@ -737,7 +737,7 @@ describe('document', () => {
     const read = w.repos.document.bind(w.repos)
     w.repos.document = async asked => {
       const found = await read(asked)
-      await w.repos.claimPublish(asked, { ...NO_PUBLISH, state: 'pending' })
+      await w.repos.claimPublish(asked)
       return found
     }
     okData(await w.write(ANA, docRoom(id), upsert('document', id, { title: 'New title' })))

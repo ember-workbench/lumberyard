@@ -386,15 +386,16 @@ export class Repos {
   }
 
   /**
-   * Sets the publish state to `pending` when it is not `pending` now. False when another publish
-   * of the document is in progress.
+   * Sets the publish state to `pending`, and gives the note as it is then. Null when another
+   * publish of the note is in progress.
    */
-  async claimPublish(id: string, publish: PublishState): Promise<boolean> {
-    const { rows } = await this.db.query(
-      `update documents set publish = $2::jsonb where id = $1 and publish->>'state' <> 'pending' returning id`,
-      [id, JSON.stringify(publish)],
+  async claimPublish(id: string): Promise<KbDocument | null> {
+    const { rows } = await this.db.query<DocumentRow>(
+      `update documents set publish = publish || '{"state": "pending", "error": null}'::jsonb
+       where id = $1 and publish->>'state' <> 'pending' returning *`,
+      [id],
     )
-    return rows.length > 0
+    return rows[0] ? toDocument(rows[0]) : null
   }
 
   // ---- comment events ----

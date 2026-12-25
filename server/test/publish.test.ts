@@ -468,6 +468,15 @@ describe('the state of the pull request', () => {
 })
 
 describe('a publish at the same time as another one', () => {
+  /** The next read of a note gives this copy. */
+  function readOnce(copy: KbDocument): void {
+    const read = w.repos.document.bind(w.repos)
+    w.repos.document = async () => {
+      w.repos.document = read
+      return copy
+    }
+  }
+
   /** A check of the pull requests that read its notes before, and ends now. */
   async function checkWith(notes: KbDocument[]): Promise<void> {
     const read = w.repos.documents.bind(w.repos)
@@ -475,6 +484,21 @@ describe('a publish at the same time as another one', () => {
     await publisher.checkPulls()
     w.repos.documents = read
   }
+
+  it('starts from the note of now, not from the copy that it read', async () => {
+    const { id, add } = await note()
+    await add('paragraph', 'Text.')
+    const copy = await w.repos.document(id)
+    assert.ok(copy)
+    await publish(id)
+    await add('paragraph', 'More text.')
+    readOnce(copy)
+    const done = await publish(id)
+    assert.equal(done.publish.state, 'open')
+    assert.equal(done.prNumber, 1)
+    assert.equal(gh.pulls.length, 1, 'the note has one pull request')
+    assert.match(gh.fileText(MILLWORK, done.prBranch ?? '', FILE) ?? '', /More text\./)
+  })
 
   it('does not get the end of its old pull request', async () => {
     const { id, add } = await note()

@@ -143,12 +143,10 @@ export class Publisher {
   async start(id: string, actor: KbUser): Promise<KbDocument> {
     const github = this.#o.github
     if (!github) throw new PublishError(503, 'Publishing needs GITHUB_TOKEN.')
-    const note = await this.#o.repos.document(id)
-    if (!note) throw new PublishError(404, `No document ${id}.`)
-    const pending: PublishState = { ...note.publish, state: 'pending', error: null }
-    if (!(await this.#o.repos.claimPublish(id, pending)))
-      throw new PublishError(409, 'A publish of this note is in progress.')
-    const started = { ...note, publish: pending }
+    if (!(await this.#o.repos.document(id))) throw new PublishError(404, `No document ${id}.`)
+    // The note of now: a publish that ended after the read gave it a pull request.
+    const started = await this.#o.repos.claimPublish(id)
+    if (!started) throw new PublishError(409, 'A publish of this note is in progress.')
     await this.#announce(id)
     const run: Promise<void> = this.#run(github, started, actor).finally(() =>
       this.#running.delete(run),
