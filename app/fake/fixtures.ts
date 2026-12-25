@@ -1,6 +1,6 @@
 // The data of the fake server: a small index of three pages in two projects, the HTML of each
 // page (a Skillsaw page in embed mode, cut down), and three users.
-import type { IndexPage, KbIndex } from 'kb/lib/kb-index'
+import type { IndexPage, IndexProject, KbIndex } from 'kb/lib/kb-index'
 import type { KbUser } from 'kb/services/session'
 
 export const ANA: KbUser = { id: 'gh:101', login: 'ana', name: 'Ana Lima', avatarUrl: '' }
@@ -99,6 +99,65 @@ const SECTION_TITLES: Record<string, string> = {
   queue: 'The write queue',
 }
 
+/** New copies of the projects of the index. */
+const projects = (): IndexProject[] => [
+  {
+    slug: 'millwork',
+    repo: 'ember-workbench/millwork',
+    name: 'Millwork',
+    docs: 'https://example.com/millwork/',
+    pagesUrl: 'https://example.com/millwork/docs/',
+    kb: '',
+    problem: '',
+    groups: [
+      {
+        id: 'codegen',
+        title: 'Codegen',
+        summary: 'How the contract becomes code.',
+        pages: [CODEGEN, ONE_CONTRACT],
+      },
+    ],
+  },
+  {
+    slug: 'dovetail',
+    repo: 'ember-workbench/dovetail',
+    name: 'Dovetail',
+    docs: 'https://example.com/dovetail/',
+    pagesUrl: 'https://example.com/dovetail/docs/',
+    kb: '',
+    problem: '',
+    groups: [{ id: 'sync', title: 'Sync', summary: '', pages: [OFFLINE] }],
+  },
+]
+
+/** New copies of the pages of the index. */
+const pages = (): IndexPage[] => [
+  page({
+    id: CODEGEN,
+    kind: 'prd',
+    title: 'Codegen from one contract',
+    summary: 'One contract drives the schemas, the enums and the validators.',
+    group: 'Codegen',
+  }),
+  page({
+    id: ONE_CONTRACT,
+    kind: 'adr',
+    title: 'One contract for the client and the server',
+    status: 'Accepted',
+    state: 'accepted',
+    owner: 'Ana Lima',
+    parent: CODEGEN,
+    group: 'Codegen',
+  }),
+  page({
+    id: OFFLINE,
+    kind: 'prd',
+    title: 'Offline writes that always arrive',
+    summary: 'The write queue and the optimistic ledger.',
+    group: 'Sync',
+  }),
+]
+
 /** A new copy of the index of the fake server. */
 export function fixtureIndex(): KbIndex {
   return {
@@ -106,61 +165,8 @@ export function fixtureIndex(): KbIndex {
     name: 'Ember Workbench',
     url: 'https://example.com/knowledge-base/',
     changed: '2026-12-05',
-    projects: [
-      {
-        slug: 'millwork',
-        repo: 'ember-workbench/millwork',
-        name: 'Millwork',
-        docs: 'https://example.com/millwork/',
-        pagesUrl: 'https://example.com/millwork/docs/',
-        kb: '',
-        problem: '',
-        groups: [
-          {
-            id: 'codegen',
-            title: 'Codegen',
-            summary: 'How the contract becomes code.',
-            pages: [CODEGEN, ONE_CONTRACT],
-          },
-        ],
-      },
-      {
-        slug: 'dovetail',
-        repo: 'ember-workbench/dovetail',
-        name: 'Dovetail',
-        docs: 'https://example.com/dovetail/',
-        pagesUrl: 'https://example.com/dovetail/docs/',
-        kb: '',
-        problem: '',
-        groups: [{ id: 'sync', title: 'Sync', summary: '', pages: [OFFLINE] }],
-      },
-    ],
-    pages: [
-      page({
-        id: CODEGEN,
-        kind: 'prd',
-        title: 'Codegen from one contract',
-        summary: 'One contract drives the schemas, the enums and the validators.',
-        group: 'Codegen',
-      }),
-      page({
-        id: ONE_CONTRACT,
-        kind: 'adr',
-        title: 'One contract for the client and the server',
-        status: 'Accepted',
-        state: 'accepted',
-        owner: 'Ana Lima',
-        parent: CODEGEN,
-        group: 'Codegen',
-      }),
-      page({
-        id: OFFLINE,
-        kind: 'prd',
-        title: 'Offline writes that always arrive',
-        summary: 'The write queue and the optimistic ledger.',
-        group: 'Sync',
-      }),
-    ],
+    projects: projects(),
+    pages: pages(),
   }
 }
 
@@ -231,29 +237,8 @@ const EYEBROW: Record<string, string> = {
   adr: 'Architecture decision',
 }
 
-/** The HTML of a page: `main.sheet`, a `section[id]` with an `h2` for each section. */
-export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}): string {
-  const sections = entry.sections
-    .map(section => {
-      const paragraphs = (text[section.id] ?? [])
-        .map(paragraph =>
-          paragraph.startsWith('html:')
-            ? `<p>${paragraph.slice(5)}</p>`
-            : paragraph.startsWith('diagram:')
-              ? `<pre class="mermaid">${escape(paragraph.slice(8))}</pre>`
-              : `<p>${escape(paragraph)}</p>`,
-        )
-        .join('\n')
-      return `<section id="${escape(section.id)}">\n<h2>${escape(section.title)}</h2>\n${paragraphs}\n</section>`
-    })
-    .join('\n')
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>${escape(entry.title)}</title>
-<style>
-  /* The Skillsaw page style, cut down (the livery tokens of the PRD and ADR pages). It is CSS
+/** The style of a page in the frame. */
+const PAGE_STYLE = `  /* The Skillsaw page style, cut down (the livery tokens of the PRD and ADR pages). It is CSS
      only: the text of the page, where the anchors are, stays the same. */
   :root { --accent: #8a5a2b; --paper: #f4f3f0; --surface: #fff; --ink: #181818; --text: #2e2e2e;
     --muted: #5b5b5b; --line: #eceae6; --line-strong: #dcdad5; }
@@ -276,7 +261,29 @@ export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}):
   .diagram { padding: 1rem; border: 1px solid var(--line-strong); border-radius: 8px;
     background: var(--paper); text-align: center; }
   @media (max-width: 40rem) { main.sheet { margin-top: 0; padding: 1.5rem 1rem 40vh; border-radius: 0; } }
-</style>
+`
+
+/** The HTML of one paragraph of `PAGE_TEXT`. */
+function paragraphHtml(paragraph: string): string {
+  if (paragraph.startsWith('html:')) return `<p>${paragraph.slice(5)}</p>`
+  if (paragraph.startsWith('diagram:'))
+    return `<pre class="mermaid">${escape(paragraph.slice(8))}</pre>`
+  return `<p>${escape(paragraph)}</p>`
+}
+
+const sectionHtml = (section: { id: string; title: string }, text: string[]): string =>
+  `<section id="${escape(section.id)}">\n<h2>${escape(section.title)}</h2>\n${text.map(paragraphHtml).join('\n')}\n</section>`
+
+/** The HTML of a page: `main.sheet`, a `section[id]` with an `h2` for each section. */
+export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}): string {
+  const sections = entry.sections.map(s => sectionHtml(s, text[s.id] ?? [])).join('\n')
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${escape(entry.title)}</title>
+<style>
+${PAGE_STYLE}</style>
 </head>
 <body>
 <main class="sheet" data-eyebrow="${escape(EYEBROW[entry.kind] ?? entry.kind)}" data-test-frame-page>

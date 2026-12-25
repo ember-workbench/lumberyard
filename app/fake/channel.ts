@@ -33,6 +33,20 @@ type Message =
 
 type ConnMessage = Extract<Message, { kind: 'opened' | 'message' | 'closed' }>
 
+/** The answer of the server to an HTTP request of another frame, as the person of that frame. */
+async function answerOf(
+  backend: FakeBackend,
+  request: Extract<Message, { kind: 'fetch' }>,
+): Promise<Message> {
+  const init: RequestInit = { method: request.method }
+  if (request.body !== null) init.body = request.body
+  const me = request.as ? (backend.user(request.as) ?? null) : null
+  const response = await backend.fetch(request.path, init, me)
+  const type = response.headers.get('content-type') ?? ''
+  const body = await response.text()
+  return { kind: 'response', id: request.id, status: response.status, type, body }
+}
+
 /** Answers the other frames on the channel `name` with `backend`. Gives a function that stops. */
 export function serveChannel(backend: FakeBackend, name: string): () => void {
   const host = uuid()
@@ -40,38 +54,31 @@ export function serveChannel(backend: FakeBackend, name: string): () => void {
   const post = (message: Message) => channel.postMessage(message)
   const conns = new Map<string, ClientTransport>()
 
+  /** Connects to the server for a connection of another frame. */
+  const open = async (conn: string): Promise<void> => {
+    const transport = backend.connect()
+    conns.set(conn, transport)
+    transport.onMessage(message => post({ kind: 'message', conn, message }))
+    transport.onClose(info => {
+      conns.delete(conn)
+      post({ kind: 'closed', conn, info })
+    })
+    try {
+      await transport.open()
+      post({ kind: 'opened', conn })
+    } catch {
+      conns.delete(conn)
+      post({ kind: 'closed', conn, info: { code: 1011, reason: 'No open', wasClean: false } })
+    }
+  }
+
   channel.onmessage = async ({ data }: MessageEvent<Message>) => {
     if (data.kind === 'hello') return post({ kind: 'here', to: data.from, host })
     if (!('host' in data) || data.host !== host) return
     if (data.kind === 'fetch') {
-      const init: RequestInit = { method: data.method }
-      if (data.body !== null) init.body = data.body
-      const me = data.as ? (backend.user(data.as) ?? null) : null
-      const response = await backend.fetch(data.path, init, me)
-      const type = response.headers.get('content-type') ?? ''
-      post({
-        kind: 'response',
-        id: data.id,
-        status: response.status,
-        type,
-        body: await response.text(),
-      })
+      post(await answerOf(backend, data))
     } else if (data.kind === 'open') {
-      const { conn } = data
-      const transport = backend.connect()
-      conns.set(conn, transport)
-      transport.onMessage(message => post({ kind: 'message', conn, message }))
-      transport.onClose(info => {
-        conns.delete(conn)
-        post({ kind: 'closed', conn, info })
-      })
-      try {
-        await transport.open()
-        post({ kind: 'opened', conn })
-      } catch {
-        conns.delete(conn)
-        post({ kind: 'closed', conn, info: { code: 1011, reason: 'No open', wasClean: false } })
-      }
+      await open(data.conn)
     } else if (data.kind === 'send') {
       conns.get(data.conn)?.send(data.message)
     } else if (data.kind === 'close') {

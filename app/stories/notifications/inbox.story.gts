@@ -21,6 +21,19 @@ class AnasInbox extends Component {
   </template>
 }
 
+/** A thread of three people on the page of Ana. Gives its id. */
+const threadOnHerPage = (backend: FakeBackend): string =>
+  backend.seedThread({
+    page: ONE_CONTRACT,
+    anchor: { section: 'decision', exact: 'We keep one contract in the repo.' },
+    author: BEN,
+    comments: [
+      { author: BEN, body: 'Which repo?' },
+      { author: ANA, body: 'The repo of the project.' },
+      { author: CAL, body: 'And the server reads it from there.' },
+    ],
+  })
+
 async function seed(backend: FakeBackend): Promise<Record<string, string>> {
   const notify = (
     verb: string,
@@ -34,16 +47,7 @@ async function seed(backend: FakeBackend): Promise<Record<string, string>> {
       target,
       attributes,
     })
-  const thread = backend.seedThread({
-    page: ONE_CONTRACT,
-    anchor: { section: 'decision', exact: 'We keep one contract in the repo.' },
-    author: BEN,
-    comments: [
-      { author: BEN, body: 'Which repo?' },
-      { author: ANA, body: 'The repo of the project.' },
-      { author: CAL, body: 'And the server reads it from there.' },
-    ],
-  })
+  const thread = threadOnHerPage(backend)
   const note = backend.seedDocument({ title: 'Release checklist', owner: ANA })
   await notify(
     'replied',
