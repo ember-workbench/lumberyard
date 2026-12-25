@@ -546,6 +546,37 @@ describe('the move of a tenant', () => {
     assert.equal(await count(team, 'threads', acme.id), 1, 'the pool opens again')
   })
 
+  it('closes the pool of an old link after its last request', async () => {
+    let closed = 0
+    let go = () => {}
+    const waits = new Promise<void>(resolve => (go = resolve))
+    const slow: Db = {
+      query: async (sql, params) => {
+        // As a request that waits for a connection of the pool.
+        if (sql === 'select 7 as n') await waits
+        return team.query(sql, params)
+      },
+      transaction: work => team.transaction(work),
+      close: async () => void closed++,
+    }
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => slow,
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    const { db } = await all.route(acme.id)
+    const answer = db.query('select 7 as n')
+    await all.unlink(acme.id)
+    assert.equal(closed, 0, 'the request is not done')
+    go()
+    assert.deepEqual((await answer).rows, [{ n: 7 }])
+    await all.close()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(closed, 1)
+  })
+
   it('needs KB_DATABASE_KEY, a good URL and a database that answers', async () => {
     const make = (key: string | null, connect: () => Db) =>
       new TeamDatabases({ db: shared, key, connect, onError: () => {} })

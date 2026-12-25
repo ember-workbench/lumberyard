@@ -90,6 +90,8 @@ interface Pool {
   url: string
   db: Db | null
   usedAt: number
+  /** The requests that use the pool now, or wait for a connection of it. */
+  uses: Set<Promise<unknown>>
 }
 
 const jsonOf = (value: unknown) =>
@@ -270,7 +272,7 @@ export class TeamDatabases {
     const key = this.#checkedKey(url, tenant)
     // The rows go first to the shared database, and the link takes them along from there.
     if (await this.#otherLink(tenant.id, url)) await this.unlink(tenant.id, onState)
-    await this.#close(tenant.id)
+    void this.#close(tenant.id)
     await this.#o.db.query(
       `insert into tenant_databases (tenant_id, provider, project, url_sealed, state)
        values ($1, $2, $3, $4, 'copying')
@@ -290,7 +292,7 @@ export class TeamDatabases {
         'failed',
         error instanceof Error ? error.message : String(error),
       )
-      await this.#close(tenant.id)
+      void this.#close(tenant.id)
       throw error
     }
   }
@@ -324,7 +326,7 @@ export class TeamDatabases {
       }
     }
     await this.#o.db.query('delete from tenant_databases where tenant_id = $1', [tenantId])
-    await this.#close(tenantId)
+    void this.#close(tenantId)
   }
 
   /** Deletes the data of each uninstalled tenant in its team database, before the shared purge. */
@@ -342,7 +344,7 @@ export class TeamDatabases {
       } catch (error) {
         this.#o.onError(error)
       }
-      await this.#close(id)
+      void this.#close(id)
     }
   }
 
@@ -358,7 +360,7 @@ export class TeamDatabases {
   }
 
   async close(): Promise<void> {
-    for (const id of [...this.#pools.keys()]) await this.#close(id)
+    await Promise.all([...this.#pools.keys()].map(id => this.#close(id)))
   }
 
   #connect(url: string): Db {
@@ -427,26 +429,38 @@ export class TeamDatabases {
 
   /** A Db for the team database that opens its pool at each use, after an idle close. */
   #lazy(tenantId: string, url: string): Db {
-    const pool = (): Db => {
+    const use = <T>(work: (db: Db) => Promise<T>): Promise<T> => {
       let entry = this.#pools.get(tenantId)
       if (!entry || entry.url !== url) {
-        entry = { url, db: null, usedAt: 0 }
+        entry = { url, db: null, usedAt: 0, uses: new Set() }
         this.#pools.set(tenantId, entry)
       }
       entry.usedAt = this.#now()
       entry.db ??= this.#connect(url)
-      return entry.db
+      const { uses } = entry
+      const used = work(entry.db)
+      uses.add(used)
+      const end = () => void uses.delete(used)
+      used.then(end, end)
+      return used
     }
     return {
-      query: (sql, params) => pool().query(sql, params),
-      transaction: work => pool().transaction(work),
+      query: (sql, params) => use(db => db.query(sql, params)),
+      transaction: work => use(db => db.transaction(work)),
       close: async () => {},
     }
   }
 
+  /**
+   * Closes the pool of a tenant after its last request: a request that waits for a connection of
+   * a closed pool never gets an answer. A database that is gone can make this slow, so a change
+   * of the link does not wait for it.
+   */
   async #close(tenantId: string): Promise<void> {
     const entry = this.#pools.get(tenantId)
     this.#pools.delete(tenantId)
-    await entry?.db?.close().catch(this.#o.onError)
+    if (!entry?.db) return
+    await Promise.allSettled(entry.uses)
+    await entry.db.close().catch(this.#o.onError)
   }
 }
