@@ -577,6 +577,32 @@ describe('the move of a tenant', () => {
     assert.equal(closed, 1)
   })
 
+  it('closes each pool that it opened, also for a request with the URL of the old link', async () => {
+    const next = await pgliteDb()
+    const open: string[] = []
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url => {
+        open.push(url)
+        const close = async () => void open.splice(open.indexOf(url), 1)
+        return { ...kept(url === TEAM_URL ? team : next), close }
+      },
+      onError: error => assert.fail(String(error)),
+    })
+    const NEXT = 'postgres://acme:pw@db2.acme.example/kb'
+    await all.link(acme, TEAM_URL)
+    const old = await all.route(acme.id)
+    await all.link(acme, NEXT)
+    await old.db.query('select 1')
+    await (await all.route(acme.id)).db.query('select 1')
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(open, [NEXT])
+    await all.close()
+    assert.deepEqual(open, [])
+    await next.close()
+  })
+
   it('needs KB_DATABASE_KEY, a good URL and a database that answers', async () => {
     const make = (key: string | null, connect: () => Db) =>
       new TeamDatabases({ db: shared, key, connect, onError: () => {} })

@@ -432,6 +432,8 @@ export class TeamDatabases {
     const use = <T>(work: (db: Db) => Promise<T>): Promise<T> => {
       let entry = this.#pools.get(tenantId)
       if (!entry || entry.url !== url) {
+        // A request from before a change of the link still has the other URL.
+        if (entry) void this.#end(entry)
         entry = { url, db: null, usedAt: 0, uses: new Set() }
         this.#pools.set(tenantId, entry)
       }
@@ -451,16 +453,21 @@ export class TeamDatabases {
     }
   }
 
-  /**
-   * Closes the pool of a tenant after its last request: a request that waits for a connection of
-   * a closed pool never gets an answer. A database that is gone can make this slow, so a change
-   * of the link does not wait for it.
-   */
+  /** Closes the pool of a tenant. The next use opens another one. */
   async #close(tenantId: string): Promise<void> {
     const entry = this.#pools.get(tenantId)
     this.#pools.delete(tenantId)
-    if (!entry?.db) return
-    await Promise.allSettled(entry.uses)
-    await entry.db.close().catch(this.#o.onError)
+    if (entry) await this.#end(entry)
+  }
+
+  /**
+   * Closes a pool after its last request: a request that waits for a connection of a closed pool
+   * never gets an answer. A database that is gone can make this slow, so a change of the link
+   * does not wait for it.
+   */
+  async #end({ db, uses }: Pool): Promise<void> {
+    if (!db) return
+    await Promise.allSettled(uses)
+    await db.close().catch(this.#o.onError)
   }
 }
