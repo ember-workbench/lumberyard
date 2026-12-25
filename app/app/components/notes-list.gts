@@ -5,20 +5,15 @@ import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
-import { LinkTo } from '@ember/routing'
-import { on } from '@ember/modifier'
-import { array, fn, hash } from '@ember/helper'
-import type RouterService from '@ember/routing/router-service'
-import { Badge, Button, Empty, Input, Label, NativeSelect } from '@ember-joinery/ember'
-import { LatticeBoard, LatticeGrid } from '@ember-lattice/ember'
-import type { GridRow } from '@ember-lattice/ember'
+import { Empty } from '@ember-joinery/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import { DocumentStatus, PublishState } from 'kb/lib/enums'
 import { kbRoom, nameOf, noteFields } from 'kb/lib/records'
-import { timeAgo } from 'kb/lib/time'
 import type KbService from 'kb/services/kb'
 import type NotesService from 'kb/services/notes'
-import { STATUSES } from './note-form.gts'
+import NotesBoard from './notes-board.gts'
+import NotesFilters from './notes-filters.gts'
+import NotesGrid from './notes-grid.gts'
 
 /** One row of the grid, and one card of the board: one note. */
 export interface NoteRow {
@@ -34,18 +29,10 @@ export interface NoteRow {
 
 export type NotesView = 'table' | 'board'
 
-const STATUS_FILTERS = [
-  { value: 'all', label: 'All' },
-  ...STATUSES.map(status => ({ value: status.value, label: status.label })),
-]
-
-const LANES: readonly string[] = STATUSES.map(status => status.value)
-
 export default class NotesList extends Component {
   @service declare dovetail: DovetailService
   @service declare kb: KbService
   @service declare notes: NotesService
-  @service declare router: RouterService
 
   @tracked view: NotesView = 'table'
   @tracked statusFilter = 'all'
@@ -99,10 +86,6 @@ export default class NotesList extends Component {
     return n === 1 ? '1 note' : `${n} notes`
   }
 
-  get isTable(): boolean {
-    return this.view === 'table'
-  }
-
   get isBoard(): boolean {
     return this.view === 'board'
   }
@@ -119,18 +102,6 @@ export default class NotesList extends Component {
     this.query = value
   }
 
-  rowId = (row: NoteRow): string => row.id
-
-  open = ({ row }: { row: GridRow }): void => {
-    void this.router.transitionTo('notes.note', row.id)
-  }
-
-  ago = (iso: unknown): string => timeAgo(typeof iso === 'string' ? iso : undefined)
-
-  laneOf = (row: NoteRow): string => row.status.value
-
-  laneLabel = (lane: string): string => DocumentStatus.valueFor(lane)?.label ?? lane
-
   /** A card that moves to another lane: the note gets that status. */
   move = async (row: NoteRow, toLane: string): Promise<void> => {
     this.moveError = null
@@ -146,124 +117,23 @@ export default class NotesList extends Component {
 
   <template>
     <section class='kb-notes' data-test-notes-list>
-      <div class='kb-filters' role='search'>
-        <div class='kb-filter'>
-          <Label for='kb-notes-status'>Status</Label>
-          <NativeSelect
-            id='kb-notes-status'
-            @size='sm'
-            @name='status'
-            @value={{this.statusFilter}}
-            @onValueChange={{this.setStatus}}
-            data-test-notes-status
-            as |s|
-          >
-            {{#each STATUS_FILTERS as |filter|}}
-              <s.Option @value={{filter.value}}>{{filter.label}}</s.Option>
-            {{/each}}
-          </NativeSelect>
-        </div>
-        <div class='kb-filter kb-filter--grow'>
-          <Label for='kb-notes-query'>Filter</Label>
-          <Input
-            id='kb-notes-query'
-            type='search'
-            placeholder='Title, project or owner'
-            @value={{this.query}}
-            @onValueChange={{this.setQuery}}
-            data-test-notes-query
-          />
-        </div>
-        <p class='kb-muted kb-filter-count' data-test-notes-count>{{this.count}}</p>
-        <div class='kb-view-switch' role='group' aria-label='View'>
-          <Button
-            @variant={{if this.isTable 'secondary' 'ghost'}}
-            @size='sm'
-            aria-pressed={{if this.isTable 'true' 'false'}}
-            data-test-notes-view='table'
-            {{on 'click' (fn this.show 'table')}}
-          >Table</Button>
-          <Button
-            @variant={{if this.isBoard 'secondary' 'ghost'}}
-            @size='sm'
-            aria-pressed={{if this.isBoard 'true' 'false'}}
-            data-test-notes-view='board'
-            {{on 'click' (fn this.show 'board')}}
-          >Board</Button>
-        </div>
-      </div>
+      <NotesFilters
+        @status={{this.statusFilter}}
+        @onStatus={{this.setStatus}}
+        @query={{this.query}}
+        @onQuery={{this.setQuery}}
+        @count={{this.count}}
+        @view={{this.view}}
+        @onView={{this.show}}
+      />
 
       {{#if this.error}}
         <p class='kb-error' role='alert' data-test-notes-error>The notes did not load:
           {{this.error}}</p>
       {{else if this.isBoard}}
-        {{#if this.moveError}}
-          <p class='kb-error' role='alert' data-test-notes-move-error>The move did not save:
-            {{this.moveError}}</p>
-        {{/if}}
-        <div class='kb-board-box'>
-          <LatticeBoard
-            @items={{this.rows}}
-            @label='Notes by status'
-            @getItemId={{this.rowId}}
-            @lanes={{LANES}}
-            @laneOf={{this.laneOf}}
-            @laneLabel={{this.laneLabel}}
-            @onMove={{this.move}}
-            as |row|
-          >
-            <div class='kb-note-card'>
-              <LinkTo
-                @route='notes.note'
-                @model={{row.id}}
-                data-test-notes-open={{row.id}}
-              >{{row.title}}</LinkTo>
-              <span class='kb-muted'>{{row.project}} · {{row.owner}}</span>
-            </div>
-          </LatticeBoard>
-        </div>
+        <NotesBoard @rows={{this.rows}} @onMove={{this.move}} @error={{this.moveError}} />
       {{else if this.rows.length}}
-        <div class='kb-grid-box'>
-          <LatticeGrid
-            @data={{this.rows}}
-            @label='Notes'
-            @getRowId={{this.rowId}}
-            @initialState={{hash sorting=(array (hash id='updatedAt' desc=true))}}
-            @onCellActivate={{this.open}}
-            as |g|
-          >
-            <g.Column @id='title' @label='Title' @sortable={{true}} @flex={{3}}>
-              <:cell as |c|>
-                <LinkTo
-                  @route='notes.note'
-                  @model={{c.data.id}}
-                  data-test-notes-open={{c.data.id}}
-                >{{c.data.title}}</LinkTo>
-              </:cell>
-            </g.Column>
-            <g.Column @id='project' @label='Project' @sortable={{true}} @flex={{1}} />
-            <g.Column @id='status' @label='Status' @size={{130}}>
-              <:cell as |c|>
-                <Badge
-                  @variant={{c.data.status.badge}}
-                  class={{c.data.status.className}}
-                >{{c.data.status.label}}</Badge>
-              </:cell>
-            </g.Column>
-            <g.Column @id='owner' @label='Owner' @sortable={{true}} @flex={{1}} />
-            <g.Column @id='updatedAt' @label='Changed' @sortable={{true}} @size={{120}}>
-              <:cell as |c|>{{this.ago c.value}}</:cell>
-            </g.Column>
-            <g.Column @id='publish' @label='Publish' @size={{170}}>
-              <:cell as |c|>
-                <Badge
-                  @variant={{c.data.publish.badge}}
-                  class={{c.data.publish.className}}
-                >{{c.data.publish.label}}</Badge>
-              </:cell>
-            </g.Column>
-          </LatticeGrid>
-        </div>
+        <NotesGrid @rows={{this.rows}} />
       {{else if this.loading}}
         <p class='kb-muted' data-test-notes-loading>Loading the notes…</p>
       {{else}}

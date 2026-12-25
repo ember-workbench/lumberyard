@@ -104,6 +104,17 @@ export class ThreadHarness extends ComponentHarness {
     return clean(await this.elementBy(testId('fw-error')).text())
   }
 
+  /** The error of the last change of the thread, or ''. */
+  async error(): Promise<string> {
+    const error = this.elementBy(testId('thread-error'))
+    return (await error.count()) ? clean(await error.text()) : ''
+  }
+
+  /** Closes the open form with no send. */
+  async cancel(): Promise<void> {
+    await this.elementBy(testId('composer-cancel')).click()
+  }
+
   async canReply(): Promise<boolean> {
     return (await this.elementBy(testId('thread-reply')).count()) > 0
   }

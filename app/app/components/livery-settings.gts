@@ -22,6 +22,8 @@ import { ApiError } from 'kb/services/api'
 import type ApiService from 'kb/services/api'
 import type LiveryService from 'kb/services/livery'
 import ColourControl from './colour-control.gts'
+import LiveryLogo from './livery-logo.gts'
+import LiveryPreview from './livery-preview.gts'
 
 const FIELDS = ['name', 'mark', 'accent', 'accentDark', 'paper'] as const
 type Field = (typeof FIELDS)[number]
@@ -303,78 +305,21 @@ export default class LiverySettings extends Component<LiverySettingsSignature> {
           </div>
         </Form>
 
-        <section class='kb-livery-logo' aria-labelledby='kb-livery-logo-title'>
-          <h2 id='kb-livery-logo-title'>Logo</h2>
-          <div class='kb-livery-logo-row'>
-            <span class='kb-livery-logo-box'>
-              {{#if this.livery.logo}}
-                <img src={{this.livery.logo}} alt='Current logo' />
-              {{else}}
-                <span aria-hidden='true'>{{this.draft.mark}}</span>
-              {{/if}}
-            </span>
-            <label class='kb-livery-file'>
-              Upload a logo
-              <input
-                type='file'
-                accept='image/png,image/svg+xml'
-                aria-describedby='kb-livery-logo-hint kb-livery-logo-error'
-                data-test-livery-logo
-                {{on 'change' this.upload}}
-              />
-            </label>
-            {{#if this.livery.logo}}
-              <Button
-                @variant='outline'
-                @size='sm'
-                type='button'
-                aria-describedby='kb-livery-logo-error'
-                data-test-livery-remove-logo
-                {{on 'click' this.removeLogo}}
-              >Remove logo</Button>
-            {{/if}}
-          </div>
-          <p id='kb-livery-logo-hint' class='kb-muted'>
-            A PNG or an SVG of 256 KB or less. It shows in place of the mark.
-          </p>
-          <p
-            id='kb-livery-logo-error'
-            class='kb-livery-error'
-            role='alert'
-            data-test-livery-logo-error
-          >{{this.logoError}}</p>
-        </section>
+        <LiveryLogo
+          @logo={{this.livery.logo}}
+          @mark={{this.draft.mark}}
+          @error={{this.logoError}}
+          @onUpload={{this.upload}}
+          @onRemove={{this.removeLogo}}
+        />
       </div>
 
-      <section class='kb-livery-stage' aria-labelledby='kb-livery-preview-title'>
-        <h2 id='kb-livery-preview-title'>Preview</h2>
-        <style>{{this.previewCss}}</style>
-        <div class='kb-livery-preview' data-test-livery-preview>
-          <div class='kb-lp-side'>
-            <div class='kb-lp-brand'>
-              {{#if this.livery.logo}}
-                <img src={{this.livery.logo}} alt='' width='20' height='20' />
-              {{else}}
-                <span class='kb-side-mark' aria-hidden='true'>{{this.draft.mark}}</span>
-              {{/if}}
-              <span data-test-livery-preview-name>{{this.draft.name}}</span>
-            </div>
-            <span class='kb-lp-row kb-lp-row--active'>Pages</span>
-            <span class='kb-lp-row'>Comments</span>
-            <span class='kb-lp-row'>Notes</span>
-          </div>
-          <div class='kb-lp-page'>
-            <p class='kb-lp-eyebrow'>PRD</p>
-            <p class='kb-lp-title'>Codegen from one contract</p>
-            <p>
-              The generated files are
-              <span class='kb-lp-highlight'>committed</span>, and each
-              <span class='kb-lp-link'>link</span>
-              takes the accent.
-            </p>
-          </div>
-        </div>
-      </section>
+      <LiveryPreview
+        @css={{this.previewCss}}
+        @logo={{this.livery.logo}}
+        @mark={{this.draft.mark}}
+        @name={{this.draft.name}}
+      />
     </div>
   </template>
 }
