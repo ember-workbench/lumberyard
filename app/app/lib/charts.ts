@@ -125,16 +125,25 @@ export class PublishChart extends Machine<PublishFlow> {
   follow(facts: PublishFacts): void {
     const target = PublishFlow.valueFor(facts.state) ?? None
     const prUrl = facts.prUrl ?? null
-    const error = facts.error ?? null
+    const error = target === Failed ? (facts.error ?? 'The publish stopped.') : null
     if (!this.matches(target)) {
-      if (target === Pending && this.can['publish']) this.publish()
-      else if (target === Pending && this.can['retry']) this.retry()
-      else if (target === Open && this.can['opened']) this.opened(prUrl)
-      else if (target === Merged && this.can['merged']) this.merged(prUrl)
-      else if (target === Failed && this.can['failed']) this.failed(error ?? 'The publish stopped.')
+      const step = this.#stepTo(target, prUrl, error ?? '')
+      if (step) step()
       else this.restore({ configuration: [target.value] })
     }
     if (prUrl) this.prUrl = prUrl
-    this.error = target === Failed ? (error ?? 'The publish stopped.') : null
+    this.error = error
+  }
+
+  /** The transition from the state of the chart to `target`, or null when no step goes there. */
+  #stepTo(target: PublishFlow, prUrl: string | null, error: string): (() => void) | null {
+    if (target === Pending) {
+      if (this.can['publish']) return () => this.publish()
+      return this.can['retry'] ? () => this.retry() : null
+    }
+    if (target === Open && this.can['opened']) return () => this.opened(prUrl)
+    if (target === Merged && this.can['merged']) return () => this.merged(prUrl)
+    if (target === Failed && this.can['failed']) return () => this.failed(error)
+    return null
   }
 }

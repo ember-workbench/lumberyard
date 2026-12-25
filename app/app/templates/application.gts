@@ -4,17 +4,17 @@ import { modifier } from 'ember-modifier'
 import { waitForPromise } from '@ember/test-waiters'
 import type RouterService from '@ember/routing/router-service'
 import { on } from '@ember/modifier'
-import { AppShell, Button, Icon } from '@ember-joinery/ember'
-import { PANEL_LEFT } from 'kb/lib/icons'
-import { NARROW, SHORTCUT } from 'kb/services/layout'
+import { AppShell } from '@ember-joinery/ember'
+import { NARROW } from 'kb/services/layout'
 import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
 import WorkspaceSidebar from 'kb/components/workspace-sidebar'
+import WorkspaceMarks from 'kb/components/workspace-marks'
+import WorkspaceMenuBar from 'kb/components/workspace-menu-bar'
 import DemoNotice from 'kb/components/demo-notice'
 import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
 import type LiveryService from 'kb/services/livery'
-import { restyle } from 'kb/lib/highlights'
 
 export default class ApplicationTemplate extends Component {
   @service declare flags: FlagsService
@@ -64,11 +64,19 @@ export default class ApplicationTemplate extends Component {
     }
   })
 
-  sidebarTitle = `Sidebar (${SHORTCUT.sidebar})`
+  /** The page route of the workspace has the inspector in the Aside region. */
+  get hasInspector(): boolean {
+    return this.flags.viewerV2 && this.router.currentRouteName === 'page'
+  }
 
-  /** The page route has the inspector in the Aside region. */
-  get onPage(): boolean {
-    return this.router.currentRouteName === 'page'
+  /** `data-state` of the Aside region. */
+  get inspectorState(): 'open' | 'closed' {
+    return this.layout.inspectorShown ? 'open' : 'closed'
+  }
+
+  /** `data-test-workspace` of the shell, for the tests. */
+  get workspaceMark(): 'true' | undefined {
+    return this.flags.viewerV2 ? 'true' : undefined
   }
 
   /**
@@ -84,25 +92,10 @@ export default class ApplicationTemplate extends Component {
       })
   })
 
-  /**
-   * Writes the highlight sheets of the pages again when the livery CSS or the theme changes. A
-   * modifier runs after the render, so the new tokens are in the styles of the app then.
-   */
-  restyleHighlights = modifier((_element: HTMLElement, changes: [string, string]) => {
-    // Each change is read, so the modifier runs again when one of them changes.
-    if (changes.every(change => typeof change === 'string')) restyle()
-  })
-
-  /** With the flag `kb.viewer-v2`: the livery marks on `<html>`, and the shortcuts. */
-  workspace = modifier(() => this.layout.start(document.documentElement))
-
   <template>
     <DemoNotice />
     {{#if this.flags.viewerV2}}
-      <span hidden {{this.workspace}}></span>
-    {{/if}}
-    {{#if this.flags.viewerV2}}
-      <span hidden {{this.restyleHighlights this.livery.css this.layout.theme}}></span>
+      <WorkspaceMarks />
     {{/if}}
     {{#if this.livery.css}}
       {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}
@@ -115,7 +108,7 @@ export default class ApplicationTemplate extends Component {
       class='kb-shell'
       data-narrow={{this.narrow}}
       data-drawer={{this.drawer}}
-      data-test-workspace={{if this.flags.viewerV2 'true'}}
+      data-test-workspace={{this.workspaceMark}}
       as |shell|
     >
       {{#if this.flags.viewerV2}}
@@ -131,35 +124,18 @@ export default class ApplicationTemplate extends Component {
       <shell.Main class='kb-main'>
         {{#if this.flags.viewerV2}}
           {{! Less than 768px wide, the sidebar is a drawer: this button opens it. }}
-          <div class='kb-menu-bar'>
-            <Button
-              @variant='ghost'
-              @size='icon'
-              class='kb-menu'
-              aria-controls='kb-sidebar'
-              aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
-              aria-label='Sidebar'
-              aria-keyshortcuts='Control+B Meta+B'
-              title={{this.sidebarTitle}}
-              data-test-menu
-              {{on 'click' this.layout.toggleSidebar}}
-            >
-              <Icon @icon={{PANEL_LEFT}} @size={{16}} />
-            </Button>
-          </div>
+          <WorkspaceMenuBar />
         {{/if}}
         {{outlet}}
       </shell.Main>
-      {{#if this.flags.viewerV2}}
-        {{#if this.onPage}}
-          <shell.Aside
-            @label='Side panel'
-            id='kb-inspector'
-            class='kb-aside'
-            data-state={{if this.layout.inspectorShown 'open' 'closed'}}
-            {{this.inspectorHost}}
-          />
-        {{/if}}
+      {{#if this.hasInspector}}
+        <shell.Aside
+          @label='Side panel'
+          id='kb-inspector'
+          class='kb-aside'
+          data-state={{this.inspectorState}}
+          {{this.inspectorHost}}
+        />
       {{/if}}
       {{! It is fixed, out of the grid of the shell. }}
       {{#if this.drawer}}

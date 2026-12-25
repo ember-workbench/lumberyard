@@ -223,6 +223,21 @@ export class Repos {
     )
   }
 
+  /**
+   * Saves the result of an anchor check, and gives the thread as it is after that, or null when
+   * it is not there. It reads the state in the same statement and does not write the resolve, so
+   * a resolve or a reopen at the same time stays.
+   */
+  async saveCheck(id: string, lost: boolean, checkedHash: string): Promise<Thread | null> {
+    const { rows } = await this.db.query<ThreadRow>(
+      `update threads set anchor_lost = $2, checked_hash = $3,
+         state = case when state = 'resolved' then state when $2 then 'outdated' else 'open' end
+       where id = $1 returning *`,
+      [id, lost, checkedHash],
+    )
+    return rows[0] ? toThread(rows[0]) : null
+  }
+
   // ---- comments ----
 
   async comment(id: string): Promise<Comment | null> {
@@ -298,26 +313,12 @@ export class Repos {
     )
   }
 
+  /** Saves the fields that a user can change, so a publish at the same time keeps its state. */
   async updateDocument(d: KbDocument): Promise<void> {
     await this.db.query(
       `update documents set title = $2, project = $3, grp = $4, parent = $5, status = $6, owner_id = $7,
-         updated_at = $8, publish = $9::jsonb, pr_repo = $10, pr_number = $11, pr_branch = $12, base_hash = $13
-       where id = $1`,
-      [
-        d.id,
-        d.title,
-        d.project,
-        d.group,
-        d.parent,
-        d.status,
-        d.ownerId,
-        d.updatedAt,
-        JSON.stringify(d.publish),
-        d.prRepo,
-        d.prNumber,
-        d.prBranch,
-        d.baseHash,
-      ],
+         updated_at = $8 where id = $1`,
+      [d.id, d.title, d.project, d.group, d.parent, d.status, d.ownerId, d.updatedAt],
     )
   }
 

@@ -17,6 +17,7 @@ import { ThreadState } from 'kb/lib/enums'
 import { orgApi } from 'kb/lib/org'
 import { kbRoom, nameOf } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
+import { cut } from 'kb/lib/text'
 import { timeAgo } from 'kb/lib/time'
 import type ApiService from 'kb/services/api'
 import type CommentsService from 'kb/services/comments'
@@ -53,7 +54,6 @@ function matchesState(state: ThreadState, filter: StateFilter): boolean {
 }
 
 const QUOTE = 120
-const short = (text: string) => (text.length > QUOTE ? `${text.slice(0, QUOTE)}…` : text)
 
 export default class OpenComments extends Component {
   @service declare api: ApiService
@@ -97,7 +97,7 @@ export default class OpenComments extends Component {
           pageId: thread.page,
           page: this.kb.pageTitle(thread.page),
           section: this.kb.sectionTitle(thread.page, thread.anchor?.section),
-          quote: short(thread.anchor?.exact ?? ''),
+          quote: cut(thread.anchor?.exact ?? '', QUOTE),
           author: nameOf(thread.author),
           createdAt: thread.createdAt ?? '',
           state: thread.state ?? ThreadState.Open,

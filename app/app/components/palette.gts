@@ -6,7 +6,7 @@ import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import type RouterService from '@ember/routing/router-service'
 import { Button, Kbd } from '@ember-joinery/ember'
-import type { Hit } from '@scribe-ts/core'
+import type { Hit, SearchProvider } from '@scribe-ts/core'
 import { CommandPalette, PaletteMachine, contexts, defineCommand } from '@scribe-ts/palette'
 import type { Option } from '@scribe-ts/palette'
 import type BenchdogService from '@benchdog-ts/ember/services/benchdog'
@@ -42,12 +42,26 @@ export default class Palette extends Component<PaletteSignature> {
 
   readonly palette: PaletteMachine
 
+  /** The search of the index now: the palette can be there before the index of the team loads. */
+  readonly #search: SearchProvider
+
   constructor(owner: Owner, args: object) {
     super(owner, args)
+    const { kb } = this
+    this.#search = {
+      get name() {
+        return kb.search.name
+      },
+      get supports() {
+        return kb.search.supports
+      },
+      search: (index, query) => kb.search.search(index, query),
+      multiSearch: requests => kb.search.multiSearch(requests),
+    }
     this.palette = new PaletteMachine({
       commands: this.commands,
       search: {
-        provider: this.kb.search,
+        provider: this.#search,
         index: 'pages',
         label: hit => hitOption(hit).label,
         onSelect: hit => this.go(hit.id),
@@ -65,7 +79,11 @@ export default class Palette extends Component<PaletteSignature> {
   }
 
   get commands() {
-    const signedIn = () => this.session.signedIn
+    return [...this.#pageCommands(), ...this.#sessionCommands()]
+  }
+
+  /** Go to a page, make a note, and the comments. */
+  #pageCommands() {
     return [
       defineCommand({
         id: 'kb.go',
@@ -75,7 +93,7 @@ export default class Palette extends Component<PaletteSignature> {
           {
             name: 'page',
             title: 'Choose a page or a section',
-            options: { search: this.kb.search, index: 'pages', toOption: hitOption, perPage: 8 },
+            options: { search: this.#search, index: 'pages', toOption: hitOption, perPage: 8 },
           },
         ],
         run: ({ args }) => this.go(args['page'] ?? ''),
@@ -102,6 +120,13 @@ export default class Palette extends Component<PaletteSignature> {
         run: ({ context }) => this.comments.resolveThread(context['thread'] ?? ''),
         undo: (_value, { context }) => this.comments.reopenThread(context['thread'] ?? ''),
       }),
+    ]
+  }
+
+  /** The sign-in and the sign-out. */
+  #sessionCommands() {
+    const signedIn = () => this.session.signedIn
+    return [
       defineCommand({
         id: 'kb.sign-in',
         title: 'Sign in with GitHub',

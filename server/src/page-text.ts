@@ -59,15 +59,11 @@ export function pageText(html: string): PageText {
   const main =
     findElement(document, e => e.tagName === 'main') ??
     findElement(document, e => e.tagName === 'body')
+  if (!main) return { main: '', sections: new Map() }
   const sections = new Map<string, string>()
-  if (main) {
-    for (const section of findElements(
-      main,
-      e => e.tagName === 'section' && Boolean(attr(e, 'id')),
-    )) {
-      const id = attr(section, 'id') ?? ''
-      if (!sections.has(id)) sections.set(id, normalizeText(textContent(section)))
-    }
+  for (const section of findElements(main, e => e.tagName === 'section')) {
+    const id = attr(section, 'id')
+    if (id && !sections.has(id)) sections.set(id, normalizeText(textContent(section)))
   }
-  return { main: main ? normalizeText(textContent(main)) : '', sections }
+  return { main: normalizeText(textContent(main)), sections }
 }

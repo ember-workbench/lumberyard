@@ -33,7 +33,8 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 export const commentValidator = schema<{ body: string }>(model => {
   const body = text(model.body).trim()
   if (!body) return [{ message: 'Write a comment.', path: ['body'] }]
-  if (body.length > MAX_COMMENT)
+  // The server counts code points too: an emoji is one character.
+  if ([...body].length > MAX_COMMENT)
     return [{ message: `A comment has at most ${MAX_COMMENT} characters.`, path: ['body'] }]
   return []
 })

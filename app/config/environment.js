@@ -5,6 +5,12 @@ const COLLECTOR = 'https://otel.ember-workbench.dev'
 /** The only origin that sends to COLLECTOR: the Ember Workbench deploy of Lumberyard. */
 const COLLECTOR_ORIGIN = 'https://lumberyard.ember-workbench.dev'
 
+/** True for an http or https URL with no user, password, query or hash. */
+function isPlain(url) {
+  const web = url.protocol === 'https:' || url.protocol === 'http:'
+  return web && !(url.username || url.password || url.search || url.hash)
+}
+
 /**
  * The RUM endpoint of a build. A production build of the app sends to the public Collector, and
  * `KB_RUM_ENDPOINT` changes it (empty: RUM is off). A test, a development run, the demo of the
@@ -18,15 +24,7 @@ function rumEndpoint(environment) {
   const value = given.trim()
   if (value === '') return ''
   // The endpoint goes in the public bundle: no user, password, query or hash.
-  const url = URL.canParse(value) ? new URL(value) : null
-  if (
-    !url ||
-    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash
-  )
+  if (!URL.canParse(value) || !isPlain(new URL(value)))
     throw new Error(
       'KB_RUM_ENDPOINT must be an http or https URL with no user, password, query or hash.',
     )
@@ -71,6 +69,12 @@ module.exports = function (environment) {
     },
   }
 
+  changeForBuild(ENV, environment)
+  return ENV
+}
+
+/** The changes of the config for the demo of the site and for the tests. */
+function changeForBuild(ENV, environment) {
   // The demo of the site (vite-demo.mjs) is static files at /lumberyard/demo/: the routes go in
   // the hash, so a reload of a deep link loads the demo, not the 404 page of the site.
   if (process.env.LUMBERYARD_DEMO) {
@@ -86,6 +90,4 @@ module.exports = function (environment) {
     ENV.APP.autoboot = false
     ENV.kb.devLogin = true
   }
-
-  return ENV
 }
