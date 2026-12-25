@@ -20,6 +20,7 @@ import type { IndexSource } from './index-source.ts'
 import { apiError, isObject } from './jsonapi.ts'
 import type { People } from './people.ts'
 import type { Reanchor } from './reanchor.ts'
+import { NOTE_FIELDS } from './repos.ts'
 import type { Repos } from './repos.ts'
 import { DOCUMENT_STATUSES, EVENT_KINDS, NO_PUBLISH, THREAD_STATES, WORKBENCH } from './types.ts'
 import type {
@@ -241,9 +242,6 @@ function checkGroup(value: JsonValue | undefined): string {
 
 const checkStatus = (value: JsonValue | undefined) =>
   checkEnum<DocumentStatus>(value, DOCUMENT_STATUSES, '/data/attributes/status')
-
-/** The fields of a note that a user can change. */
-const NOTE_FIELDS = ['title', 'project', 'group', 'parent', 'status', 'ownerId'] as const
 
 /** The id of the note that a comment-event names, as an attribute or as a relationship. */
 const eventNoteId = ({ data, attrs }: Write) =>
@@ -554,8 +552,9 @@ export class Writes {
       note.ownerId = await this.#newOwner(actor, stored, ownerId)
     if (NOTE_FIELDS.every(f => note[f] === stored[f])) return stored
     note.updatedAt = this.#now()
-    await this.#repos.updateDocument(note)
-    return note
+    const saved = await this.#repos.updateDocument(note, stored)
+    if (!saved) throw notFound(`No document ${note.id}.`)
+    return saved
   }
 
   /** A copy of the note with the attributes of the write. */

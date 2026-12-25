@@ -715,6 +715,44 @@ describe('document', () => {
     assert.equal(stored?.publish.state, 'pending')
   })
 
+  it('keeps the changes of two users at the same time, each of another field', async () => {
+    const id = randomUUID()
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
+    const read = w.repos.document.bind(w.repos)
+    // Ana gives the note to Bo, and moves it, after the server read it for the change of Cy.
+    w.repos.document = async asked => {
+      const found = await read(asked)
+      w.repos.document = read
+      const owner = { owner: { data: { type: 'user', id: BO.id } } }
+      const change = { group: 'Moved', parent: ADR }
+      okData(await w.write(ANA, docRoom(id), upsert('document', id, change, owner)))
+      return found
+    }
+    const answer = okData(
+      await w.write(CY, docRoom(id), upsert('document', id, { title: 'New title' })),
+    )
+    const stored = await read(id)
+    assert.deepEqual(
+      [stored?.title, stored?.group, stored?.parent, stored?.ownerId],
+      ['New title', 'Moved', ADR, BO.id],
+    )
+    assert.deepEqual(answer.relationships?.['owner']?.data, { type: 'user', id: BO.id })
+    assert.equal(answer.attributes?.['group'], 'Moved')
+  })
+
+  it('does not change when its row is not there any more', async () => {
+    const id = randomUUID()
+    okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
+    const read = w.repos.document.bind(w.repos)
+    w.repos.document = async asked => {
+      const found = await read(asked)
+      await w.db.query('delete from documents where id = $1', [asked])
+      return found
+    }
+    const gone = await w.write(ANA, docRoom(id), upsert('document', id, { title: 'New title' }))
+    assert.equal(rejected(gone).status, 404)
+  })
+
   it('cannot be deleted', async () => {
     const id = randomUUID()
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))

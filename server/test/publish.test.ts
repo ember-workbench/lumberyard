@@ -231,7 +231,7 @@ describe('publish a new note', () => {
     await publisher.checkPulls()
     const merged = await w.repos.document(id)
     assert.ok(merged)
-    await w.repos.updateDocument({ ...merged, title: 'Release plan, version two' })
+    await w.repos.updateDocument({ ...merged, title: 'Release plan, version two' }, merged)
     const done = await publish(id)
     assert.equal(done.publish.key, 'notes/2026-12-01-release-plan')
     assert.ok(
