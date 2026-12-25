@@ -92,6 +92,7 @@ function builtOf(index: RepoIndex, root: string | null): BuiltRepo {
  * Keeps the index of a repo and the HTML of its pages, in one transaction. `db` is the database
  * of the tenant. `started` is the time at the start of the read: it goes into `indexed_at`.
  */
+// skillsaw-exempt CQ-PARAM: a public function, and the seed of the load test calls it too
 export async function saveRepo(
   db: Db,
   repoId: number,
@@ -132,6 +133,29 @@ export async function saveRepo(
   })
 }
 
+/** What a read of a repo gives: the commit (null for none), the index and the root of its files. */
+interface RepoRead {
+  commit: string | null
+  index: RepoIndex
+  root: string | null
+}
+
+const isNoAccess = (error: unknown): error is GitHubError =>
+  error instanceof GitHubError && (error.status === 403 || error.status === 404)
+
+const refOf = ({ repo, project }: TenantRepo): RepoRef => ({ repo, project })
+
+/**
+ * True when the row has the index of this commit. A row from before the livery, or from before
+ * the check of its logo, is read once more, for its config and its logo file.
+ */
+function isRead(row: RepoRow | undefined, repo: TenantRepo, commit: string): boolean {
+  const built = row?.built
+  if (row?.commit_sha !== commit || built?.project.slug !== repo.project) return false
+  if (built.livery === undefined) return false
+  return !built.livery?.logo || built.livery.logoHash !== undefined
+}
+
 const decode = (bytes: Uint8Array | null) => (bytes ? new TextDecoder().decode(bytes) : null)
 
 /** The newest dated change of the pages, or ''. */
@@ -143,6 +167,19 @@ function changedOf(pages: IndexPage[]): string {
       .sort()
       .at(-1) ?? ''
   )
+}
+
+/** The files route: a URL path (`<project>` or `<page id>`) to its folder in a repo at a commit. */
+type Mounts = Map<string, { repo: string; repoId: number; commit: string; folder: string }>
+
+/** Mounts the folder of each page of a repo, and the root of the repo at its project. */
+function addMounts(mounts: Mounts, row: RepoRow, built: BuiltRepo): void {
+  if (!row.commit_sha) return
+  const at = { repo: row.repo, repoId: Number(row.repo_id), commit: row.commit_sha }
+  for (const [id, path] of Object.entries(built.paths))
+    mounts.set(id, { ...at, folder: posix.dirname(path) })
+  if (built.root !== null && !mounts.has(built.project.slug))
+    mounts.set(built.project.slug, { ...at, folder: built.root })
 }
 
 export class TenantIndexer {
@@ -243,7 +280,7 @@ export class TenantIndexer {
   }
 
   async #leasedRun(tenant: Tenant, want: { all: boolean; ids: Set<number> }): Promise<void> {
-    const { store, log } = this.#o
+    const { store, log, onError } = this.#o
     if (tenant.installationId === null) return
     const db = tenantDb(this.#o.db, tenant.id)
     const repos = await store.repos(tenant.id)
@@ -251,10 +288,14 @@ export class TenantIndexer {
       'select repo, repo_id, project, commit_sha, built from tenant_repos',
     )
     const known = new Map(rows.map(r => [Number(r.repo_id), r]))
+    const { installationId } = tenant
     let read = 0
-    for (const repo of repos) {
-      if (!want.all && !want.ids.has(repo.repoId)) continue
-      if (await this.#refreshRepo(tenant.installationId, db, repo, known.get(repo.repoId))) read++
+    for (const repo of repos.filter(r => want.all || want.ids.has(r.repoId))) {
+      // One repo that the database refuses does not stop the other repos.
+      const done = await this.#refreshRepo(installationId, db, repo, known.get(repo.repoId)).catch(
+        onError,
+      )
+      if (done) read++
     }
     // The pages of a repo that left the install go.
     await db.query('delete from pages where repo_id is not null and repo_id <> all($1::bigint[])', [
@@ -273,60 +314,67 @@ export class TenantIndexer {
   ): Promise<boolean> {
     const { app, onError } = this.#o
     if (!app) return false
-    const ref: RepoRef = { repo: repo.repo, project: repo.project }
     // The time of the start: a want after it needs one more read.
     const started = await this.#now()
-    let commit: string | null
-    let index: RepoIndex
-    let root: string | null = null
+    let read: RepoRead | null
     try {
-      commit = await app.commitOf(installationId, repo.repo)
-      if (
-        commit !== null &&
-        commit === row?.commit_sha &&
-        row.built?.project.slug === repo.project &&
-        // A row from before the livery, or from before the check of its logo, is read once
-        // more, for its config and its logo file.
-        row.built.livery !== undefined &&
-        (!row.built.livery?.logo || row.built.livery.logoHash !== undefined)
-      ) {
+      read = await this.#readHead(app, installationId, repo, row)
+      if (!read) {
         await db.query('update tenant_repos set indexed_at = $2 where repo_id = $1', [
           repo.repoId,
           started,
         ])
         return false
       }
-      if (commit === null) {
-        index = emptyProject(ref, EMPTY_REPO)
-      } else {
-        let config: RepoConfig | undefined
-        try {
-          config = configOf(
-            decode(await app.contents(installationId, repo.repo, CONFIG_PATH, commit)),
-          )
-          root = rootOf(config)
-          const { files } = await untarGzip(await app.tarball(installationId, repo.repo, commit), {
-            keep: keepOf(config),
-            maxTarBytes: this.#o.maxTarBytes ?? 512 * 1024 * 1024,
-          })
-          index = repoIndex(ref, config, files)
-        } catch (error) {
-          if (!(error instanceof RepoError || error instanceof TarError)) throw error
-          index = emptyProject(ref, error.message, config)
-        }
-      }
     } catch (error) {
       // No access to the repo is a problem of the repo. Another error can go: the old index stays.
-      if (error instanceof GitHubError && (error.status === 403 || error.status === 404)) {
-        commit = null
-        index = emptyProject(ref, `Lumberyard cannot read the repo: ${error.message}`)
-      } else {
+      if (!isNoAccess(error)) {
         onError(error)
         return false
       }
+      const problem = `Lumberyard cannot read the repo: ${error.message}`
+      read = { commit: null, index: emptyProject(refOf(repo), problem), root: null }
     }
-    await saveRepo(db, repo.repoId, commit, index, root, started)
+    await saveRepo(db, repo.repoId, read.commit, read.index, read.root, started)
     return true
+  }
+
+  /** Reads a repo at the head of its default branch. Null when the row has that commit. */
+  async #readHead(
+    app: GitHubApp,
+    installationId: number,
+    repo: TenantRepo,
+    row: RepoRow | undefined,
+  ): Promise<RepoRead | null> {
+    const commit = await app.commitOf(installationId, repo.repo)
+    if (commit === null) return { commit, index: emptyProject(refOf(repo), EMPTY_REPO), root: null }
+    if (isRead(row, repo, commit)) return null
+    return { commit, ...(await this.#readRepo(app, installationId, repo, commit)) }
+  }
+
+  /** Reads the config and the files of a repo at a commit. A bad file is a problem of the repo. */
+  async #readRepo(
+    app: GitHubApp,
+    installationId: number,
+    { repo, project }: TenantRepo,
+    commit: string,
+  ): Promise<Omit<RepoRead, 'commit'>> {
+    const ref = { repo, project }
+    let config: RepoConfig | undefined
+    try {
+      config = configOf(decode(await app.contents(installationId, repo, CONFIG_PATH, commit)))
+      const { files } = await untarGzip(await app.tarball(installationId, repo, commit), {
+        keep: keepOf(config),
+        maxTarBytes: this.#o.maxTarBytes ?? 512 * 1024 * 1024,
+      })
+      return { index: repoIndex(ref, config, files), root: rootOf(config) }
+    } catch (error) {
+      if (!(error instanceof RepoError || error instanceof TarError)) throw error
+      return {
+        index: emptyProject(ref, error.message, config),
+        root: config ? rootOf(config) : null,
+      }
+    }
   }
 
   async #now(): Promise<string> {
@@ -345,26 +393,17 @@ export class TenantIndexer {
     const { rows } = await db.query<RepoRow>(
       'select repo, repo_id, project, commit_sha, built from tenant_repos order by repo',
     )
-    const mounts = new Map<
-      string,
-      { repo: string; repoId: number; commit: string; folder: string }
-    >()
+    const mounts: Mounts = new Map()
     const projects: IndexProject[] = []
     const pages: IndexPage[] = []
     for (const row of rows) {
-      const built = row.built
-      if (!built) {
-        projects.push(emptyProject({ repo: row.repo, project: row.project }, NOT_READ).project)
-        continue
-      }
-      projects.push(built.project)
+      const { built } = row
+      const project =
+        built?.project ?? emptyProject({ repo: row.repo, project: row.project }, NOT_READ).project
+      projects.push(project)
+      if (!built) continue
       pages.push(...built.pages)
-      if (!row.commit_sha) continue
-      const at = { repo: row.repo, repoId: Number(row.repo_id), commit: row.commit_sha }
-      for (const [id, path] of Object.entries(built.paths))
-        mounts.set(id, { ...at, folder: posix.dirname(path) })
-      if (built.root !== null && !mounts.has(built.project.slug))
-        mounts.set(built.project.slug, { ...at, folder: built.root })
+      addMounts(mounts, row, built)
     }
     const index: KbIndex = {
       version: 1,
@@ -379,7 +418,7 @@ export class TenantIndexer {
 
   /** The pages of a tenant for its IndexSource: the index and the HTML from the database. */
   pagesOf(tenant: Tenant): PageStore {
-    let mounts = new Map<string, { repo: string; repoId: number; commit: string; folder: string }>()
+    let mounts: Mounts = new Map()
     const db = tenantDb(this.#o.db, tenant.id)
     return {
       index: async () => {
@@ -416,27 +455,38 @@ export class TenantIndexer {
       this.#files.set(key, cached)
       return cached
     }
-    const app = this.#o.app
-    if (!app) return null
+    const bytes = await this.#contents(tenant, mount, path)
+    if (bytes === undefined) return null
+    if (!bytes || bytes.length <= MAX_CACHED_FILE) this.#keepFile(key, bytes)
+    return bytes
+  }
+
+  /** Asks GitHub for a file: null when there is none, and undefined when GitHub did not answer. */
+  async #contents(
+    tenant: Tenant,
+    mount: { repo: string; commit: string },
+    path: string,
+  ): Promise<Uint8Array | null | undefined> {
+    const { app, store, onError } = this.#o
+    if (!app) return undefined
     // The install can change: the tenant row has the install of today.
-    const now = await this.#o.store.byId(tenant.id)
-    if (!now?.installationId) return null
-    let bytes: Uint8Array | null
+    const now = await store.byId(tenant.id)
+    if (!now?.installationId) return undefined
     try {
-      bytes = await app.contents(now.installationId, mount.repo, path, mount.commit)
+      return await app.contents(now.installationId, mount.repo, path, mount.commit)
     } catch (error) {
       // The route answers 404, and the next request asks GitHub again.
-      if (!(error instanceof GitHubError && error.status < 500)) this.#o.onError(error)
-      return null
+      if (!(error instanceof GitHubError && error.status < 500)) onError(error)
+      return undefined
     }
-    if (!bytes || bytes.length <= MAX_CACHED_FILE) {
-      this.#files.set(key, bytes)
-      while (this.#files.size > (this.#o.cacheSize ?? 300)) {
-        const oldest = this.#files.keys().next().value
-        if (oldest === undefined) break
-        this.#files.delete(oldest)
-      }
+  }
+
+  #keepFile(key: string, bytes: Uint8Array | null): void {
+    this.#files.set(key, bytes)
+    while (this.#files.size > (this.#o.cacheSize ?? 300)) {
+      const oldest = this.#files.keys().next().value
+      if (oldest === undefined) break
+      this.#files.delete(oldest)
     }
-    return bytes
   }
 }

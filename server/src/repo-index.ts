@@ -95,32 +95,48 @@ export const NAME_REFUSED =
 function liveryOf(value: unknown): RepoLivery | null {
   if (!isRecord(value)) return null
   const livery: RepoLivery = {}
-  const name = value['name']
-  if (typeof name === 'string' && name.trim() && !NAME_REFUSED.test(name))
-    livery.name = [...name.trim()].slice(0, NAME_MAX).join('')
+  const name = liveryName(value['name'])
+  if (name) livery.name = name
   for (const key of ['accent', 'accentDark'] as const) {
     const colour = value[key]
     if (typeof colour === 'string' && COLOUR.test(colour)) livery[key] = colour.toLowerCase()
   }
-  const logo = value['logo']
-  if (typeof logo === 'string' && logo) {
-    try {
-      const path = inside('livery.logo', logo)
-      if (path) livery.logo = path
-    } catch (error) {
-      // A logo out of the repo is not a problem of the index: the livery has no logo.
-      if (!(error instanceof RepoError)) throw error
-    }
-  }
+  const logo = logoOf(value['logo'])
+  if (logo) livery.logo = logo
   return Object.keys(livery).length > 0 ? livery : null
 }
 
-/** A path inside the repo, with no `./` and no `/` at its end. Throws a RepoError. */
-function inside(key: string, path: string): string {
+function liveryName(value: unknown): string | null {
+  if (typeof value !== 'string' || NAME_REFUSED.test(value)) return null
+  return [...value.trim()].slice(0, NAME_MAX).join('')
+}
+
+/** The path of a logo in the repo, or null. A logo out of the repo is not a problem of the index. */
+function logoOf(value: unknown): string | null {
+  return typeof value === 'string' && value ? insideOrNull(value) : null
+}
+
+/** `path` with no `./` and no `/` at its end, or null when it goes out of the repo. */
+function insideOrNull(path: string): string | null {
   const clean = posix.normalize(path).replace(/\/+$/, '')
-  if (posix.isAbsolute(clean) || clean === '..' || clean.startsWith('../'))
-    throw new RepoError(`${CONFIG_PATH}: ${key} must be a path inside the repo`)
+  if (posix.isAbsolute(clean) || clean === '..' || clean.startsWith('../')) return null
   return clean === '.' ? '' : clean
+}
+
+/** A path inside the repo (`insideOrNull`). Throws a RepoError for another path. */
+function inside(key: string, path: string): string {
+  const clean = insideOrNull(path)
+  if (clean === null) throw new RepoError(`${CONFIG_PATH}: ${key} must be a path inside the repo`)
+  return clean
+}
+
+/** The value of a JSON file of the repo. Throws a RepoError. */
+function parseJson(path: string, text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    throw new RepoError(`${path} is not valid JSON: ${(error as Error).message}`)
+  }
 }
 
 function commonParent(dirs: string[]): string {
@@ -131,47 +147,49 @@ function commonParent(dirs: string[]): string {
   return first.slice(0, n).join('/')
 }
 
+/** The record of `.skillsaw/config.json`, or an empty one with no file. */
+function rawConfig(text: string | null): Record<string, unknown> {
+  if (text === null) return {}
+  const value = parseJson(CONFIG_PATH, text)
+  if (!isRecord(value)) throw new RepoError(`${CONFIG_PATH} is not valid JSON: not an object`)
+  return value
+}
+
+/** The folder of each kind. A kind with no folder goes next to the given ones. */
+function docsOf(given: Record<string, string>): Record<Kind, string> {
+  const set = KIND_NAMES.filter(k => given[k]).map(k => inside(`docs.${k}`, given[k] ?? ''))
+  const parent = commonParent(set)
+  return Object.fromEntries(
+    KIND_NAMES.map(k => {
+      const own = given[k]
+      if (own) return [k, inside(`docs.${k}`, own)]
+      return [k, parent ? `${parent}/${posix.basename(KINDS[k])}` : KINDS[k]]
+    }),
+  ) as Record<Kind, string>
+}
+
+function pagesUrlOf(tracker: unknown): string {
+  const url = isRecord(tracker) ? tracker['pagesUrl'] : ''
+  return typeof url === 'string' && HTTP.test(url) ? url.replace(/\/+$/, '') : ''
+}
+
 /**
  * The config of a repo from the text of `.skillsaw/config.json`, or the defaults for null.
  * The folders follow Skillsaw: a kind with no folder goes next to the given ones.
  */
 export function configOf(text: string | null): RepoConfig {
-  let raw: Record<string, unknown> = {}
-  if (text !== null) {
-    let value: unknown
-    try {
-      value = JSON.parse(text)
-    } catch (error) {
-      throw new RepoError(`${CONFIG_PATH} is not valid JSON: ${(error as Error).message}`)
-    }
-    if (!isRecord(value)) throw new RepoError(`${CONFIG_PATH} is not valid JSON: not an object`)
-    raw = value
-  }
+  const raw = rawConfig(text)
   const given = Object.fromEntries(
     Object.entries(isRecord(raw['docs']) ? raw['docs'] : {}).filter(
       (e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '',
     ),
   )
-  const set = KIND_NAMES.filter(k => given[k]).map(k => inside(`docs.${k}`, given[k] ?? ''))
-  const parent = commonParent(set)
-  const docs = Object.fromEntries(
-    KIND_NAMES.map(k => {
-      const own = given[k]
-      if (own) return [k, inside(`docs.${k}`, own)]
-      const name = KINDS[k].split('/').at(-1) ?? k
-      return [k, parent ? `${parent}/${name}` : KINDS[k]]
-    }),
-  ) as Record<Kind, string>
-  const common = commonParent(Object.values(docs))
-  const tree = given['tree'] ? inside('docs.tree', given['tree']) : common || 'docs'
-  const tracker = isRecord(raw['tracker']) ? raw['tracker'] : {}
-  const pagesUrl = typeof tracker['pagesUrl'] === 'string' ? tracker['pagesUrl'] : ''
-  return {
-    docs,
-    tree,
-    pagesUrl: HTTP.test(pagesUrl) ? pagesUrl.replace(/\/+$/, '') : '',
-    livery: liveryOf(raw['livery']),
-  }
+  const docs = docsOf(given)
+  const tree = given['tree']
+    ? inside('docs.tree', given['tree'])
+    : commonParent(Object.values(docs)) || 'docs'
+  const pagesUrl = pagesUrlOf(raw['tracker'])
+  return { docs, tree, pagesUrl, livery: liveryOf(raw['livery']) }
 }
 
 /** The files of a repo that its index needs: the pages, tree.json, links.json and the tree page. */
@@ -206,37 +224,31 @@ export interface TreeFile {
   published: Record<string, { url?: string; hash?: string }>
 }
 
+const isGroup = (g: unknown) =>
+  isRecord(g) && typeof g['id'] === 'string' && typeof g['title'] === 'string'
+
+const isMapOfRecords = (value: unknown) => isRecord(value) && Object.values(value).every(isRecord)
+
+/** The problem of tree.json, with its defaults, or null. */
+function treeProblem(t: Record<string, unknown>): string | null {
+  if (typeof t['title'] !== 'string' || typeof t['owner'] !== 'string')
+    return 'title and owner must be strings'
+  if (!Array.isArray(t['groups']) || !t['groups'].every(isGroup))
+    return 'groups must be a list of { id, title }'
+  if (!isMapOfRecords(t['place'])) return 'place must be an object of { group, parent, order }'
+  if (!isMapOfRecords(t['published'])) return 'published must be an object of { url, hash }'
+  return null
+}
+
 /** tree.json, checked as Skillsaw checks it. Throws a RepoError with the problem. */
 export function treeOf(text: string, path: string): TreeFile {
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch (error) {
-    throw new RepoError(`${path} is not valid JSON: ${(error as Error).message}`)
-  }
-  const fail = (why: string) => new RepoError(`${path}: ${why}`)
-  if (!isRecord(value)) throw fail('must be a JSON object')
-  const t = {
-    title: 'Knowledge base',
-    owner: 'skillsaw',
-    groups: [],
-    place: {},
-    published: {},
-    ...value,
-  } as Record<string, unknown>
-  if (typeof t['title'] !== 'string' || typeof t['owner'] !== 'string')
-    throw fail('title and owner must be strings')
-  const groups = t['groups']
-  if (
-    !Array.isArray(groups) ||
-    !groups.every(g => isRecord(g) && typeof g['id'] === 'string' && typeof g['title'] === 'string')
-  )
-    throw fail('groups must be a list of { id, title }')
-  if (!isRecord(t['place']) || !Object.values(t['place']).every(isRecord))
-    throw fail('place must be an object of { group, parent, order }')
-  if (!isRecord(t['published']) || !Object.values(t['published']).every(isRecord))
-    throw fail('published must be an object of { url, hash }')
-  return t as unknown as TreeFile
+  const value = parseJson(path, text)
+  if (!isRecord(value)) throw new RepoError(`${path}: must be a JSON object`)
+  const defaults = { title: 'Knowledge base', owner: 'skillsaw' }
+  const tree = { ...defaults, groups: [], place: {}, published: {}, ...value }
+  const problem = treeProblem(tree)
+  if (problem) throw new RepoError(`${path}: ${problem}`)
+  return tree as unknown as TreeFile
 }
 
 // ---- the pages ----
@@ -329,71 +341,98 @@ function linkedKey(from: string, href: string, byPath: Map<string, string>): str
   return byPath.get(to)
 }
 
+/** A page file of a repo, with its parsed HTML. */
+interface PageFile {
+  key: string
+  kind: Kind
+  path: string
+  bytes: Uint8Array
+  doc: Node
+}
+
+/** Each `<docs folder>/<name>/index.html` of a kind, in the order of the names. */
+function filesOfKind(kind: Kind, dir: string, files: ReadonlyMap<string, Uint8Array>): PageFile[] {
+  const prefix = dir ? `${dir}/` : ''
+  const names = [...files.keys()]
+    .filter(path => path.startsWith(prefix) && path.endsWith('/index.html'))
+    .map(path => path.slice(prefix.length, -'/index.html'.length))
+    .filter(name => name !== '' && !name.includes('/'))
+    .sort((a, b) => a.localeCompare(b))
+  return names.flatMap(name => {
+    const path = `${prefix}${name}/index.html`
+    const bytes = files.get(path)
+    if (!bytes) return []
+    const doc = parse(new TextDecoder().decode(bytes))
+    return [{ key: `${kind}/${name}`, kind, path, bytes, doc }]
+  })
+}
+
+/** The tracker project of the cells of a page: the first http link of its project cell. */
+function projectOf(cells: Element[]): PageProject | null {
+  const tracker = cells.find(
+    dd => attr(dd, 'data-meta') === 'tracker' && attr(dd, 'data-tracker') === 'project',
+  )
+  const link = tracker && all(tracker, 'a').find(a => HTTP.test(attr(a, 'href') ?? ''))
+  if (!link) return null
+  const url = attr(link, 'href') ?? ''
+  return { title: text(link) || url, url }
+}
+
+/** The rows of the changelog of a page. */
+function changesOf(doc: Node): RepoPage['changes'] {
+  const changelog = byId(doc, 'changelog')
+  return (changelog ? all(changelog, 'tr') : [])
+    .map(tr => all(tr, 'td').map(td => text(td)))
+    .filter(c => c.length >= 3)
+    .map(([date = '', author = '', change = '']) => ({ date, author, change }))
+}
+
+/** The keys of the pages that the cells of a page link to, but not the status cell. */
+function citesOf({ key, path }: PageFile, cells: Element[], byPath: Map<string, string>): string[] {
+  return cells
+    .filter(dd => attr(dd, 'data-meta') !== 'status')
+    .flatMap(dd => all(dd, 'a').map(a => linkedKey(path, attr(a, 'href') ?? '', byPath)))
+    .filter((k): k is string => !!k && k !== key)
+}
+
+/** The page of a file, or null when it has no h1, no status or no owner. */
+function pageOf(file: PageFile, byPath: Map<string, string>): RepoPage | null {
+  const { key, kind, path, bytes, doc } = file
+  const cells = all(doc, 'dd').filter(dd => attr(dd, 'data-meta'))
+  const cell = (name: string) => cells.find(dd => attr(dd, 'data-meta') === name)
+  const h1 = first(doc, 'h1')
+  const status = cell('status')
+  const owner = cell('owner')
+  if (!h1 || !status || !owner) return null
+  const date = text(cell('created') ?? cell('date'))
+  return {
+    key,
+    kind,
+    path,
+    title: text(h1),
+    status: text(first(status, 'span', 'tag')),
+    state: attr(status, 'data-status') ?? '',
+    owner: text(owner),
+    summary: shortSummary(leadSummary(doc)),
+    date: DATE.test(date) ? date : '',
+    changes: changesOf(doc),
+    cites: citesOf(file, cells, byPath),
+    project: projectOf(cells),
+    sections: sectionsOf(doc),
+    // Postgres keeps no NUL, and a browser drops it.
+    html: new TextDecoder().decode(bytes).replaceAll('\0', ''),
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  }
+}
+
 /**
  * The Skillsaw pages of a repo: each `<docs folder>/<name>/index.html` with an h1, a status and
  * an owner. Another page is left out, as Skillsaw leaves it out.
  */
 export function readPages(config: RepoConfig, files: ReadonlyMap<string, Uint8Array>): RepoPage[] {
-  const read: { key: string; kind: Kind; path: string; bytes: Uint8Array; doc: Node }[] = []
-  for (const kind of KIND_NAMES) {
-    const dir = config.docs[kind]
-    const prefix = dir ? `${dir}/` : ''
-    const names = [...files.keys()]
-      .filter(path => path.startsWith(prefix) && path.endsWith('/index.html'))
-      .map(path => path.slice(prefix.length, -'/index.html'.length))
-      .filter(name => name !== '' && !name.includes('/'))
-      .sort((a, b) => a.localeCompare(b))
-    for (const name of names) {
-      const path = `${prefix}${name}/index.html`
-      const bytes = files.get(path)
-      if (!bytes) continue
-      const doc = parse(new TextDecoder().decode(bytes))
-      read.push({ key: `${kind}/${name}`, kind, path, bytes, doc })
-    }
-  }
+  const read = KIND_NAMES.flatMap(kind => filesOfKind(kind, config.docs[kind], files))
   const byPath = new Map(read.map(r => [r.path, r.key]))
-  const pages: RepoPage[] = []
-  for (const r of read) {
-    const cells = all(r.doc, 'dd').filter(dd => attr(dd, 'data-meta'))
-    const cell = (name: string) => cells.find(dd => attr(dd, 'data-meta') === name)
-    const h1 = first(r.doc, 'h1')
-    const status = cell('status')
-    const owner = cell('owner')
-    if (!h1 || !status || !owner) continue
-    const date = text(cell('created') ?? cell('date'))
-    const cites = cells
-      .filter(dd => attr(dd, 'data-meta') !== 'status')
-      .flatMap(dd => all(dd, 'a').map(a => linkedKey(r.path, attr(a, 'href') ?? '', byPath)))
-      .filter((k): k is string => !!k && k !== r.key)
-    const tracker = cells.find(
-      dd => attr(dd, 'data-meta') === 'tracker' && attr(dd, 'data-tracker') === 'project',
-    )
-    const link = tracker ? all(tracker, 'a').find(a => HTTP.test(attr(a, 'href') ?? '')) : null
-    const changelog = byId(r.doc, 'changelog')
-    pages.push({
-      key: r.key,
-      kind: r.kind,
-      path: r.path,
-      title: text(h1),
-      status: text(first(status, 'span', 'tag')),
-      state: attr(status, 'data-status') ?? '',
-      owner: text(owner),
-      summary: shortSummary(leadSummary(r.doc)),
-      date: DATE.test(date) ? date : '',
-      changes: (changelog ? all(changelog, 'tr') : [])
-        .map(tr => all(tr, 'td').map(td => text(td)))
-        .filter(c => c.length >= 3)
-        .map(([date = '', author = '', change = '']) => ({ date, author, change })),
-      cites,
-      project: link
-        ? { title: text(link) || (attr(link, 'href') ?? ''), url: attr(link, 'href') ?? '' }
-        : null,
-      sections: sectionsOf(r.doc),
-      html: new TextDecoder().decode(r.bytes),
-      sha256: createHash('sha256').update(r.bytes).digest('hex'),
-    })
-  }
-  return pages
+  return read.flatMap(file => pageOf(file, byPath) ?? [])
 }
 
 // ---- the layout (Skillsaw `layout`) ----
@@ -429,42 +468,52 @@ function citedParents(pages: Map<string, RepoPage>, also: Map<string, string[]>)
   return parent
 }
 
+/** The loop of parents that a walk up from `start` goes into, or null. */
+function loopFrom(start: string, parent: ReadonlyMap<string, string>): string[] | null {
+  const path: string[] = []
+  let at: string | undefined = start
+  while (at !== undefined && !path.includes(at)) {
+    path.push(at)
+    at = parent.get(at)
+  }
+  return at === undefined ? null : path.slice(path.indexOf(at))
+}
+
 /** The parents: the cited ones, then the parents of `place`. A loop drops its last manual link. */
 function parentsOf(list: RepoPage[], file: TreeFile) {
   const pages = new Map(list.map(p => [p.key, p]))
   const also = new Map<string, string[]>()
   const cited = citedParents(pages, also)
-  const parent = new Map(cited)
-  const manual = new Set<string>()
-  for (const [key, place] of Object.entries(file.place)) {
-    if (pages.has(key) && place.parent && pages.has(place.parent)) {
-      parent.set(key, place.parent)
-      manual.add(key)
-    }
-  }
+  const placed = Object.entries(file.place).flatMap(([key, place]): [string, string][] =>
+    pages.has(key) && place.parent && pages.has(place.parent) ? [[key, place.parent]] : [],
+  )
+  const parent = new Map([...cited, ...placed])
+  const manual = new Set(placed.map(([key]) => key))
   for (const start of [...pages.keys()].sort()) {
-    for (;;) {
-      const path: string[] = []
-      let at: string | undefined = start
-      while (at !== undefined && !path.includes(at)) {
-        path.push(at)
-        at = parent.get(at)
-      }
-      if (at === undefined) break
-      const cycle = path.slice(path.indexOf(at))
-      const close = [...cycle].reverse().find(k => manual.has(k))
-      // A loop with no manual link cannot be: a cited parent has a lower rank. Stop all the same.
-      if (close === undefined) {
-        parent.delete(at)
-        continue
-      }
-      manual.delete(close)
-      const auto = cited.get(close)
-      if (auto === undefined) parent.delete(close)
-      else parent.set(close, auto)
+    let loop = loopFrom(start, parent)
+    while (loop) {
+      openLoop(loop, { parent, cited, manual })
+      loop = loopFrom(start, parent)
     }
   }
   return { parent, also }
+}
+
+/** Removes the last manual link of a loop: the page gets its cited parent again, or none. */
+function openLoop(
+  loop: string[],
+  links: { parent: Map<string, string>; cited: Map<string, string>; manual: Set<string> },
+): void {
+  const close = [...loop].reverse().find(k => links.manual.has(k))
+  // A loop with no manual link cannot be: a cited parent has a lower rank. Stop all the same.
+  if (close === undefined) {
+    links.parent.delete(loop[0] ?? '')
+    return
+  }
+  links.manual.delete(close)
+  const auto = links.cited.get(close)
+  if (auto === undefined) links.parent.delete(close)
+  else links.parent.set(close, auto)
 }
 
 /** The name of a tracker project: its title, or the last part of its URL for a URL title. */
@@ -508,6 +557,37 @@ export interface LaidGroup {
   nodes: TreeNode[]
 }
 
+/** The order of the pages: the order of `place`, then the date, then the key. */
+function orderOfPages(file: TreeFile): (a: RepoPage, b: RepoPage) => number {
+  const orderOf = (key: string) => {
+    const o = file.place[key]?.order
+    return typeof o === 'number' && Number.isFinite(o) ? o : Infinity
+  }
+  return (a, b) => {
+    const oa = orderOf(a.key)
+    const ob = orderOf(b.key)
+    if (oa !== ob) return oa < ob ? -1 : 1
+    return dateOf(a).localeCompare(dateOf(b)) || a.key.localeCompare(b.key)
+  }
+}
+
+/** The group of a tracker project. */
+function projectGroup(project: PageProject): TreeGroup {
+  const title = projectName(project)
+  return { id: projectId(title), title }
+}
+
+/** A group for each tracker project of the root pages with no group, by title. */
+function projectGroups(roots: RepoPage[], file: TreeFile, known: Set<string>): TreeGroup[] {
+  const auto = new Map<string, TreeGroup>()
+  for (const p of roots) {
+    if (!p.project || known.has(file.place[p.key]?.group ?? '')) continue
+    const group = projectGroup(p.project)
+    if (!known.has(group.id)) auto.set(group.id, group)
+  }
+  return [...auto.values()].sort((a, b) => a.title.localeCompare(b.title))
+}
+
 /** The groups of the tree, each with its root pages and their children (Skillsaw `layout`). */
 export function layout(list: RepoPage[], file: TreeFile): LaidGroup[] {
   const { parent } = parentsOf(list, file)
@@ -518,19 +598,7 @@ export function layout(list: RepoPage[], file: TreeFile): LaidGroup[] {
     if (up === undefined) roots.push(p)
     else children.set(up, [...(children.get(up) ?? []), p])
   }
-  const orderOf = (key: string) => {
-    const o = file.place[key]?.order
-    return typeof o === 'number' && Number.isFinite(o) ? o : Infinity
-  }
-  const byOrder = (a: RepoPage, b: RepoPage) => {
-    const oa = orderOf(a.key)
-    const ob = orderOf(b.key)
-    return (
-      (oa === ob ? 0 : oa < ob ? -1 : 1) ||
-      dateOf(a).localeCompare(dateOf(b)) ||
-      a.key.localeCompare(b.key)
-    )
-  }
+  const byOrder = orderOfPages(file)
   const sort = (ps: RepoPage[]) => [...ps].sort(byOrder)
   const node = (p: RepoPage): TreeNode => ({
     key: p.key,
@@ -538,36 +606,25 @@ export function layout(list: RepoPage[], file: TreeFile): LaidGroup[] {
     children: sort(children.get(p.key) ?? []).map(node),
   })
   const known = new Set(file.groups.map(g => g.id))
-  const auto = new Map<string, TreeGroup>()
-  for (const p of roots)
-    if (p.project && !known.has(file.place[p.key]?.group ?? '')) {
-      const title = projectName(p.project)
-      const id = projectId(title)
-      if (!known.has(id)) auto.set(id, { id, title })
-    }
+  const autos = projectGroups(roots, file, known)
+  const ids = new Set([...known, ...autos.map(g => g.id)])
   const groupOf = (p: RepoPage) => {
     const g = file.place[p.key]?.group
     if (g && known.has(g)) return g
-    if (!p.project) return ''
-    const id = projectId(projectName(p.project))
-    return known.has(id) || auto.has(id) ? id : ''
+    const id = p.project ? projectGroup(p.project).id : ''
+    return ids.has(id) ? id : ''
   }
-  const autos = [...auto.values()].sort((a, b) => a.title.localeCompare(b.title))
-  const seen = new Set<string>()
-  const groups: LaidGroup[] = []
-  for (const g of [...file.groups, ...autos, { id: '', title: NOT_PLACED }]) {
-    if (seen.has(g.id)) continue
-    seen.add(g.id)
-    const nodes = sort(roots.filter(p => groupOf(p) === g.id)).map(node)
-    if (nodes.length)
-      groups.push({
-        id: g.id,
-        title: g.title,
-        summary: typeof g.summary === 'string' ? g.summary : '',
-        nodes,
-      })
-  }
-  return groups
+  const groups = new Map<string, TreeGroup>()
+  for (const g of [...file.groups, ...autos, { id: '', title: NOT_PLACED }])
+    if (!groups.has(g.id)) groups.set(g.id, g)
+  return [...groups.values()]
+    .map(({ id, title, summary }) => ({
+      id,
+      title,
+      summary: typeof summary === 'string' ? summary : '',
+      nodes: sort(roots.filter(p => groupOf(p) === id)).map(node),
+    }))
+    .filter(g => g.nodes.length > 0)
 }
 
 // ---- the repo ----
@@ -599,11 +656,10 @@ export interface RepoIndex {
   liveryLogo: Uint8Array | null
 }
 
+const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+
 const githubUrl = (repo: string, path: string) =>
-  `https://github.com/${repo
-    .split('/')
-    .map(encodeURIComponent)
-    .join('/')}${path ? `/tree/HEAD/${path.split('/').map(encodeURIComponent).join('/')}` : ''}`
+  `https://github.com/${encodePath(repo)}${path ? `/tree/HEAD/${encodePath(path)}` : ''}`
 
 /** A project with no pages and a line that says why. */
 export function emptyProject(ref: RepoRef, problem: string, config?: RepoConfig): RepoIndex {
@@ -611,7 +667,7 @@ export function emptyProject(ref: RepoRef, problem: string, config?: RepoConfig)
     project: {
       slug: ref.project,
       repo: ref.repo,
-      name: ref.repo.split('/').at(-1) ?? ref.repo,
+      name: nameOf(ref),
       docs: githubUrl(ref.repo, config?.tree ?? ''),
       pagesUrl: config?.pagesUrl ?? '',
       kb: '',
@@ -649,6 +705,93 @@ function liveryLogoOf(
 export const noTree = (path: string) =>
   `The repo has no Skillsaw knowledge base: there is no ${path}.`
 
+/** The files of the index of a repo, and where its pages are on the web. */
+interface RepoFiles {
+  ref: RepoRef
+  config: RepoConfig
+  tree: TreeFile
+  files: ReadonlyMap<string, Uint8Array>
+}
+
+const textAt = (files: ReadonlyMap<string, Uint8Array>, path: string): string | null => {
+  const bytes = files.get(path)
+  return bytes ? new TextDecoder().decode(bytes) : null
+}
+
+/** The published URL of a page (or of the tree), when it is an http URL. */
+function publishedUrl(tree: TreeFile, key: string): string | null {
+  const url = tree.published[key]?.url
+  return typeof url === 'string' && HTTP.test(url) ? url : null
+}
+
+function pageUrl({ ref, config, tree }: RepoFiles, page: RepoPage): string {
+  const path = encodePath(page.path)
+  return (
+    publishedUrl(tree, page.key) ??
+    (config.pagesUrl
+      ? `${config.pagesUrl}/${path}`
+      : `https://github.com/${ref.repo}/blob/HEAD/${path}`)
+  )
+}
+
+/** The URL of the knowledge base of the repo, or ''. */
+function kbUrl({ config, tree, files }: RepoFiles): string {
+  const url = publishedUrl(tree, TREE_KEY)
+  if (url) return url
+  const path = posix.join(config.tree, 'index.html')
+  const isKb = config.pagesUrl && textAt(files, path)?.includes(SKILLSAW_KB)
+  return isKb ? `${config.pagesUrl}/${path}` : ''
+}
+
+interface Placed {
+  id: string
+  parent: string | null
+  page: RepoPage
+}
+
+/** The pages of a tree in its order: each page before its children. */
+function placedOf(roots: TreeNode[], idOf: (page: RepoPage) => string): Placed[] {
+  const placed: Placed[] = []
+  const visit = (nodes: TreeNode[], parent: string | null) => {
+    for (const { page, children } of nodes) {
+      const id = idOf(page)
+      placed.push({ id, parent, page })
+      visit(children, id)
+    }
+  }
+  visit(roots, null)
+  return placed
+}
+
+/** The groups, the pages and the sources of a repo with a tree.json. */
+function treeIndex(repo: RepoFiles): Pick<RepoIndex, 'pages' | 'sources'> & {
+  groups: IndexProject['groups']
+} {
+  const { ref, config, tree, files } = repo
+  const pages: IndexPage[] = []
+  const sources = new Map<string, PageSource>()
+  const idOf = (page: RepoPage) => `${ref.project}/${page.key}`
+  const groups = layout(readPages(config, files), tree).map(g => {
+    const placed = placedOf(g.nodes, idOf)
+    for (const { id, parent, page } of placed) {
+      const { path, html, cites, project, ...fields } = page
+      pages.push({
+        ...fields,
+        id,
+        project: ref.project,
+        url: pageUrl(repo, page),
+        parent,
+        group: g.title,
+      })
+      sources.set(id, { path, html, sha256: page.sha256 })
+    }
+    return { id: g.id, title: g.title, summary: g.summary, pages: placed.map(p => p.id) }
+  })
+  return { groups, pages, sources }
+}
+
+const nameOf = (ref: RepoRef) => ref.repo.split('/').at(-1) ?? ref.repo
+
 /**
  * The index of a repo from its files (paths with no top folder, as `keepOf` keeps them). A repo
  * with no tree.json has 0 pages and a problem. A bad tree.json gives a RepoError.
@@ -658,94 +801,42 @@ export function repoIndex(
   config: RepoConfig,
   files: ReadonlyMap<string, Uint8Array>,
 ): RepoIndex {
-  const decode = (path: string) => {
-    const bytes = files.get(path)
-    return bytes ? new TextDecoder().decode(bytes) : null
-  }
   const treePath = posix.join(config.tree, TREE_FILE)
-  const treeText = decode(treePath)
-  const logo = config.livery
-    ? liveryLogoOf(
-        config.livery,
-        config.livery.logo ? (files.get(config.livery.logo) ?? null) : null,
-      )
-    : null
-  const withLogo = (index: RepoIndex): RepoIndex => ({
-    ...index,
-    livery: logo?.livery ?? null,
-    liveryLogo: logo?.logo ?? null,
-  })
-  if (treeText === null) return withLogo(emptyProject(ref, noTree(treePath), config))
+  const treeText = textAt(files, treePath)
+  const { livery, liveryLogo } = liveryIn(config, files)
+  if (treeText === null)
+    return { ...emptyProject(ref, noTree(treePath), config), livery, liveryLogo }
   const tree = treeOf(treeText, treePath)
-  const links = linksOf(decode(posix.join(config.tree, LINKS_FILE)))
-  const pagesUrl = config.pagesUrl
-  const urlOf = (key: string, path: string) => {
-    const url = tree.published[key]?.url
-    if (typeof url === 'string' && HTTP.test(url)) return url
-    if (pagesUrl) return `${pagesUrl}/${path}`
-    return `https://github.com/${ref.repo}/blob/HEAD/${path}`
-  }
-  const kbPath = posix.join(config.tree, 'index.html')
-  const kbFile = decode(kbPath)
-  const kbUrl = tree.published[TREE_KEY]?.url
-  const kb =
-    typeof kbUrl === 'string' && HTTP.test(kbUrl)
-      ? kbUrl
-      : kbFile?.includes(SKILLSAW_KB) && pagesUrl
-        ? `${pagesUrl}/${kbPath}`
-        : ''
-  const pages: IndexPage[] = []
-  const sources = new Map<string, PageSource>()
-  const groups = layout(readPages(config, files), tree).map(g => {
-    const ids: string[] = []
-    const visit = (nodes: TreeNode[], parent: string | null) => {
-      for (const n of nodes) {
-        const p = n.page
-        const id = `${ref.project}/${p.key}`
-        ids.push(id)
-        pages.push({
-          id,
-          project: ref.project,
-          key: p.key,
-          kind: p.kind,
-          title: p.title,
-          status: p.status,
-          state: p.state,
-          owner: p.owner,
-          summary: p.summary,
-          date: p.date,
-          url: urlOf(p.key, p.path),
-          parent,
-          group: g.title,
-          sections: p.sections,
-          sha256: p.sha256,
-          changes: p.changes,
-        })
-        sources.set(id, { path: p.path, html: p.html, sha256: p.sha256 })
-        visit(n.children, id)
-      }
-    }
-    visit(g.nodes, null)
-    return { id: g.id, title: g.title, summary: g.summary, pages: ids }
-  })
-  const name = tree.title && tree.title !== 'Knowledge base' ? tree.title : null
+  const repo = { ref, config, tree, files }
+  const { groups, pages, sources } = treeIndex(repo)
   return {
     project: {
       slug: ref.project,
       repo: ref.repo,
-      name: name ?? ref.repo.split('/').at(-1) ?? ref.repo,
+      name: tree.title && tree.title !== 'Knowledge base' ? tree.title : nameOf(ref),
       docs: githubUrl(ref.repo, config.tree),
-      pagesUrl,
-      kb,
+      pagesUrl: config.pagesUrl,
+      kb: kbUrl(repo),
       problem: '',
       groups,
     },
     pages,
     sources,
-    links,
-    livery: logo?.livery ?? null,
-    liveryLogo: logo?.logo ?? null,
+    links: linksOf(textAt(files, posix.join(config.tree, LINKS_FILE))),
+    livery,
+    liveryLogo,
   }
+}
+
+/** The livery of the config, with its logo from the files of the repo. */
+function liveryIn(
+  { livery }: RepoConfig,
+  files: ReadonlyMap<string, Uint8Array>,
+): Pick<RepoIndex, 'livery' | 'liveryLogo'> {
+  if (!livery) return { livery: null, liveryLogo: null }
+  const bytes = livery.logo ? (files.get(livery.logo) ?? null) : null
+  const checked = liveryLogoOf(livery, bytes)
+  return { livery: checked.livery, liveryLogo: checked.logo }
 }
 
 /** links.json (Kiln LinksFile, version 1), or null when it is not there or not version 1. */
