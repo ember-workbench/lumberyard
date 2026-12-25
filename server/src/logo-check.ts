@@ -7,6 +7,7 @@
 // `image/svg+xml` file as XML, so the check reads it as XML too. An HTML parser (parse5) can read
 // one file in a different way from the browser.
 import { SaxesParser } from 'saxes'
+import type { SaxesAttributeNS, SaxesTagNS } from 'saxes'
 
 /** The most bytes of a logo (DEC-5). */
 export const LOGO_MAX = 256 * 1024
@@ -99,82 +100,121 @@ function valueProblem(value: string): string | null {
   return null
 }
 
+/** Refuses a file, and says what to remove. */
+function unsafe(what: string): never {
+  throw new Unsafe(`The SVG has ${what}. Remove it and upload again.`)
+}
+
+const isHref = ({ uri, local }: SaxesAttributeNS) =>
+  local === 'href' && (uri === '' || uri === XLINK_NS)
+
+const isAllowed = ({ uri, local, prefix }: SaxesAttributeNS) =>
+  (uri === '' && prefix === '' && ATTRIBUTES.has(local)) || (uri === XML_NS && local === 'space')
+
+/** Only the SVG and the XLink namespaces: another one can make an HTML element. */
+const isAllowedNamespace = ({ name, value }: SaxesAttributeNS) =>
+  (name === 'xmlns' && value === SVG_NS) || (name === 'xmlns:xlink' && value === XLINK_NS)
+
+function checkAttribute(attribute: SaxesAttributeNS): void {
+  const { name, uri, local, value } = attribute
+  if (/^on/i.test(local)) unsafe(`the attribute ${shown(name)}, which runs script`)
+  if (uri === XMLNS_NS) {
+    if (!isAllowedNamespace(attribute)) unsafe(`the namespace ${shown(name)}`)
+    return
+  }
+  if (isHref(attribute)) {
+    if (!LOCAL_REF.test(value)) unsafe(`an outside reference in ${shown(name)}: use #id only`)
+  } else if (!isAllowed(attribute)) unsafe(`the attribute ${shown(name)}`)
+  const problem = local === 'style' ? cssProblem(value) : valueProblem(value)
+  if (problem) unsafe(`${problem} in the attribute ${shown(name)}`)
+}
+
+function checkRoot(tag: SaxesTagNS): void {
+  if (tag.uri !== SVG_NS || tag.local !== 'svg')
+    throw new NotSvg('The root of the file is not an svg element.')
+}
+
+/** The check of the events of one SVG. Each method throws `Unsafe` or `NotSvg`. */
+class SvgCheck {
+  #root = true
+  #inStyle = false
+  #uses = 0
+  #css = ''
+
+  listen(parser: SaxesParser<{ xmlns: true }>): void {
+    parser.on('xmldecl', decl => {
+      if (decl.encoding !== undefined && decl.encoding.toLowerCase() !== 'utf-8')
+        throw new NotSvg('The SVG must be in UTF-8.')
+    })
+    parser.on('doctype', () => unsafe('a <!DOCTYPE>'))
+    parser.on('processinginstruction', () => unsafe('a processing instruction'))
+    parser.on('opentag', tag => this.#open(tag))
+    parser.on('text', data => this.#text(data))
+    parser.on('cdata', data => this.#text(data))
+    parser.on('closetag', tag => this.#close(tag))
+  }
+
+  #open(tag: SaxesTagNS): void {
+    if (this.#root) checkRoot(tag)
+    this.#root = false
+    // An element in a style element cuts its CSS in two: the check and the browser then read
+    // different text.
+    if (this.#inStyle) unsafe(`the element ${shown(tag.name)} in a style element`)
+    if (tag.local === 'use' && ++this.#uses > USE_MAX) unsafe(`more than ${USE_MAX} use elements`)
+    if (tag.uri !== SVG_NS || !ELEMENTS.has(tag.local))
+      unsafe(`${article(tag.local)} ${shown(tag.local)} element`)
+    if (tag.local === 'style') this.#inStyle = true
+    for (const attribute of Object.values(tag.attributes)) checkAttribute(attribute)
+  }
+
+  #text(data: string): void {
+    if (this.#inStyle) this.#css += data
+  }
+
+  #close(tag: SaxesTagNS): void {
+    if (tag.local !== 'style') return
+    const problem = cssProblem(this.#css)
+    this.#inStyle = false
+    this.#css = ''
+    if (problem) unsafe(`${problem} in a style element`)
+  }
+}
+
+const notSvg = (detail: string): LogoResult => ({ ok: false, status: 415, detail })
+
 function checkSvg(bytes: Uint8Array): LogoResult {
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)
   } catch {
-    return { ok: false, status: 415, detail: 'The file is not an SVG in UTF-8.' }
+    return notSvg('The file is not an SVG in UTF-8.')
   }
   const parser = new SaxesParser({ xmlns: true })
-  let root = true
-  let inStyle = 0
-  let uses = 0
-  let css = ''
-  const unsafe = (what: string) => {
-    throw new Unsafe(`The SVG has ${what}. Remove it and upload again.`)
-  }
-  parser.on('xmldecl', decl => {
-    if (decl.encoding !== undefined && decl.encoding.toLowerCase() !== 'utf-8')
-      throw new NotSvg('The SVG must be in UTF-8.')
-  })
-  parser.on('doctype', () => unsafe('a <!DOCTYPE>'))
-  parser.on('processinginstruction', () => unsafe('a processing instruction'))
-  parser.on('opentag', tag => {
-    if (root && !(tag.uri === SVG_NS && tag.local === 'svg'))
-      throw new NotSvg('The root of the file is not an svg element.')
-    root = false
-    // An element in a style element cuts its CSS in two: the check and the browser then read
-    // different text.
-    if (inStyle > 0) unsafe(`the element ${shown(tag.name)} in a style element`)
-    if (tag.local === 'use' && ++uses > USE_MAX) unsafe(`more than ${USE_MAX} use elements`)
-    if (tag.uri !== SVG_NS || !ELEMENTS.has(tag.local))
-      unsafe(`${article(tag.local)} ${shown(tag.local)} element`)
-    if (tag.local === 'style') inStyle++
-    for (const attribute of Object.values(tag.attributes)) {
-      const { name, uri, local, prefix, value } = attribute
-      if (/^on/i.test(local)) unsafe(`the attribute ${shown(name)}, which runs script`)
-      if (uri === XMLNS_NS) {
-        // Only the SVG and the XLink namespaces: another one can make an HTML element.
-        const ok =
-          (name === 'xmlns' && value === SVG_NS) || (name === 'xmlns:xlink' && value === XLINK_NS)
-        if (!ok) unsafe(`the namespace ${shown(name)}`)
-        continue
-      }
-      const href = (uri === '' && local === 'href') || (uri === XLINK_NS && local === 'href')
-      const allowed =
-        href ||
-        (uri === '' && prefix === '' && ATTRIBUTES.has(local)) ||
-        (uri === XML_NS && local === 'space')
-      if (!allowed) unsafe(`the attribute ${shown(name)}`)
-      if (href && !LOCAL_REF.test(value))
-        unsafe(`an outside reference in ${shown(name)}: use #id only`)
-      const problem = local === 'style' ? cssProblem(value) : valueProblem(value)
-      if (problem) unsafe(`${problem} in the attribute ${shown(name)}`)
-    }
-  })
-  const styleText = (data: string) => {
-    if (inStyle > 0) css += data
-  }
-  parser.on('text', styleText)
-  parser.on('cdata', styleText)
-  parser.on('closetag', tag => {
-    if (tag.local !== 'style' || inStyle === 0) return
-    inStyle--
-    const problem = cssProblem(css)
-    css = ''
-    if (problem) unsafe(`${problem} in a style element`)
-  })
+  new SvgCheck().listen(parser)
   try {
     parser.write(text).close()
   } catch (error) {
     if (error instanceof Unsafe) return { ok: false, status: 422, detail: error.message }
-    if (error instanceof NotSvg) return { ok: false, status: 415, detail: error.message }
-    // saxes throws an Error for XML that is not well-formed.
-    return { ok: false, status: 415, detail: 'The file is not a well-formed SVG.' }
+    if (error instanceof NotSvg) return notSvg(error.message)
+    // saxes throws an Error for XML that is not well-formed, also for a file with no element.
+    return notSvg('The file is not a well-formed SVG.')
   }
-  if (root) return { ok: false, status: 415, detail: 'The file has no svg element.' }
   return { ok: true, type: 'image/svg+xml' }
+}
+
+function checkPng(bytes: Uint8Array): LogoResult {
+  // The first chunk of a PNG is IHDR: its width and height come first.
+  const ihdr = new TextDecoder().decode(bytes.subarray(12, 16))
+  if (!PNG_MAGIC.every((byte, i) => bytes[i] === byte) || ihdr !== 'IHDR' || bytes.length < 24)
+    return { ok: false, status: 415, detail: 'The file is not a PNG.' }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (view.getUint32(16) > PNG_SIDE_MAX || view.getUint32(20) > PNG_SIDE_MAX)
+    return {
+      ok: false,
+      status: 422,
+      detail: `The PNG is larger than ${PNG_SIDE_MAX} x ${PNG_SIDE_MAX} pixels. Upload a smaller PNG.`,
+    }
+  return { ok: true, type: 'image/png' }
 }
 
 /**
@@ -185,20 +225,7 @@ export function checkLogo(bytes: Uint8Array, contentType: string): LogoResult {
   if (bytes.length > LOGO_MAX)
     return { ok: false, status: 413, detail: 'Use a file of 256 KB or less.' }
   const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
-  if (type === 'image/png') {
-    // The first chunk of a PNG is IHDR: its width and height come first.
-    const ihdr = new TextDecoder().decode(bytes.subarray(12, 16))
-    if (!PNG_MAGIC.every((byte, i) => bytes[i] === byte) || ihdr !== 'IHDR' || bytes.length < 24)
-      return { ok: false, status: 415, detail: 'The file is not a PNG.' }
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    if (view.getUint32(16) > PNG_SIDE_MAX || view.getUint32(20) > PNG_SIDE_MAX)
-      return {
-        ok: false,
-        status: 422,
-        detail: `The PNG is larger than ${PNG_SIDE_MAX} x ${PNG_SIDE_MAX} pixels. Upload a smaller PNG.`,
-      }
-    return { ok: true, type }
-  }
+  if (type === 'image/png') return checkPng(bytes)
   if (type === 'image/svg+xml') return checkSvg(bytes)
   return { ok: false, status: 415, detail: 'Upload a PNG or an SVG.' }
 }

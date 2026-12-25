@@ -28,20 +28,38 @@ export const CRONS = [
 /** The longest run of the function, in seconds: the most that the Pro plan permits. */
 export const MAX_DURATION = 800
 
-async function main() {
-  const files = await readdir(dist).catch(() => null)
-  if (!files?.includes('index.html')) throw new Error('Build the app first: pnpm build:app.')
-  await rm(out, { recursive: true, force: true })
+/** The settings of the function (`.vc-config.json`). */
+const FUNCTION = {
+  runtime: 'nodejs24.x',
+  handler: 'index.mjs',
+  launcherType: 'Nodejs',
+  shouldAddHelpers: false,
+  supportsResponseStreaming: true,
+  maxDuration: MAX_DURATION,
+}
 
+/** The settings of the deploy (`config.json`). */
+const DEPLOY = {
+  version: 3,
+  routes: [{ handle: 'filesystem' }, { src: '/(.*)', dest: '/index' }],
+  crons: CRONS,
+}
+
+const writeJson = (file, value) => writeFile(file, JSON.stringify(value, null, 2))
+
+/** Copies the files of the app that the CDN serves: each one but `index.html`. */
+async function copyStatics(files) {
   const statics = join(out, 'static')
   await mkdir(statics, { recursive: true })
   for (const name of files) {
     if (name === 'index.html') continue
     await cp(join(dist, name), join(statics, name), { recursive: true })
   }
+}
 
-  await mkdir(fn, { recursive: true })
-  await build({
+/** Puts the server and its packages in one file. */
+const bundle = () =>
+  build({
     entryPoints: [join(server, 'src', 'vercel.ts')],
     outfile: join(fn, 'index.mjs'),
     bundle: true,
@@ -57,37 +75,20 @@ async function main() {
     legalComments: 'none',
     logLevel: 'warning',
   })
+
+async function main() {
+  const files = await readdir(dist).catch(() => null)
+  if (!files?.includes('index.html')) throw new Error('Build the app first: pnpm build:app.')
+  await rm(out, { recursive: true, force: true })
+  await copyStatics(files)
+  await mkdir(fn, { recursive: true })
+  await bundle()
   await cp(dist, join(fn, 'dist'), { recursive: true })
   await cp(join(server, 'test', 'fixtures', 'pages'), join(fn, 'fixtures', 'pages'), {
     recursive: true,
   })
-  await writeFile(
-    join(fn, '.vc-config.json'),
-    JSON.stringify(
-      {
-        runtime: 'nodejs24.x',
-        handler: 'index.mjs',
-        launcherType: 'Nodejs',
-        shouldAddHelpers: false,
-        supportsResponseStreaming: true,
-        maxDuration: MAX_DURATION,
-      },
-      null,
-      2,
-    ),
-  )
-  await writeFile(
-    join(out, 'config.json'),
-    JSON.stringify(
-      {
-        version: 3,
-        routes: [{ handle: 'filesystem' }, { src: '/(.*)', dest: '/index' }],
-        crons: CRONS,
-      },
-      null,
-      2,
-    ),
-  )
+  await writeJson(join(fn, '.vc-config.json'), FUNCTION)
+  await writeJson(join(out, 'config.json'), DEPLOY)
   console.log(`vercel-build: wrote ${out}`)
 }
 

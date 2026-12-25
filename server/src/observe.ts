@@ -50,29 +50,27 @@ const text = (value: string | undefined): string | null => {
   return trimmed ? trimmed : null
 }
 
+function endpointOf(value: string | undefined): string | null {
+  const given = text(value)
+  if (given === null) return null
+  const url = URL.canParse(given) ? new URL(given) : null
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:'))
+    throw new Error('KB_OTLP_ENDPOINT must be an http or https URL.')
+  // The server logs the endpoint: a password in it must not go to the log.
+  if (url.username || url.password || url.search || url.hash)
+    throw new Error('KB_OTLP_ENDPOINT must not have a user, a password, a query or a hash.')
+  return given.replace(/\/+$/, '')
+}
+
 /** The Observe settings of the environment. Throws when a value is wrong. */
 export function observeSettings(env: Env): ObserveSettings {
-  const given = text(env['KB_OTLP_ENDPOINT'])
-  let endpoint: string | null = null
-  if (given !== null) {
-    const url = URL.canParse(given) ? new URL(given) : null
-    if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:'))
-      throw new Error('KB_OTLP_ENDPOINT must be an http or https URL.')
-    // The server logs the endpoint: a password in it must not go to the log.
-    if (url.username || url.password || url.search || url.hash)
-      throw new Error('KB_OTLP_ENDPOINT must not have a user, a password, a query or a hash.')
-    endpoint = given.replace(/\/+$/, '')
-  }
+  const endpoint = endpointOf(env['KB_OTLP_ENDPOINT'])
   const environment = text(env['KB_OTLP_ENVIRONMENT']) ?? 'production'
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(environment))
     throw new Error('KB_OTLP_ENVIRONMENT must be letters, digits, ., _ and - (at most 64).')
   const commit = text(env['RAILWAY_GIT_COMMIT_SHA']) ?? text(env['GITHUB_SHA'])
-  return {
-    endpoint,
-    environment,
-    release: text(env['KB_RELEASE']) ?? commit ?? PACKAGE_VERSION ?? '0.0.0',
-    commit,
-  }
+  const release = text(env['KB_RELEASE']) ?? commit ?? PACKAGE_VERSION ?? '0.0.0'
+  return { endpoint, environment, release, commit }
 }
 
 /**
@@ -166,13 +164,20 @@ export async function startObserve(
   if (options.instrument ?? true) await instrument()
   ;(options.log ?? console.log)(`kb: telemetry on, to ${settings.endpoint}`)
 
-  const originals = new WeakMap<Console, Partial<Record<ConsoleLevel, Console[ConsoleLevel]>>>()
   return {
+    ...consolePatches(loaded),
     flush: () => started.flush(),
     async shutdown() {
       await started.shutdown()
       otel = null
     },
+  }
+}
+
+/** The change of a console: the trace ids of the active span go on each line. */
+function consolePatches(loaded: Otel): Pick<Observe, 'patchConsole' | 'unpatchConsole'> {
+  const originals = new WeakMap<Console, Partial<Record<ConsoleLevel, Console[ConsoleLevel]>>>()
+  return {
     patchConsole(target) {
       if (originals.has(target)) return
       const saved: Partial<Record<ConsoleLevel, Console[ConsoleLevel]>> = {}

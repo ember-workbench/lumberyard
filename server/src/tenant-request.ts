@@ -1,0 +1,94 @@
+// A request to a route of one tenant: its tenant, its user and the rights of the user there. Each
+// check gives the answer when the request cannot go on: 404 for no tenant (or a hidden one), 401
+// for no user, and 403 for a user with no right.
+import type { Context } from 'hono'
+import { canRead, canReadPages } from './access.ts'
+import type { Grant } from './access.ts'
+import type { Auth } from './auth.ts'
+import { fail } from './http.ts'
+import { CONFIGURED_TENANT } from './tenant-hub.ts'
+import type { TenantContext } from './tenant-hub.ts'
+import type { KbUser } from './types.ts'
+
+/** Finds the tenant of a request, or null (404). */
+export type TenantOf = (c: Context) => Promise<TenantContext | null>
+
+/** Who asks, in which tenant, with which rights. */
+export interface Who {
+  t: TenantContext
+  user: KbUser | null
+  grant: Grant
+}
+
+/** The path of the request after `/<name>/` in the routes of the tenant. */
+export function restOf(c: Context, name: string): string | null {
+  const path = new URL(c.req.url).pathname
+  const at = path.indexOf(`/${name}/`, path.startsWith('/api/orgs/') ? '/api/orgs/'.length : 0)
+  return at < 0 ? null : path.slice(at + name.length + 2)
+}
+
+/** The base of the routes of the tenant of the request: `/api/orgs/<org>` or `/api`. */
+export function baseOf(c: Context): string {
+  const path = new URL(c.req.url).pathname
+  return path.startsWith('/api/orgs/') ? `/api/orgs/${path.split('/')[3]}` : '/api'
+}
+
+export class TenantRequests {
+  readonly #auth: Auth
+  readonly #ensureIndex: () => Promise<boolean>
+  readonly #tenantOf: TenantOf
+
+  constructor(options: {
+    auth: Auth
+    /** Loads the configured index when it is not loaded. False: it does not load now. */
+    ensureIndex: () => Promise<boolean>
+    tenantOf: TenantOf
+  }) {
+    this.#auth = options.auth
+    this.#ensureIndex = options.ensureIndex
+    this.#tenantOf = options.tenantOf
+  }
+
+  tenant(c: Context): Promise<TenantContext | null> {
+    return this.#tenantOf(c)
+  }
+
+  /** The tenant and the user of a request, or the answer: 404 for no tenant (or a hidden one). */
+  async who(c: Context): Promise<Who | Response> {
+    const t = await this.#tenantOf(c)
+    if (!t) return fail(c, 404, 'Not found')
+    if (t.tenant.id === CONFIGURED_TENANT && !(await this.#ensureIndex()))
+      return fail(c, 503, 'The index is not loaded. Try again soon.')
+    const user = await this.#auth.user(c)
+    const grant = await t.grant(user)
+    // A private tenant does not tell a stranger that it exists.
+    if (!canReadPages(user, grant)) return fail(c, 404, 'Not found')
+    return { t, user, grant }
+  }
+
+  /**
+   * The reader of a read route of the comments and the notes: a user who can read, or (in the
+   * configured tenant) an agent with an API token. Else an answer: 401 with no user, 403 when
+   * the user cannot read.
+   */
+  async reader(c: Context): Promise<{ t: TenantContext; user: KbUser } | Response> {
+    const t = await this.#tenantOf(c)
+    if (!t) return fail(c, 404, 'Not found')
+    const user = await this.#auth.user(c)
+    const grant = await t.grant(user)
+    if (user && canRead(user, grant)) return { t, user }
+    const agent = !user && t.tenant.id === CONFIGURED_TENANT ? this.#auth.agent(c) : null
+    if (agent) return { t, user: agent }
+    if (!canReadPages(user, grant)) return fail(c, 404, 'Not found')
+    return user
+      ? fail(c, 403, 'Forbidden', 'Only an editor can read the comments and the notes.')
+      : fail(c, 401, 'Sign in first')
+  }
+
+  /** The tenant of an owner, or the answer: 404 for no tenant, 403 for another role. */
+  async owner(c: Context, what: string): Promise<Who | Response> {
+    const found = await this.who(c)
+    if (found instanceof Response || found.grant.role === 'owner') return found
+    return fail(c, 403, 'Forbidden', `Only an owner can change ${what}.`)
+  }
+}

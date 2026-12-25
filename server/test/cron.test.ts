@@ -50,6 +50,7 @@ describe('the cron routes', () => {
       assert.equal((await cron(kb)(path)).status, 200, path)
     }
     assert.equal((await cron(kb)('other')).status, 404)
+    assert.equal((await cron(kb)('constructor')).status, 404)
     await kb.close()
   })
 
