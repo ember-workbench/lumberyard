@@ -51,10 +51,16 @@ const repoPath = (repo: string) => repo.split('/').map(segment).join('/')
 
 /**
  * True when GitHub refuses a call because of its rate limit. The status can be 403, as for a repo
- * that the install cannot see. For such a repo the index goes, and for a limit it must stay.
+ * that the install cannot see. For such a repo the index goes, and for a limit it must stay. The
+ * secondary limit can come with no header for it: then only the message says it.
  */
-const isLimited = ({ status, headers }: Response) =>
-  status === 403 && (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after'))
+async function isLimited(response: Response): Promise<boolean> {
+  const { status, headers } = response
+  if (status !== 403) return false
+  if (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')) return true
+  // A copy, so the caller can still read the answer.
+  return /rate limit/i.test(await response.clone().text())
+}
 
 /**
  * False when an answer of GitHub is about another person. GitHub finds a person by the login, and
@@ -119,7 +125,8 @@ export class GitHubApp {
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
-    if (isLimited(response)) throw new GitHubError(429, 'GitHub limits the calls. Try again later.')
+    if (await isLimited(response))
+      throw new GitHubError(429, 'GitHub limits the calls. Try again later.')
     return response
   }
 

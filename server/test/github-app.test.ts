@@ -145,6 +145,16 @@ describe('an answer of GitHub that is not what it must be', () => {
     await fails(commitOf(limited({ 'x-ratelimit-remaining': '0' })), 429, /limits the calls/)
     await fails(commitOf(limited({ 'retry-after': '60' })), 429, /limits the calls/)
     await fails(commitOf(limited({ 'x-ratelimit-remaining': '9' })), 403, /refused the commit/)
+    // The secondary limit can come with no header: only the message says it.
+    const says = (message: string) =>
+      broken('/commits/HEAD', () =>
+        Response.json({ message }, { status: 403, headers: { 'x-ratelimit-remaining': '9' } }),
+      )
+    const secondary = 'You have exceeded a secondary rate limit. Please wait a few minutes.'
+    await fails(commitOf(says(secondary)), 429, /limits the calls/)
+    await fails(commitOf(says('API Rate Limit exceeded for installation.')), 429, /limits/)
+    const denied = 'Resource not accessible by integration'
+    await fails(commitOf(says(denied)), 403, /refused the commit/)
   })
 
   it('gives no install token', async () => {
