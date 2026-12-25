@@ -7,7 +7,8 @@
 // A move of the rows is one transaction on each side: the source deletes the rows with
 // `returning`, and the target writes them. A failure in the target rolls the source back, so no
 // row is lost. While the rows move, the tenant can only read. A row that comes late to the
-// shared database moves at the next route of the tenant.
+// shared database moves at the next route of the tenant. A team database that a tenant leaves
+// takes no more rows of it, so no row can come late there.
 import { migrate, postgresDb } from './db.ts'
 import type { Db } from './db.ts'
 import { checkDatabaseUrl, openSealed, seal } from './seal.ts'
@@ -62,6 +63,16 @@ export interface TeamDatabasesOptions {
   onError: (error: unknown) => void
 }
 
+export interface LinkOptions {
+  provider?: LinkInfo['provider']
+  project?: string
+  /**
+   * Called each time a new state of the move is saved. A context of the tenant from before that
+   * time has the old database, so each instance must make it again.
+   */
+  onState?: () => void
+}
+
 export class LinkError extends Error {
   readonly status: 409 | 422 | 503
   constructor(status: 409 | 422 | 503, message: string) {
@@ -69,6 +80,9 @@ export class LinkError extends Error {
     this.status = status
   }
 }
+
+/** A link with its open URL. */
+type Link = LinkInfo & { url: string }
 
 interface Pool {
   url: string
@@ -89,19 +103,36 @@ const placeOf = (url: string) => {
 /** True when two URLs name the same database: the host, the port and the name. */
 const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
 
-/** Moves the rows of a tenant from one database to another. Nothing moves when a side fails. */
-async function moveRows(from: Db, to: Db, tenantId: string): Promise<number> {
+/** The tables that move, children first. */
+const CHILDREN_FIRST = [...TABLES].reverse()
+
+/**
+ * Moves the rows of a tenant from one database to another. Nothing moves when a side fails. With
+ * `leave`, the source then takes no more rows of the tenant.
+ */
+async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Promise<number> {
   return from.transaction(async source => {
+    // Waits for each write that is in progress, and stops the new ones until the end of the move.
+    if (leave) {
+      // A write that does not end stops the move, not the writes of the tenant for ever.
+      await source.query("set local lock_timeout = '30s'")
+      await source.query(
+        `lock table ${CHILDREN_FIRST.map(t => t.name).join(', ')} in exclusive mode`,
+      )
+    }
     const taken = new Map<string, Record<string, unknown>[]>()
-    for (const table of [...TABLES].reverse()) {
-      const order = table.key === null ? ' order by seq' : ''
+    for (const { name, key } of CHILDREN_FIRST) {
+      // One statement: a row that comes in between a read and a delete would go with no copy.
       const { rows } = await source.query(
-        `select * from ${table.name} where tenant_id = $1${order} for update`,
+        `with gone as (delete from ${name} where tenant_id = $1 returning *)
+         select * from gone${key === null ? ' order by seq' : ''}`,
         [tenantId],
       )
-      await source.query(`delete from ${table.name} where tenant_id = $1`, [tenantId])
-      taken.set(table.name, rows)
+      taken.set(name, rows)
     }
+    // Each row needs the row of its tenant. So a write that waited for the lock gets an error,
+    // and does not go into a database that nobody reads.
+    if (leave) await source.query('delete from tenants where id = $1', [tenantId])
     await to.transaction(async target => {
       for (const table of TABLES) {
         for (const row of taken.get(table.name) ?? []) {
@@ -194,14 +225,11 @@ export class TeamDatabases {
   }
 
   /** Links a team database to a tenant and moves its rows there (FR-10, FR-11). */
-  async link(
-    tenant: Tenant,
-    url: string,
-    provider: LinkInfo['provider'] = 'url',
-    project = '',
-  ): Promise<void> {
+  async link(tenant: Tenant, url: string, options: LinkOptions = {}): Promise<void> {
+    const { provider = 'url', project = '', onState = () => {} } = options
     const key = this.#checkedKey(url, tenant)
-    await this.#leaveOther(tenant.id, url)
+    // The rows go first to the shared database, and the link takes them along from there.
+    if (await this.#otherLink(tenant.id, url)) await this.unlink(tenant.id, onState)
     await this.#close(tenant.id)
     await this.#o.db.query(
       `insert into tenant_databases (tenant_id, provider, project, url_sealed, state)
@@ -210,6 +238,7 @@ export class TeamDatabases {
          url_sealed = excluded.url_sealed, state = 'copying', error = '', updated_at = now()`,
       [tenant.id, provider, project, seal(key, url)],
     )
+    onState()
     try {
       const team = this.#lazy(tenant.id, url)
       await this.#prepare(team, tenant)
@@ -227,25 +256,28 @@ export class TeamDatabases {
   }
 
   /**
-   * Before a link to another database: moves the rows of the tenant out of the old one, so the
-   * link takes them along. Throws when they cannot move: the old link then stays. A new password
+   * The link that the rows of a tenant must leave before a link to `url`, or null. A new password
    * or a new parameter of the same database moves nothing.
    */
-  async #leaveOther(tenantId: string, url: string): Promise<void> {
+  async #otherLink(tenantId: string, url: string): Promise<Link | null> {
     // With another KB_DATABASE_KEY the old URL does not open. The new link is then the only way.
     const old = await this.#link(tenantId).catch(() => null)
-    if (!old || (old.state !== 'linked' && old.state !== 'unlinking')) return
-    if (!sameDatabase(old.url, url)) await this.unlink(tenantId)
+    if (!old || (old.state !== 'linked' && old.state !== 'unlinking')) return null
+    return sameDatabase(old.url, url) ? null : old
   }
 
-  /** Moves the rows of a tenant back to the shared database, and removes the link. */
-  async unlink(tenantId: string): Promise<void> {
+  /**
+   * Moves the rows of a tenant back to the shared database, and removes the link. `onState` is
+   * as in LinkOptions.
+   */
+  async unlink(tenantId: string, onState: () => void = () => {}): Promise<void> {
     const link = await this.#link(tenantId)
     if (!link) return
     if (link.state !== 'failed') {
       await this.#setState(tenantId, 'unlinking')
+      onState()
       try {
-        await moveRows(this.#lazy(tenantId, link.url), this.#o.db, tenantId)
+        await moveRows(this.#lazy(tenantId, link.url), this.#o.db, tenantId, true)
       } catch (error) {
         await this.#setState(tenantId, 'linked')
         throw error
@@ -295,7 +327,7 @@ export class TeamDatabases {
       : postgresDb(url, { max: TEAM_POOL_MAX, onError: this.#o.onError })
   }
 
-  async #link(tenantId: string): Promise<(LinkInfo & { url: string }) | null> {
+  async #link(tenantId: string): Promise<Link | null> {
     const { rows } = await this.#o.db.query<LinkInfo & { url_sealed: string }>(
       'select provider, project, state, error, url_sealed from tenant_databases where tenant_id = $1',
       [tenantId],

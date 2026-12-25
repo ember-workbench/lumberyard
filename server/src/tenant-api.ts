@@ -361,25 +361,30 @@ const storageRoutes: Routes = (api, requests, options) => {
   })
 }
 
-/** Moves the rows of a tenant after the answer. Each instance reads its database again. */
+/**
+ * Moves the rows of a tenant after the answer. Each instance reads its database again: at the
+ * start, at the end, and each time the work saves a new state of the move.
+ */
 function move(
   { changed, background, onError }: TenantApiOptions,
   slug: string,
-  work: () => Promise<void>,
+  work: (onState: () => void) => Promise<void>,
 ): void {
+  const onState = () => changed(slug)
   const run = async () => {
-    changed(slug)
+    onState()
     try {
-      await work()
+      await work(onState)
     } finally {
-      changed(slug)
+      onState()
     }
   }
   background(run().catch(onError))
 }
 
 function unlink(options: TenantApiOptions, tenant: Tenant): null {
-  move(options, tenant.slug, () => options.databases.unlink(tenant.id))
+  const { databases } = options
+  move(options, tenant.slug, onState => databases.unlink(tenant.id, onState))
   return null
 }
 
@@ -393,12 +398,13 @@ async function link(
   if (typeof url !== 'string') return fail(c, 422, 'Not valid', 'url is a postgres URL.')
   if (tenant.kind === 'configured')
     return fail(c, 409, 'Cannot link', 'The configured tenant uses DATABASE_URL.')
+  const { databases } = options
   try {
-    await options.databases.check(url)
+    await databases.check(url)
   } catch (error) {
     if (error instanceof LinkError) return fail(c, error.status, 'Cannot link', error.message)
     throw error
   }
-  move(options, tenant.slug, () => options.databases.link(tenant, url))
+  move(options, tenant.slug, onState => databases.link(tenant, url, { onState }))
   return null
 }

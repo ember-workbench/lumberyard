@@ -54,6 +54,21 @@ const kept = (db: Db): Db => ({
   close: async () => {},
 })
 
+/** The database, with a step after each query, also in a transaction. */
+function stepping(db: Db, step: (sql: string, on: Db) => Promise<void>): Db {
+  return {
+    query: async (sql, params) => {
+      const result = await db.query(sql, params)
+      await step(sql, db)
+      return result as never
+    },
+    transaction: work => db.transaction(tx => work(stepping(tx, step))),
+    close: async () => {},
+  }
+}
+
+const LATE = `insert into doc_updates (tenant_id, room, doc, data) values ($1, 'note:1', 'n1', 'LATE')`
+
 /** The rows of a tenant in one table of a database, as the system sees them. */
 async function count(db: Db, table: string, tenantId: string): Promise<number> {
   const { rows } = await db.query<{ n: number | string }>(
@@ -302,6 +317,73 @@ describe('the move of a tenant', () => {
     assert.equal(await count(team, 'threads', acme.id), 1)
   })
 
+  it('moves a row that comes in after the read of its table', async () => {
+    let late = 0
+    // Another request saves an update directly after the statement that takes the updates.
+    const from = stepping(shared, async (sql, on) => {
+      if (late > 0 || !/ from doc_updates/.test(sql) || sql.includes('exists')) return
+      late++
+      await on.query(LATE, [acme.id])
+    })
+    const all = new TeamDatabases({
+      db: from,
+      key: KEY,
+      connect: () => kept(team),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    await all.route(acme.id)
+    assert.equal(late, 1)
+    assert.equal(await count(shared, 'doc_updates', acme.id), 0)
+    assert.equal(await count(team, 'doc_updates', acme.id), 2)
+  })
+
+  it('keeps the order of the updates', async () => {
+    for (const data of ['BBB', 'CCC', 'DDD'])
+      await tenantDb(shared, acme.id).query(
+        `insert into doc_updates (room, doc, data) values ('note:1', 'n1', $1)`,
+        [data],
+      )
+    await databases.link(acme, TEAM_URL)
+    const { rows } = await team.query('select data from doc_updates order by seq')
+    assert.deepEqual(rows, [{ data: 'AAA' }, { data: 'BBB' }, { data: 'CCC' }, { data: 'DDD' }])
+  })
+
+  it('takes no late row into a team database that the tenant left', async () => {
+    await databases.link(acme, TEAM_URL)
+    const { db } = await databases.route(acme.id)
+    await databases.unlink(acme.id)
+    await assert.rejects(
+      tenantDb(db, acme.id).query(
+        `insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'LATE')`,
+      ),
+      /foreign key/,
+    )
+    await databases.link(acme, TEAM_URL)
+    assert.equal(await count(team, 'doc_updates', acme.id), 1, 'the tenant can come back')
+  })
+
+  it('tells each new state of a move after the save, and before the rows move', async () => {
+    const events: string[] = []
+    const watched = (name: string, db: Db) =>
+      stepping(db, async sql => {
+        if (/^(insert into|update|delete from) tenant_databases/.test(sql)) events.push('saved')
+        if (/ from comments/.test(sql) && /delete/.test(sql)) events.push(`out of ${name}`)
+      })
+    const all = new TeamDatabases({
+      db: watched('shared', shared),
+      key: KEY,
+      connect: () => watched('team', team),
+      onError: error => assert.fail(String(error)),
+    })
+    const onState = () => void events.push('told')
+    await all.link(acme, TEAM_URL, { onState })
+    assert.deepEqual(events, ['saved', 'told', 'out of shared', 'saved'])
+    events.length = 0
+    await all.unlink(acme.id, onState)
+    assert.deepEqual(events, ['saved', 'told', 'out of team', 'saved'])
+  })
+
   it('keeps all rows in the shared database when the team database refuses them', async () => {
     const broken: Db = {
       query: async () => ({ rows: [] }),
@@ -450,10 +532,14 @@ describe('the storage routes of an owner', () => {
     }
   }
 
-  async function start(env: Record<string, string> = { KB_DATABASE_KEY: KEY }) {
+  async function start(
+    env: Record<string, string> = { KB_DATABASE_KEY: KEY },
+    connect: () => Db = () => kept(team),
+    shared = db,
+  ) {
     team = await pgliteDb()
     await migrate(team)
-    ;({ kb } = await testKb(db, env, { connectTeamDatabase: () => kept(team) }))
+    ;({ kb } = await testKb(shared, env, { connectTeamDatabase: connect }))
     acme = await kb.tenants.store.upsertInstalled(ACME)
     await kb.tenants.store.setRepos(acme.id, [
       { repo: 'Acme-Labs/widgets', repoId: 1, private: true },
@@ -470,9 +556,7 @@ describe('the storage routes of an owner', () => {
     await context.repos.insertThread(thread)
     const answer = await put(CY, { provider: 'url', url: TEAM_URL })
     assert.equal(answer.status, 202)
-    for (let i = 0; i < 200 && (await state()).database?.state !== 'linked'; i++)
-      await new Promise(r => setTimeout(r, 10))
-    assert.equal((await state()).database?.state, 'linked')
+    await until('linked')
     assert.equal(await count(team, 'threads', acme.id), 1)
     assert.equal(await count(db, 'threads', acme.id), 0)
     const now = await kb.tenants.get('acme-labs')
@@ -487,6 +571,55 @@ describe('the storage routes of an owner', () => {
       ['cy'],
       'the users stay in the shared database',
     )
+  })
+
+  /** Waits for the end of a move. */
+  async function until(end: string | undefined): Promise<void> {
+    for (let i = 0; i < 200 && (await state()).database?.state !== end; i++)
+      await new Promise(r => setTimeout(r, 10))
+    assert.equal((await state()).database?.state, end)
+  }
+
+  it('makes no context that writes to a database that the tenant leaves', async () => {
+    const seen: string[] = []
+    const insert = `insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'NEW')`
+    /** A request of another member, at this moment of the move. */
+    const request = async (when: string) => {
+      const context = await kb.tenants.get('acme-labs')
+      await context?.db.query(insert).then(
+        () => seen.push(`${when}: saved`),
+        error => seen.push(`${when}: ${String(error).includes('read-only') ? 'read only' : error}`),
+      )
+    }
+    let leaving = false
+    const watched: Db = {
+      ...kept(db),
+      query: async (sql, params) => {
+        const saves = leaving && params?.[1] === 'unlinking'
+        if (saves) await request('before the save')
+        return db.query(sql, params)
+      },
+    }
+    const old: Db = {
+      query: (sql, params) => team.query(sql, params),
+      transaction: async work => {
+        if (leaving && (await state()).database?.state === 'unlinking') {
+          leaving = false
+          await request('before the move')
+        }
+        return team.transaction(work)
+      },
+      close: async () => {},
+    }
+    await start(undefined, () => old, watched)
+    assert.equal((await put(CY, { provider: 'url', url: TEAM_URL })).status, 202)
+    await until('linked')
+    leaving = true
+    assert.equal((await put(CY, { provider: 'hosted' })).status, 202)
+    await until(undefined)
+    assert.deepEqual(seen, ['before the save: saved', 'before the move: read only'])
+    assert.equal(await count(db, 'doc_updates', acme.id), 1, 'the saved update moved')
+    assert.equal(await count(team, 'doc_updates', acme.id), 0)
   })
 
   it('refuses an editor, a bad URL, a private host, and the logins that come later', async () => {
