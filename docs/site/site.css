@@ -1,747 +1,155 @@
-/*
- * The rules of the Lumberyard site: its layout, type and brand. It is the layout of the other
- * Workbench sites, with the accent of the Lumberyard livery (.skillsaw/config.json). Each
- * component on the page (button, card, table, badge) gets its look from the CSS of Joinery, as in
- * an app: joinery/tokens.css and joinery/joinery.css, which `pnpm site:css` copies in. Only the
- * accent is the own colour of Lumberyard.
- *
- * This sheet loads before the CSS of Joinery, to put the layers in order. The element defaults
- * of the site (site-base) are below the layer of Joinery, so a component keeps its own look. The
- * classes of the site have no layer, as the CSS of an app, so they win.
- */
-@layer site-base, joinery;
-
-/* ==== TYPE AND CODE (BRAND.md sections 10 and 11) ==============================================
- * The fonts, the type scale and the colours of the code blocks of the Workbench sites. All their
- * values are here, so that a change is small. The scale is the skillsaw
- * scale (skillsaw site/site.css on origin/main). The Shiki theme names are in
- * scripts/site-highlight.mjs (THEMES). Keep this block the same as the block in
- * docs-app/app/styles/app.css, and as the font and code values in app/demo/demo.css.
- */
+/* Lumberyard: the live demo, the code and the links of this page. The look of the page is
+   workbench-landing.css. The pull request page of the demo (app/demo/pull-request.html) loads this
+   sheet too. */
 :root {
-  --type-font-sans:
-    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --type-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --type-body: 1rem;
-  --type-body-line: 1.65;
-  --type-heading-line: 1.2;
-  --type-heading-tracking: -0.015em;
-  /* skillsaw `.hero h1`: 68px on a wide screen. */
-  --type-hero-h1: clamp(2.4rem, 6vw, 4.25rem);
-  --type-hero-h1-weight: 800;
-  --type-hero-h1-line: 1.05;
-  --type-hero-h1-tracking: -0.03em;
-  --type-hero-sub: clamp(1.05rem, 2vw, 1.2rem);
-  /* skillsaw `.section-head h2` and its lead. */
-  --type-h2: clamp(1.8rem, 4vw, 2.6rem);
-  --type-h2-weight: 800;
-  --type-h2-tracking: -0.025em;
-  --type-lead: 1.1rem;
-  /* skillsaw `.card h3`. */
-  --type-h3: 1.1rem;
-  --type-eyebrow: 0.8rem;
-  --type-small: 0.875rem;
-  --type-code-inline: 0.86em;
-  --type-code-block: 0.82rem;
-  --type-code-line: 1.75;
-  /* The backgrounds of the two Shiki themes. A code block follows the scheme of the page. */
+  /* The backgrounds of the two Shiki themes (scripts/site-highlight.mjs). The page is dark, so it
+     shows the dark one. scripts/site-highlight.test.mjs checks the contrast on both. */
   --code-bg-light: #ffffff;
-  --code-bg-dark: #0a0c10;
-  --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
-  --code-border: light-dark(#d0d7de, #30363d);
+  --code-bg-dark: #232427;
 }
-/* ==== END TYPE AND CODE ======================================================================= */
-
-/* JetBrains Mono joins |> and => into one glyph. Code must show each character. No layer, so it
-   comes after each `font` shorthand, which sets the ligatures again. */
-code,
-pre {
-  font-variant-ligatures: none;
-}
-
-/* ---- tokens -------------------------------------------------------------------------------- */
-
-:root {
-  --font-sans: var(--type-font-sans);
-  --font-mono: var(--type-font-mono);
-  /* The Lumberyard livery: #8a5a2b is 5.9:1 on white, and #d9a46c is 9:1 on the dark background. */
-  --gem-bright: #d9a46c;
-  --gem-mid: #8a5a2b;
-  --gem-deep: #24170c;
-  --site-accent: var(--gem-mid);
-  /* The hero is dark in the two schemes, as a workshop at night is. */
-  --site-ink: var(--gem-deep);
-  --site-ink-text: #fdf8f3;
-  --site-ink-muted: #e8d6c3;
-  --site-ink-accent: #f0c38f;
-  --space-gutter: clamp(1rem, 4vw, 2rem);
-  --space-section: clamp(4rem, 9vw, 7rem);
-  --space-block: 2.5rem;
-  --space-gap: 1.5rem;
-  --measure: 42rem;
-  color-scheme: light;
-}
-
-:root.dark {
-  --site-accent: var(--gem-bright);
-  color-scheme: dark;
-}
-
-/* ---- element defaults, below Joinery's layer -------------------------------------------- */
-
-@layer site-base {
-  *,
-  ::before,
-  ::after {
-    box-sizing: border-box;
-  }
-
-  html {
-    scroll-padding-top: 5rem;
-    -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    margin: 0;
-    background: var(--background);
-    color: var(--foreground);
-    font: 400 var(--type-body) / var(--type-body-line) var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-  }
-
-  a {
-    color: var(--site-accent);
-    text-underline-offset: 0.2em;
-  }
-
-  img {
-    max-width: 100%;
-  }
-
-  h1,
-  h2,
-  h3 {
-    color: var(--foreground);
-    line-height: var(--type-heading-line);
-    letter-spacing: var(--type-heading-tracking);
-    text-wrap: balance;
-  }
-
-  code,
-  pre {
-    font-family: var(--font-mono);
-  }
-
-  /* In the foreground colour, also in muted text: muted on muted is not AA. */
-  :not(pre) > code {
-    padding: 0.1em 0.35em;
-    color: var(--foreground);
-    border-radius: calc(var(--radius) * 0.6);
-    background: var(--muted);
-    font-size: var(--type-code-inline);
-    overflow-wrap: anywhere;
-  }
-
-  table {
-    border-collapse: collapse;
-  }
-}
-
-/* ---- layout ----------------------------------------------------------------------------- */
-
-.container {
-  width: 100%;
-  max-width: calc(1200px + 2 * var(--space-gutter));
-  margin-inline: auto;
-  padding-inline: var(--space-gutter);
-}
-
 .skip-link {
   position: absolute;
-  inset-inline-start: -999px;
-  inset-block-start: 0.75rem;
-  z-index: 20;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
-  background: var(--background);
-  color: var(--foreground);
+  left: -999px;
 }
-
 .skip-link:focus {
-  inset-inline-start: 0.75rem;
+  left: 16px;
+  top: 12px;
+  z-index: 50;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #ededee;
+  color: #1b1c1e;
+  font:
+    500 16px/1.4 'Mona Sans',
+    system-ui,
+    sans-serif;
 }
-
-.eyebrow {
-  margin: 0 0 0.5rem;
-  color: var(--site-accent);
-  font-size: var(--type-eyebrow);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.wb-page .top h1 {
+  font-size: clamp(38px, 4.58cqw, 66px);
 }
-
-/* ---- nav -------------------------------------------------------------------------------- */
-
-.site-nav {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in oklab, var(--background) 85%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+.wb-page main h1 {
+  max-width: 12em;
+  font-size: clamp(38px, 4.58cqw, 66px);
 }
-
-.site-nav > .container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 3.5rem;
-}
-
-.brand {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--foreground);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.site-nav ul {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.7rem, 2vw, 1.25rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.site-nav ul a {
-  color: var(--muted-foreground);
-  font-size: 0.925rem;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.site-nav ul a:hover {
-  color: var(--foreground);
-}
-
-@media (max-width: 1099px) {
-  .site-nav .roomy-only {
-    display: none;
-  }
-}
-
-@media (max-width: 639px) {
-  .site-nav .wide-only {
-    display: none;
-  }
-}
-
-/* The light and dark toggle shows the icon of the other scheme. */
-.mode-toggle .when-dark,
-.dark .mode-toggle .when-light {
-  display: none;
-}
-
-.dark .mode-toggle .when-dark {
-  display: block;
-}
-
-/* ---- hero: dark in the two schemes ------------------------------------------------------- */
-/* The copy is on the dark band, so it takes the dark tokens of Joinery (`.dark` on it). The band
-   sets `color-scheme: dark`, so its code block keeps the dark colours of light-dark(). */
-
-.hero-band {
-  color-scheme: dark;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background:
-    radial-gradient(
-      48rem 30rem at 70% 70%,
-      color-mix(in oklab, var(--gem-bright) 30%, transparent),
-      transparent 70%
-    ),
-    var(--site-ink);
-  color: var(--site-ink-text);
-}
-
-/* Faint boards in a stack: the lines of a lumber yard, that fade to the edges. */
-.hero-band::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgb(255 255 255 / 0.04) 0 1px,
-    transparent 1px 28px
-  );
-  -webkit-mask-image: radial-gradient(ellipse at 40% 40%, #000 25%, transparent 75%);
-  mask-image: radial-gradient(ellipse at 40% 40%, #000 25%, transparent 75%);
-}
-
-.hero {
-  display: grid;
-  gap: clamp(2.5rem, 5vw, 4rem);
-  align-items: center;
-  padding-block: var(--space-section);
-}
-
-.hero > *,
-.hero-copy > * {
-  min-width: 0;
-}
-
-.hero-copy {
-  background: transparent;
-  color: var(--site-ink-text);
-}
-
-.hero-copy .eyebrow {
+.wb-page .acts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--site-ink-accent);
+  gap: 10px;
+  padding-top: 20px;
 }
-
-.hero h1 {
-  margin: 0 0 1.25rem;
-  color: var(--site-ink-text);
-  font-size: var(--type-hero-h1);
-  font-weight: var(--type-hero-h1-weight);
-  line-height: var(--type-hero-h1-line);
-  letter-spacing: var(--type-hero-h1-tracking);
+.wb-page .state {
+  padding-top: 14px;
+  font-size: 15px;
 }
-
-.accent-text {
-  display: block;
-  background: linear-gradient(90deg, #f0c38f, #f7dcb9);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.wb-page main h2 {
+  max-width: 15em;
 }
-
-.hero-sub {
-  max-width: 36rem;
-  margin: 0 0 2rem;
-  color: var(--site-ink-muted);
-  font-size: var(--type-hero-sub);
+.wb-page main :is(p, h3) a:not(.b1, .b2) {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 3px;
 }
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
+.wb-page main :is(p, h3) a:not(.b1, .b2):hover {
+  text-decoration-color: #fff;
 }
-
-.install {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: fit-content;
-  max-width: 100%;
-  padding: 0.6rem 1.25rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 1.4rem;
-  background: rgb(255 255 255 / 0.05);
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+.wb-page strong {
+  color: #ededee;
+  font-weight: 600;
 }
-
-.install .prompt {
-  color: #c9a27a;
-  user-select: none;
+.wb-page main .after {
+  max-width: 44em;
+  padding-top: 28px;
+  color: #b5b7bc;
 }
-
-.hero-copy .install code {
-  padding: 0;
-  background: none;
-  color: var(--site-ink-text);
-  font-size: inherit;
+.wb-page main .tbl {
+  margin-top: 28px;
 }
-
-/* ---- sections ----------------------------------------------------------------------------- */
-
-main {
-  padding-bottom: var(--space-section);
+.wb-page .after + .win {
+  margin-top: 20px;
 }
-
-main > section {
-  padding-top: var(--space-section);
+.wb-page .win + .win {
+  margin-top: 28px;
 }
-
-main > section > h2 {
-  margin: 0 0 1rem;
-  font-size: var(--type-h2);
-  font-weight: var(--type-h2-weight);
-  letter-spacing: var(--type-h2-tracking);
+.wb-page .side + .side {
+  padding-top: 40px;
 }
-
-main > section > h2 + p {
-  margin-bottom: var(--space-block);
-  color: var(--muted-foreground);
-  font-size: var(--type-lead);
-}
-
-main [data-slot='card-title'] {
-  font-size: var(--type-h3);
-}
-
-main > section p {
-  max-width: var(--measure);
-}
-
-/* The "#" link of a section heading, to share it. It shows on hover or focus. */
-.section-link {
-  margin-inline-start: 0.4rem;
-  color: var(--muted-foreground);
+.wb-page .section-link {
+  margin-left: 10px;
+  color: #a0a3a9;
   font-weight: 400;
-  text-decoration: none;
   opacity: 0;
-  transition: opacity 0.15s;
 }
-
-h2:hover > .section-link,
-.section-link:focus-visible {
+.wb-page h2:hover > .section-link,
+.wb-page .section-link:focus-visible {
   opacity: 1;
 }
-
 @media (hover: none) {
-  .section-link {
+  .wb-page .section-link {
     opacity: 0.6;
   }
 }
 
-.pair {
-  display: grid;
-  gap: var(--space-gap);
-  align-items: start;
-}
-
-.pair > * {
-  min-width: 0;
-  margin: 0;
-}
-
-@media (min-width: 1000px) {
-  .pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.pair + *,
-.features + *,
-.stats + *,
-[data-slot='table-container'] + * {
-  margin-top: var(--space-gap);
-}
-
-.label-above {
-  margin: 0 0 0.5rem;
-  color: var(--muted-foreground);
-  font-size: var(--type-small);
-  font-weight: 600;
-}
-
-/* ---- features: a grid of Joinery Cards ----------------------------------------------------- */
-
-.features {
-  display: grid;
-  gap: var(--space-gap);
-}
-
-@media (min-width: 640px) {
-  .features {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .features.four {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .features.three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.features p {
-  margin: 0;
-}
-
-/* A card with a link as its title (the siblings): the base of Joinery gives it the parent colour. */
-.features [data-slot='card-title'] a {
-  color: var(--site-accent);
-  text-decoration: underline;
-}
-
-/* ---- the parity numbers -------------------------------------------------------------------- */
-
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-gap) 3rem;
-  margin: 0 0 var(--space-block);
-}
-
-.stats p {
-  margin: 0;
-  color: var(--muted-foreground);
-}
-
-.stats strong {
-  display: block;
-  color: var(--foreground);
-  font-size: clamp(2.25rem, 5vw, 3rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  max-width: 60rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* ---- code blocks: they follow the scheme of the page ------------------------------------ */
-/* site-highlight.mjs writes light-dark() colours, and `color-scheme` picks one. */
-
-pre {
-  margin: 0 0 var(--space-gap);
-  padding: 1.25rem 1.5rem;
-  overflow-x: auto;
-  border: 1px solid var(--code-border);
-  border-radius: calc(var(--radius) * 1.4);
-  background: var(--code-bg);
-  font-size: var(--type-code-block);
-  line-height: var(--type-code-line);
-  tab-size: 2;
-}
-
-pre > code {
-  display: block;
+/* ---- code: site-highlight.mjs writes light-dark() colours ---- */
+.wb-page main pre {
+  padding: 20px 24px;
+  background: light-dark(var(--code-bg-light), var(--code-bg-dark));
+  font-size: 13px;
+  line-height: 1.76;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
-/* ---- tables ------------------------------------------------------------------------------- */
-
-.site-table th[scope='row'] {
-  font-weight: 600;
-  text-align: start;
+.wb-page .copy {
+  height: 32px;
+  margin-right: -10px;
+  padding: 0 13px;
+  font-size: 14px;
 }
 
-.site-table [data-slot='table-cell'] {
-  white-space: normal;
-  vertical-align: top;
-}
-
-/* On a phone, each row is a stack: the name, then the values. */
-@media (max-width: 639px) {
-  .site-table thead {
-    display: none;
-  }
-
-  .site-table tr {
-    display: grid;
-    padding-block: 0.5rem;
-  }
-
-  .site-table [data-slot='table-cell'] {
-    padding-block: 0.15rem;
-  }
-}
-
-.checklist {
-  display: grid;
-  gap: 0.5rem;
-  max-width: var(--measure);
-  margin: 0 0 var(--space-gap);
-  padding-inline-start: 1.25rem;
-}
-
-.checklist li::marker {
-  color: var(--site-accent);
-}
-
-/* ---- footer ------------------------------------------------------------------------------- */
-
-.wb-footer {
-  /* The shared Ember Workbench footer (workbench-footer.css) with the Lumberyard accent. */
-  --wb-accent: var(--site-accent);
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* ---- the hero code: on a wide screen, the copy and the code are side by side -------------- */
-
-@media (min-width: 1100px) {
-  .hero {
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  }
-}
-
-.hero-code {
-  margin: 0;
-}
-
-.hero-code pre {
-  margin: 0;
-  box-shadow: 0 30px 80px -30px color-mix(in oklab, var(--gem-bright) 45%, transparent);
-}
-
-.hero-code figcaption {
-  margin-top: 0.75rem;
-  color: var(--site-ink-muted);
-  font-size: var(--type-small);
-}
-
-/* ---- the demo: Ana and Ben side by side ---------------------------------------------------- */
-
+/* ---- the demo: Ana and Ben side by side ---- */
 /* Two frames of the demo (app/demo). They share one fake server over a BroadcastChannel. On a
    narrow screen, only the frame of Ana shows, and a link opens Ben in a new tab. */
-.demo-pair {
+.wb-page .demo-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 20px;
+  padding-top: 40px;
 }
-
-.demo-pair figure {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.demo-pair figcaption {
-  color: var(--muted-foreground);
-  font-size: var(--type-small);
+.wb-page .demo-pair figcaption {
+  padding-bottom: 10px;
   font-weight: 600;
+  font-size: 15.5px;
 }
-
-.demo-pair iframe {
+.wb-page .demo-pair iframe {
+  display: block;
   width: 100%;
-  height: 640px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  height: 560px;
+  border: 0;
+  border-radius: 14px;
   background: #fff;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.11);
 }
-
-.demo-links {
+.wb-page .demo-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  gap: 10px;
+  padding-top: 20px;
 }
-
-.demo-narrow {
+.wb-page .demo-narrow {
   display: none;
 }
-
 @media (max-width: 760px) {
-  .demo-pair {
+  .wb-page .demo-pair {
     grid-template-columns: minmax(0, 1fr);
   }
-
   /* display: none keeps the lazy frame of Ben from loading. */
-  .demo-pair .demo-second {
+  .wb-page .demo-pair .demo-second {
     display: none;
   }
-
-  .demo-narrow {
+  .wb-page .demo-narrow {
     display: inline-flex;
   }
-
-  .demo-pair iframe {
-    height: 560px;
-  }
 }
-
-/* ---- the bar of the Workbench sites (BRAND.md section 2) ------------------------------------ */
-/* The bar is dark in both themes, so it is one piece with the hero. It is the bar of the
-   skillsaw site: the same colour, line, height and type on each Workbench site. */
-body .site-nav {
-  background: #0b0b14;
-  border-bottom: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: none;
-  color-scheme: dark;
-  /* The tokens of the Joinery theme toggle: the colours of the bar, in both themes. */
-  --foreground: #f8fafc;
-  --accent: rgb(255 255 255 / 0.14);
-  --accent-foreground: #f8fafc;
-  --ring: #f8fafc;
-}
-
-body .site-nav > .container {
-  min-height: 56px;
-  padding-block: 0;
-}
-
-body .site-nav ul,
-body .site-nav li {
-  margin-block: 0;
-  padding-block: 0;
-}
-
-body .site-nav a,
-body .site-nav a:visited {
-  color: #cbd5e1 !important;
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-body .site-nav a:hover,
-body .site-nav .brand a,
-body .site-nav a.brand,
-body .site-nav .brand-link,
-body .site-nav .brand-link strong {
-  color: #f8fafc !important;
-}
-
-body .site-nav a.brand,
-body .site-nav .brand a,
-body .site-nav .brand-link {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-body .site-nav button,
-body .site-nav [role='button'] {
-  color: #f8fafc;
-  background: rgb(255 255 255 / 0.08);
-  border-color: rgb(255 255 255 / 0.12);
-}
-
-body .site-nav :focus-visible {
-  outline-color: #f8fafc;
-}
-
-@media (max-width: 575px) {
-  body .site-nav a,
-  body .site-nav a:visited {
-    font-size: 14px;
-  }
+.wb-page main > section:last-child {
+  padding-bottom: 112px;
 }

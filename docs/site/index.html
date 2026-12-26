@@ -34,666 +34,849 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Lumberyard: comment threads and notes on the Skillsaw pages of the Ember Workbench."
+      content="Lumberyard: Comments and notes on each Skillsaw page, with a drawing of the app."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#24170c" />
-    <!-- The remembered light or dark choice, else the system setting, before the page draws. -->
-    <script>
-      try {
-        const saved = localStorage.getItem('lumberyard-site-scheme')
-        const dark = saved
-          ? saved === 'dark'
-          : window.matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.classList.toggle('dark', dark)
-      } catch {
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          document.documentElement.classList.add('dark')
-        }
-      }
-    </script>
+    <meta name="theme-color" content="#1b1c1e" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- The fonts of the Workbench sites (BRAND.md section 10; site.css has the type block). The font
-         loads after the first paint; the system font shows until then. -->
+    <!-- The font loads after the first paint; the system font shows until then. -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
       media="print"
       onload="this.media = 'all'"
     />
-    <!-- site.css first: it puts its layer below the layer of Joinery. -->
+    <link rel="stylesheet" href="workbench-landing.css" />
     <link rel="stylesheet" href="site.css" />
-    <!-- The CSS of Joinery, as an app imports it (`pnpm site:css` copies it in). -->
-    <link rel="stylesheet" href="joinery/tokens.css" />
-    <link rel="stylesheet" href="joinery/joinery.css" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt" />
     <link rel="stylesheet" href="workbench-footer.css" />
+    <script src="site.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <nav class="site-nav" aria-label="Site">
-      <div class="container">
-        <a href="./" class="brand"
-          ><img src="logo.svg" alt="" width="28" height="28" /><span>Lumberyard</span></a
-        >
-        <ul>
-          <li class="wide-only roomy-only"><a href="#comments">Comments</a></li>
-          <li class="wide-only roomy-only"><a href="#notes">Notes</a></li>
-          <li class="wide-only roomy-only"><a href="#teams">Teams</a></li>
-          <li class="wide-only"><a href="#deploy">Deploy</a></li>
-          <li><a href="demo/">Demo</a></li>
-          <li><a href="guide/">Guide</a></li>
-          <li class="wide-only"><a href="stories/">Stories</a></li>
-          <li class="wide-only"><a href="docs/">Plan and decisions</a></li>
-          <li><a href="https://github.com/ember-workbench/lumberyard">GitHub</a></li>
-          <li>
-            <button
-              type="button"
-              class="jn-button group/button jn-button-variant-ghost jn-button-size-icon-sm mode-toggle"
-              data-slot="button"
-              data-variant="ghost"
-              data-size="icon-sm"
-              aria-label="Dark mode"
-              aria-pressed="false"
-              data-site-scheme-toggle
-            >
-              <svg
-                class="when-light"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-              </svg>
-              <svg
-                class="when-dark"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="4" />
-                <path
-                  d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-                />
-              </svg>
-            </button>
-          </li>
-        </ul>
-      </div>
-    </nav>
+    <!-- workbench-header: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <header class="wb-header">
+<div class="wb-bar">
+<a class="wb-home" href="https://ember-workbench.dev/" aria-label="Ember Workbench"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="26" height="26"><span>Ember Workbench</span></a>
+<a class="wb-tool" href="./"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="26" height="26">Lumberyard</a>
+<nav class="wb-nav" aria-label="Site">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="guide/">Guide</a></li>
+<li><a href="docs/">Docs</a></li>
+<li><a href="stories/">Stories</a></li>
+<li><a href="demo/">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/lumberyard">GitHub</a></li>
+</ul>
+</nav>
+<a class="wb-search" data-workbench-search="header" href="https://ember-workbench.dev/?q=" aria-label="Search this site and the Workbench"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+<details class="wb-menu">
+<summary>Menu</summary>
+<nav aria-label="Site menu">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="guide/">Guide</a></li>
+<li><a href="docs/">Docs</a></li>
+<li><a href="stories/">Stories</a></li>
+<li><a href="demo/">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/lumberyard">GitHub</a></li>
+</ul>
+</nav>
+</details>
+</div>
+</header>
+    <!-- /workbench-header -->
 
-    <header class="hero-band">
-      <div class="container hero">
-        <div class="hero-copy dark">
-          <p class="eyebrow">
-            The live knowledge base of the Ember Workbench
-            <span
-              class="jn-badge group/badge jn-badge-variant-outline"
-              data-slot="badge"
-              data-variant="outline"
-              >Preview</span
-            >
-          </p>
-          <h1>Comments and notes <span class="accent-text">on each Skillsaw page.</span></h1>
-          <p class="hero-sub">
+    <div class="wb-page" style="--a: #a26f3c; --at: #ccb094">
+      <header class="px top" id="top">
+        <h1>Comments and notes on each Skillsaw page</h1>
+        <div>
+          <p class="s2">
             Lumberyard adds comment threads to the pages of your plan, and notes that many people
-            edit at the same time. A note goes to git through a pull request. Each GitHub
-            organization or account is a team.
+            edit at the same time. A note goes to git through a pull request.
           </p>
-          <div class="hero-actions">
-            <a
-              href="guide/"
-              class="jn-button group/button jn-button-variant-default jn-button-size-lg"
-              data-slot="button"
-              data-variant="default"
-              data-size="lg"
-              >Read the guide</a
-            >
-            <a
-              href="#demo"
-              class="jn-button group/button jn-button-variant-outline jn-button-size-lg"
-              data-slot="button"
-              data-variant="outline"
-              data-size="lg"
-              >Try the demo</a
-            >
-            <a
-              href="stories/"
-              class="jn-button group/button jn-button-variant-outline jn-button-size-lg"
-              data-slot="button"
-              data-variant="outline"
-              data-size="lg"
-              >See the stories</a
-            >
-            <a
-              href="https://github.com/ember-workbench/lumberyard"
-              class="jn-button group/button jn-button-variant-ghost jn-button-size-lg"
-              data-slot="button"
-              data-variant="ghost"
-              data-size="lg"
-              ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-                <path
-                  fill="currentColor"
-                  d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
-                /></svg
-              >GitHub</a
-            >
+          <div class="acts">
+            <a class="b1" href="guide/">Read the guide</a
+            ><a class="b2" href="#demo">Try the demo</a>
           </div>
+          <p class="m2 state">Not released yet</p>
         </div>
-        <figure class="hero-code">
-          <pre
-            data-lang="bash"
-          ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> install</span></span>
+      </header>
+      <div
+        class="stage"
+        role="img"
+        aria-label="An example app that uses Lumberyard. Each tag names a part."
+      >
+        <div class="in14">
+          <div class="fg" style="height: 540px">
+            <div
+              class="a lr f0"
+              style="left: 0; top: 0; bottom: 0; width: 196px; padding: 16px 10px"
+            >
+              <p class="q" style="margin: 0; padding: 0 10px 14px; font-size: 15px">Lumberyard</p>
+              <div class="r sb s" style="height: 31px; padding: 0 10px; border-radius: 8px">
+                <span>Pages</span
+                ><span class="m num" style="font-size: 13px; font-weight: 400">5</span>
+              </div>
+              <div class="r sb s" style="height: 31px; padding: 0 10px; border-radius: 8px">
+                <span>Comments</span
+                ><span class="m num" style="font-size: 13px; font-weight: 400">3</span>
+              </div>
+              <div class="r sb s" style="height: 31px; padding: 0 10px; border-radius: 8px">
+                <span>Notes</span
+                ><span class="m num" style="font-size: 13px; font-weight: 400"></span>
+              </div>
+              <div class="r sb s" style="height: 31px; padding: 0 10px; border-radius: 8px">
+                <span>Inbox</span
+                ><span class="m num" style="font-size: 13px; font-weight: 400">1</span>
+              </div>
+              <div class="lb" style="margin: 5px 10px 9px"></div>
+              <p
+                class="q"
+                style="margin: 0; padding: 0 10px 6px; font-size: 14px; line-height: 20px"
+              >
+                Order desk
+              </p>
+              <div class="r s" style="gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px">
+                <span
+                  class="m"
+                  style="
+                    font:
+                      12px 'Geist Mono',
+                      ui-monospace,
+                      monospace;
+                  "
+                  >PRD</span
+                ><span>Offline writes</span>
+              </div>
+              <div
+                class="r f3"
+                style="
+                  gap: 8px;
+                  height: 30px;
+                  padding: 0 10px;
+                  border-radius: 8px;
+                  font-weight: 600;
+                "
+              >
+                <span
+                  class="m"
+                  style="
+                    font:
+                      12px 'Geist Mono',
+                      ui-monospace,
+                      monospace;
+                  "
+                  >PRD</span
+                ><span>Write queue</span>
+              </div>
+              <div class="r s" style="gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px">
+                <span
+                  class="m"
+                  style="
+                    font:
+                      12px 'Geist Mono',
+                      ui-monospace,
+                      monospace;
+                  "
+                  >ADR</span
+                ><span>Conflict rules</span>
+              </div>
+              <div class="r s" style="gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px">
+                <span
+                  class="m"
+                  style="
+                    font:
+                      12px 'Geist Mono',
+                      ui-monospace,
+                      monospace;
+                  "
+                  >PRD</span
+                ><span>Rollout</span>
+              </div>
+              <div class="r s" style="gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px">
+                <span
+                  class="m"
+                  style="
+                    font:
+                      12px 'Geist Mono',
+                      ui-monospace,
+                      monospace;
+                  "
+                  >ADR</span
+                ><span>Decisions</span>
+              </div>
+            </div>
+            <div class="a" style="left: 196px; top: 0; bottom: 0; width: 534px">
+              <div class="r sb lb" style="height: 58px; padding: 0 18px; gap: 14px">
+                <h4 style="font-size: 18px; letter-spacing: -0.012em; white-space: nowrap">
+                  The write queue
+                </h4>
+                <span class="r" style="gap: 8px; white-space: nowrap; font-size: 13px"
+                  ><span class="m">PRD</span><span class="m">Draft</span
+                  ><span class="sbn" style="margin-left: 6px">Open the published page</span></span
+                >
+              </div>
+              <div style="padding: 28px 40px; font-size: 16px; line-height: 1.72">
+                <h4 style="font-size: 28px; letter-spacing: -0.02em">The write queue</h4>
+                <p class="m" style="margin: 4px 0 18px; font-size: 14px">
+                  Product requirements, from the repo
+                </p>
+                <p style="margin: 0 0 18px">
+                  <span
+                    style="
+                      background: color-mix(in srgb, var(--a) 34%, transparent);
+                      border-bottom: 2px solid var(--a);
+                    "
+                    >A write that the user makes offline waits in a queue</span
+                  >, and goes out when the device is online.
+                </p>
+                <p style="margin: 0 0 18px">
+                  The queue keeps each write in IndexedDB until the server answers it. One tab sends
+                  the queue.
+                </p>
+                <div class="cd" style="padding: 14px 16px; font-size: 14.5px; line-height: 1.55">
+                  <b class="q">Decision</b><br />A write that the server refuses goes to a list. The
+                  user can retry it or discard it.
+                </div>
+              </div>
+            </div>
+            <div class="a ll f0" style="left: 730px; right: 0; top: 0; bottom: 0; padding: 16px">
+              <div class="r sb" style="padding: 0 2px 12px">
+                <h4>
+                  Comments
+                  <span class="m" style="margin-left: 4px; font-size: 13px; font-weight: 400"
+                    >2 open</span
+                  >
+                </h4>
+                <span class="r"
+                  ><span
+                    style="
+                      flex: none;
+                      display: grid;
+                      place-items: center;
+                      width: 26px;
+                      height: 26px;
+                      border-radius: 50%;
+                      background: #2f6fa8;
+                      color: #fff;
+                      font-size: 10px;
+                      font-weight: 600;
+                      box-shadow: 0 0 0 2px var(--f1);
+                      margin-left: 0px;
+                    "
+                    >AL</span
+                  ><span
+                    style="
+                      flex: none;
+                      display: grid;
+                      place-items: center;
+                      width: 26px;
+                      height: 26px;
+                      border-radius: 50%;
+                      background: #a8553a;
+                      color: #fff;
+                      font-size: 10px;
+                      font-weight: 600;
+                      box-shadow: 0 0 0 2px var(--f1);
+                      margin-left: -3px;
+                    "
+                    >BO</span
+                  ></span
+                >
+              </div>
+              <div
+                class="cd"
+                style="
+                  padding: 13px 14px;
+                  margin-bottom: 10px;
+                  box-shadow: inset 0 0 0 1.5px var(--a);
+                "
+              >
+                <div class="r" style="gap: 9px">
+                  <span
+                    style="
+                      flex: none;
+                      display: grid;
+                      place-items: center;
+                      width: 24px;
+                      height: 24px;
+                      border-radius: 50%;
+                      background: #2f6fa8;
+                      color: #fff;
+                      font-size: 10px;
+                      font-weight: 600;
+                      box-shadow: 0 0 0 2px var(--f1);
+                      margin-left: 0px;
+                    "
+                    >AL</span
+                  ><b class="q">Ana Lima</b
+                  ><span class="m" style="font-size: 12.5px; margin-left: auto">14:02</span>
+                </div>
+                <p style="margin: 8px 0 0; line-height: 1.5">
+                  What happens if the user closes the tab?
+                </p>
+                <p
+                  class="s"
+                  style="
+                    margin: 9px 0 0;
+                    padding-left: 12px;
+                    border-left: 2px solid var(--fl2);
+                    line-height: 1.5;
+                  "
+                >
+                  <b class="q">Ben</b> The next tab takes the lock and sends the queue.
+                </p>
+              </div>
+              <div class="cd" style="padding: 13px 14px; margin-bottom: 10px">
+                <div class="r" style="gap: 9px">
+                  <span
+                    style="
+                      flex: none;
+                      display: grid;
+                      place-items: center;
+                      width: 24px;
+                      height: 24px;
+                      border-radius: 50%;
+                      background: #a8553a;
+                      color: #fff;
+                      font-size: 10px;
+                      font-weight: 600;
+                      box-shadow: 0 0 0 2px var(--f1);
+                      margin-left: 0px;
+                    "
+                    >BO</span
+                  ><b class="q">Ben Okafor</b
+                  ><span class="m" style="font-size: 12.5px; margin-left: auto">14:10</span>
+                </div>
+                <p style="margin: 8px 0 0; line-height: 1.5">Name the limit of the queue here.</p>
+              </div>
+              <div class="in" style="height: 44px"><span class="m">Reply to Ana</span></div>
+              <p class="r ok" style="gap: 8px; margin: 14px 2px 0; font-size: 13.5px">
+                <span class="d"></span>Ben is typing
+              </p>
+            </div>
+          </div>
+          <span class="tg tl_" style="top: 249px; height: 24px">pages from git</span
+          ><span class="wire" style="left: 192px; top: 261px; width: 17px"></span
+          ><span class="pin" style="left: 205px; top: 257px"></span
+          ><span class="tg tl_" style="top: 170px; height: 24px">the anchor</span
+          ><span class="wire" style="left: 192px; top: 182px; width: 238px"></span
+          ><span class="pin" style="left: 426px; top: 178px"></span
+          ><span class="tg tr_" style="top: 118px; height: 24px">a thread</span
+          ><span class="wire" style="left: 1226px; top: 130px; width: 22px"></span
+          ><span class="pin" style="left: 1222px; top: 126px"></span
+          ><span class="tg tr_" style="top: 352px; height: 24px">presence</span
+          ><span class="wire" style="left: 1060px; top: 364px; width: 188px"></span
+          ><span class="pin" style="left: 1056px; top: 360px"></span>
+        </div>
+      </div>
+      <main id="main">
+        <section id="demo" class="px scn">
+          <h2>
+            Two people on one page<a
+              class="section-link"
+              href="#demo"
+              aria-label="Link to “Two people on one page”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            The frames show the demo as Ana and as Ben, on one demo server in this browser. Select
+            text on the page in the frame of Ana, then add a comment. Ben sees the highlight at
+            once, and he gets a notification, because he owns the page. The thread opens in the side
+            panel. On a narrow screen, open Ben in a new tab.
+          </p>
+          <div class="demo-pair">
+            <figure>
+              <figcaption>Ana Lima</figcaption>
+              <iframe
+                src="demo/?as=ana#/ember-workbench/p/millwork/prd/2026-11-20-codegen"
+                title="The Lumberyard demo, as Ana Lima"
+                loading="lazy"
+              ></iframe>
+            </figure>
+            <figure class="demo-second">
+              <figcaption>Ben Okafor</figcaption>
+              <iframe
+                src="demo/?as=ben&amp;peer=1#/ember-workbench/p/millwork/prd/2026-11-20-codegen"
+                title="The Lumberyard demo, as Ben Okafor"
+                loading="lazy"
+              ></iframe>
+            </figure>
+          </div>
+          <p class="demo-links">
+            <a
+              class="b2 demo-narrow"
+              href="demo/?as=ben&amp;peer=1#/ember-workbench/p/millwork/prd/2026-11-20-codegen"
+              target="_blank"
+              rel="noopener"
+              >Open as Ben in a new tab</a
+            >
+            <a class="b2" href="demo/">Open the demo in a full window</a>
+          </p>
+        </section>
+        <section id="comments" class="px scn">
+          <h2>
+            Comment threads on each page<a
+              class="section-link"
+              href="#comments"
+              aria-label="Link to “Comment threads on each page”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Select text on a Skillsaw page, then write a comment. The thread shows in the margin of
+            the page, and the text gets a highlight. Each reader of the page sees each change live.
+          </p>
+          <div class="win">
+            <div class="pn p2">
+              <div>
+                <h3>Anchors</h3>
+                <p>
+                  An anchor keeps the section, the text, and 32 characters before and after it. The
+                  client and the server use the same rule to find the text again.
+                </p>
+              </div>
+              <div>
+                <h3>Live, with presence</h3>
+                <p>
+                  The margin shows who reads the page and who types. A reply, an edit or a resolve
+                  shows at once in each browser.
+                </p>
+              </div>
+              <div>
+                <h3>Offline queue</h3>
+                <p>
+                  With no network, a new comment waits in a queue, and the sidebar counts it. The
+                  app sends it when the network is back.
+                </p>
+              </div>
+              <div>
+                <h3>Outdated threads</h3>
+                <p>
+                  When the page changes and the text of a thread is gone, the thread is
+                  <code>outdated</code>. It stays under its section.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="notes" class="px scn">
+          <h2>
+            Notes that many people edit<a
+              class="section-link"
+              href="#notes"
+              aria-label="Link to “Notes that many people edit”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            A note is a document that people write in the app. Two people can write in the same note
+            at the same time, and each sees the cursor of the other.
+          </p>
+          <div class="win">
+            <div class="pn p3">
+              <div>
+                <h3>The editor</h3>
+                <p>
+                  Tiptap on a Yjs document, through Dovetail. A comment on a note is a thread in the
+                  document.
+                </p>
+              </div>
+              <div>
+                <h3>A table and a board</h3>
+                <p>
+                  <code>/notes</code> shows the notes as a table, or as a board by status. Drag a
+                  card to change the status.
+                </p>
+              </div>
+              <div>
+                <h3>Publish to git</h3>
+                <p>
+                  <strong>Publish</strong> writes the note as a Skillsaw <code>note</code> page and
+                  opens a pull request. The server never writes over a change in git.
+                </p>
+              </div>
+            </div>
+          </div>
+          <p class="after">
+            The state of a publish goes <code>none</code>, <code>pending</code>, <code>open</code>,
+            then <code>merged</code> or <code>failed</code>. After a failure,
+            <strong>Retry</strong> publishes again.
+          </p>
+        </section>
+        <section id="teams" class="px scn">
+          <h2>
+            Each GitHub account is a tenant<a
+              class="section-link"
+              href="#teams"
+              aria-label="Link to “Each GitHub account is a tenant”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            An install of the Lumberyard GitHub App makes a tenant for the organization or the
+            account. The server reads the Skillsaw knowledge base of each repo of the install.
+            Row-level security in Postgres keeps the data of each tenant apart. An owner can also
+            link the Postgres of the team, and choose what keeps the pages and the notes. See
+            <a href="#deploy">Deploy</a>.
+          </p>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Role</th>
+                  <th scope="col">Who</th>
+                  <th scope="col">Can do</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>owner</code></th>
+                  <td>An admin of the organization, or the person of a personal account.</td>
+                  <td>Read the pages, comment, and write and publish notes.</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>editor</code></th>
+                  <td>A person with push access to a repo of the install.</td>
+                  <td>Read the pages, comment, and write and publish notes.</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>member</code></th>
+                  <td>A member of the organization, or a reader of a private repo.</td>
+                  <td>Read the pages and the notes, and comment. No write on a note.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section id="inbox" class="px scn">
+          <h2>
+            The inbox, and flags for each feature<a
+              class="section-link"
+              href="#inbox"
+              aria-label="Link to “The inbox, and flags for each feature”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            The server sends a notification for a new thread on your page, a reply to your comment
+            and a resolve of your thread. Inbox in the sidebar counts them, and a toast shows each
+            new one.
+          </p>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Flag</th>
+                  <th scope="col">What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>kb.comments</code></th>
+                  <td>Off: the pages have no comments, and the sidebar has no Comments link.</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>kb.editing</code></th>
+                  <td>
+                    Off: the sidebar has no Notes link, and <code>/notes</code> says that the notes
+                    are off.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>lumberyard.installs</code></th>
+                  <td>
+                    With no flag, each account can install the GitHub App. With the flag, only the
+                    accounts of its list can.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section id="deploy" class="px scn">
+          <h2>
+            Hosted, or on your own infra<a
+              class="section-link"
+              href="#deploy"
+              aria-label="Link to “Hosted, or on your own infra”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Each team chooses one of four storage modes. Postgres is hosted or your own, and
+            Postgres or Claude keeps the pages and the notes. No mode uses an AI API key: Claude
+            runs in the plan that your team already pays for.
+          </p>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Mode</th>
+                  <th scope="col">Postgres</th>
+                  <th scope="col">Server</th>
+                  <th scope="col">Postgres keeps</th>
+                  <th scope="col">Claude keeps</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">M-1</th>
+                  <td>Hosted</td>
+                  <td>Hosted</td>
+                  <td>Comments, notes and pages</td>
+                  <td>Nothing</td>
+                </tr>
+                <tr>
+                  <th scope="row">M-2</th>
+                  <td>Hosted</td>
+                  <td>Hosted</td>
+                  <td>Comments</td>
+                  <td>Pages and notes</td>
+                </tr>
+                <tr>
+                  <th scope="row">M-3</th>
+                  <td>Your own: a URL, Neon or Supabase</td>
+                  <td>Hosted, or your own</td>
+                  <td>Comments</td>
+                  <td>Pages and notes</td>
+                </tr>
+                <tr>
+                  <th scope="row">M-4</th>
+                  <td>Your own: a URL, Neon or Supabase</td>
+                  <td>Hosted, or your own</td>
+                  <td>Comments, notes and pages</td>
+                  <td>Nothing</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="after">
+            The hosted deploy is one Vercel Function and Neon Postgres. A bus on Postgres LISTEN and
+            NOTIFY sends the live changes to the other instances, and Vercel Cron does the timed
+            work.
+          </p>
+          <div class="win">
+            <pre
+              data-lang="bash"
+            ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> build:vercel</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">   # writes .vercel/output: the static app, one function, the cron jobs</span></span></code></pre>
+          </div>
+          <div class="win">
+            <div class="pn p3">
+              <div>
+                <h3>The GitHub App</h3>
+                <p>
+                  The sign-in, the roles and the install events. Contents and Metadata (read), and
+                  Members (read).
+                </p>
+              </div>
+              <div>
+                <h3>The publish token</h3>
+                <p>
+                  <code>GITHUB_TOKEN</code> writes the branch and opens the pull request of a
+                  publish.
+                </p>
+              </div>
+              <div>
+                <h3>One origin</h3>
+                <p>
+                  The app, the API and <code>/dovetail</code> have the same origin. The session
+                  cookie is <code>SameSite=Lax</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="install" class="px scn">
+          <div class="side">
+            <div>
+              <h2>
+                Run it on your own server<a
+                  class="section-link"
+                  href="#install"
+                  aria-label="Link to “Run it on your own server”"
+                  >#</a
+                >
+              </h2>
+              <p class="sub">
+                To run Lumberyard on your own infra, start the Docker image with your Postgres. The
+                <a href="guide/deploy/docker.md">Docker page of the guide</a> lists each setting.
+              </p>
+            </div>
+            <div class="win">
+              <div class="bar">
+                Docker<button type="button" class="b2 copy" aria-live="polite" data-copy>
+                  Copy
+                </button>
+              </div>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">docker</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> run</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -p</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> 8787:8787</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> DATABASE_URL=postgres://…</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> KB_SECRET=…</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> KB_INDEX=…</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> ghcr.io/ember-workbench/lumberyard</span></span></code></pre>
+            </div>
+          </div>
+          <div class="side">
+            <div>
+              <h3>Run it locally</h3>
+              <p class="sub">The server uses PGlite, so you do not need Postgres.</p>
+            </div>
+            <div class="win">
+              <div class="bar">
+                Terminal<button type="button" class="b2 copy" aria-live="polite" data-copy>
+                  Copy
+                </button>
+              </div>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> install</span></span>
 <span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> dev</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">                 # the server, at :8787</span></span>
 <span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> --filter</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> kb</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> start</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">   # the app</span></span></code></pre>
-          <figcaption>
-            Run it locally: the server uses PGlite, so you do not need Postgres.
-          </figcaption>
-        </figure>
-      </div>
-    </header>
-
-    <main id="main" class="container">
-      <section id="demo">
-        <p class="eyebrow">Demo</p>
-        <h2>
-          Two people on one page<a
-            class="section-link"
-            href="#demo"
-            aria-label="Link to “Two people on one page”"
-            >#</a
-          >
-        </h2>
-        <p>
-          The frames show the demo as Ana and as Ben, on one demo server in this browser. Select
-          text on the page in the frame of Ana, then add a comment. Ben sees the thread at once. He
-          owns the page, so he also gets a notification. On a narrow screen, open Ben in a new tab.
-        </p>
-        <div class="demo-pair">
-          <figure>
-            <figcaption>Ana Lima</figcaption>
-            <iframe
-              src="demo/?as=ana#/ember-workbench/p/millwork/prd/2026-11-20-codegen"
-              title="The Lumberyard demo, as Ana Lima"
-              loading="lazy"
-            ></iframe>
-          </figure>
-          <figure class="demo-second">
-            <figcaption>Ben Okafor</figcaption>
-            <iframe
-              src="demo/?as=ben&amp;peer=1#/ember-workbench/p/millwork/prd/2026-11-20-codegen"
-              title="The Lumberyard demo, as Ben Okafor"
-              loading="lazy"
-            ></iframe>
-          </figure>
-        </div>
-        <p class="demo-links">
-          <a
-            class="demo-narrow jn-button group/button jn-button-variant-outline jn-button-size-default"
-            data-slot="button"
-            data-variant="outline"
-            data-size="default"
-            href="demo/?as=ben&amp;peer=1#/ember-workbench/p/millwork/prd/2026-11-20-codegen"
-            target="_blank"
-            rel="noopener"
-            >Open as Ben in a new tab</a
-          >
-          <a
-            class="jn-button group/button jn-button-variant-ghost jn-button-size-default"
-            data-slot="button"
-            data-variant="ghost"
-            data-size="default"
-            href="demo/"
-            >Open the demo in a full window</a
-          >
-        </p>
-      </section>
-      <section id="comments">
-        <p class="eyebrow">Comments</p>
-        <h2>
-          Comment threads on each page<a
-            class="section-link"
-            href="#comments"
-            aria-label="Link to “Comment threads on each page”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Select text on a Skillsaw page, then write a comment. The thread shows in the margin of
-          the page, and the text gets a highlight. Each reader of the page sees each change live.
-        </p>
-        <div class="features four">
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">Anchors</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                An anchor keeps the section, the text, and 32 characters before and after it. The
-                client and the server use the same rule to find the text again.
-              </p>
             </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                Live, with presence
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The margin shows who reads the page and who types. A reply, an edit or a resolve
-                shows at once in each browser.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">Offline queue</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                With no network, a new comment waits in a queue, and the top bar counts it. The app
-                sends it when the network is back.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">Outdated threads</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                When the page changes and the text of a thread is gone, the thread is
-                <code>outdated</code>. It stays under its section.
-              </p>
-            </div>
-          </article>
-        </div>
-      </section>
-      <section id="notes">
-        <p class="eyebrow">Notes</p>
-        <h2>
-          Notes that many people edit<a
-            class="section-link"
-            href="#notes"
-            aria-label="Link to “Notes that many people edit”"
-            >#</a
-          >
-        </h2>
-        <p>
-          A note is a document that people write in the app. Two people can write in the same note
-          at the same time, and each sees the cursor of the other.
-        </p>
-        <div class="features three">
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">The editor</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                Tiptap on a Yjs document, through Dovetail. A comment on a note is a thread in the
-                document.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                A table and a board
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                <code>/notes</code> shows the notes as a table, or as a board by status. Drag a card
-                to change the status.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">Publish to git</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                <strong>Publish</strong> writes the note as a Skillsaw <code>note</code> page and
-                opens a pull request. The server never writes over a change in git.
-              </p>
-            </div>
-          </article>
-        </div>
-        <p>
-          The state of a publish goes <code>none</code>, <code>pending</code>, <code>open</code>,
-          then <code>merged</code> or <code>failed</code>. After a failure, <strong>Retry</strong>
-          publishes again.
-        </p>
-      </section>
-      <section id="teams">
-        <p class="eyebrow">Teams</p>
-        <h2>
-          Each GitHub account is a tenant<a
-            class="section-link"
-            href="#teams"
-            aria-label="Link to “Each GitHub account is a tenant”"
-            >#</a
-          >
-        </h2>
-        <p>
-          An install of the Lumberyard GitHub App makes a tenant for the organization or the
-          account. The server reads the Skillsaw knowledge base of each repo of the install.
-          Row-level security in Postgres keeps the data of each tenant apart. An owner can also link
-          the Postgres of the team, and choose what keeps the pages and the notes. See
-          <a href="#deploy">Deploy</a>.
-        </p>
-        <div class="jn-table-container" data-slot="table-container">
-          <table class="jn-table site-table" data-slot="table">
-            <thead class="jn-table-header" data-slot="table-header">
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-head" data-slot="table-head" scope="col">Role</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">Who</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">Can do</th>
-              </tr>
-            </thead>
-            <tbody class="jn-table-body" data-slot="table-body">
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row"><code>owner</code></th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  An admin of the organization, or the person of a personal account.
-                </td>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Read the pages, comment, and write and publish notes.
-                </td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">
-                  <code>editor</code>
-                </th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  A person with push access to a repo of the install.
-                </td>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Read the pages, comment, and write and publish notes.
-                </td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">
-                  <code>member</code>
-                </th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  A member of the organization, or a reader of a private repo.
-                </td>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Read the pages and the notes, and comment. No write on a note.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section id="inbox">
-        <p class="eyebrow">Notifications and flags</p>
-        <h2>
-          The inbox, and flags for each feature<a
-            class="section-link"
-            href="#inbox"
-            aria-label="Link to “The inbox, and flags for each feature”"
-            >#</a
-          >
-        </h2>
-        <p>
-          The server sends a notification for a new thread on your page, a reply to your comment and
-          a resolve of your thread. The bell in the top bar counts them, and a toast shows each new
-          one.
-        </p>
-        <div class="jn-table-container" data-slot="table-container">
-          <table class="jn-table site-table" data-slot="table">
-            <thead class="jn-table-header" data-slot="table-header">
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-head" data-slot="table-head" scope="col">Flag</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">What it does</th>
-              </tr>
-            </thead>
-            <tbody class="jn-table-body" data-slot="table-body">
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">
-                  <code>kb.comments</code>
-                </th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Off: the pages have no comments, and the top bar has no Comments link.
-                </td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">
-                  <code>kb.editing</code>
-                </th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Off: the top bar has no Notes link, and <code>/notes</code> says that the notes
-                  are off.
-                </td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">
-                  <code>lumberyard.installs</code>
-                </th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  With no flag, each account can install the GitHub App. With the flag, only the
-                  accounts of its list can.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section id="deploy">
-        <p class="eyebrow">Deploy</p>
-        <h2>
-          Hosted, or on your own infra<a
-            class="section-link"
-            href="#deploy"
-            aria-label="Link to “Hosted, or on your own infra”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Each team chooses one of four storage modes. Postgres is hosted or your own, and Postgres
-          or Claude keeps the pages and the notes. No mode uses an AI API key: Claude runs in the
-          plan that your team already pays for.
-        </p>
-        <div class="jn-table-container" data-slot="table-container">
-          <table class="jn-table site-table" data-slot="table">
-            <thead class="jn-table-header" data-slot="table-header">
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-head" data-slot="table-head" scope="col">Mode</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">Postgres</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">Server</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">Postgres keeps</th>
-                <th class="jn-table-head" data-slot="table-head" scope="col">Claude keeps</th>
-              </tr>
-            </thead>
-            <tbody class="jn-table-body" data-slot="table-body">
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-1</th>
-                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
-                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
-                <td class="jn-table-cell" data-slot="table-cell">Comments, notes and pages</td>
-                <td class="jn-table-cell" data-slot="table-cell">Nothing</td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-2</th>
-                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
-                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
-                <td class="jn-table-cell" data-slot="table-cell">Comments</td>
-                <td class="jn-table-cell" data-slot="table-cell">Pages and notes</td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-3</th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Your own: a URL, Neon or Supabase
-                </td>
-                <td class="jn-table-cell" data-slot="table-cell">Hosted, or your own</td>
-                <td class="jn-table-cell" data-slot="table-cell">Comments</td>
-                <td class="jn-table-cell" data-slot="table-cell">Pages and notes</td>
-              </tr>
-              <tr class="jn-table-row" data-slot="table-row">
-                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-4</th>
-                <td class="jn-table-cell" data-slot="table-cell">
-                  Your own: a URL, Neon or Supabase
-                </td>
-                <td class="jn-table-cell" data-slot="table-cell">Hosted, or your own</td>
-                <td class="jn-table-cell" data-slot="table-cell">Comments, notes and pages</td>
-                <td class="jn-table-cell" data-slot="table-cell">Nothing</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          To run Lumberyard on your own infra, start the Docker image with your Postgres. The
-          <a href="guide/deploy/docker.md">Docker page of the guide</a> lists each setting.
-        </p>
-        <pre
-          data-lang="bash"
-        ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">docker</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> run</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -p</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> 8787:8787</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> DATABASE_URL=postgres://…</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> KB_SECRET=…</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> KB_INDEX=…</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> ghcr.io/ember-workbench/lumberyard</span></span></code></pre>
-        <p>
-          The hosted deploy is one Vercel Function and Neon Postgres. A bus on Postgres LISTEN and
-          NOTIFY sends the live changes to the other instances, and Vercel Cron does the timed work.
-        </p>
-        <pre
-          data-lang="bash"
-        ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> build:vercel</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">   # writes .vercel/output: the static app, one function, the cron jobs</span></span></code></pre>
-        <div class="features three">
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">The GitHub App</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The sign-in, the roles and the install events. Contents and Metadata (read), and
-                Members (read).
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                The publish token
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                <code>GITHUB_TOKEN</code> writes the branch and opens the pull request of a publish.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">One origin</h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The app, the API and <code>/dovetail</code> have the same origin. The session cookie
-                is <code>SameSite=Lax</code>.
-              </p>
-            </div>
-          </article>
-        </div>
-      </section>
-      <section id="agents">
-        <p class="eyebrow">Agents</p>
-        <h2>
-          Read-only tokens for agents<a
-            class="section-link"
-            href="#agents"
-            aria-label="Link to “Read-only tokens for agents”"
-            >#</a
-          >
-        </h2>
-        <p>
-          An agent reads the comments and the notes with a token. The token reads
-          <code>GET /api/threads</code> and <code>GET /api/documents</code> only. It never writes.
-          <code>contract/openapi.json</code> is the JSON:API contract of the answers.
-        </p>
-        <pre
-          data-lang="bash"
-        ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> --filter</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> lumberyard-server</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> token</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> ci-bot</span></span>
+          </div>
+        </section>
+        <section id="agents" class="px scn">
+          <h2>
+            Read-only tokens for agents<a
+              class="section-link"
+              href="#agents"
+              aria-label="Link to “Read-only tokens for agents”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            An agent reads the comments and the notes with a token. The token reads
+            <code>GET /api/threads</code> and <code>GET /api/documents</code> only. It never writes.
+            <code>contract/openapi.json</code> is the JSON:API contract of the answers.
+          </p>
+          <div class="win">
+            <pre
+              data-lang="bash"
+            ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">pnpm</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> --filter</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> lumberyard-server</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> token</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> ci-bot</span></span>
 <span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">curl</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -H</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "Authorization: Bearer </span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">$KB_TOKEN</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> https://lumberyard.example.com/api/threads?state=open</span></span></code></pre>
-      </section>
-      <section id="workbench">
-        <p class="eyebrow">Ember Workbench</p>
-        <h2>
-          The Workbench tools that Lumberyard uses<a
-            class="section-link"
-            href="#workbench"
-            aria-label="Link to “The Workbench tools that Lumberyard uses”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Lumberyard is a tool of the <a href="https://ember-workbench.dev/">Ember Workbench</a>. It
-          is built on these tools. Its plan and its decisions are in
-          <a href="docs/">Plan and decisions</a>.
-        </p>
-        <div class="features three">
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                <a href="https://ember-workbench.dev/dovetail/">Dovetail</a>
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The live rooms, presence, the offline queue, the inbox and the note editor.
+          </div>
+        </section>
+        <section id="workbench" class="px scn">
+          <div class="lft">
+            <div>
+              <h2>
+                The Workbench tools that Lumberyard uses<a
+                  class="section-link"
+                  href="#workbench"
+                  aria-label="Link to “The Workbench tools that Lumberyard uses”"
+                  >#</a
+                >
+              </h2>
+              <p class="sub">
+                Lumberyard is a tool of the
+                <a href="https://ember-workbench.dev/">Ember Workbench</a>. It is built on these
+                tools. Its plan and its decisions are in <a href="docs/">Plan and decisions</a>.
               </p>
             </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                <a href="https://ember-workbench.dev/millwork/">Millwork</a>
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                Codegen from <code>contract/openapi.json</code>: the schemas, the enums and the
-                validators.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                <a href="https://ember-workbench.dev/joinery/">Joinery</a>
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The shell and the parts of the app, and the styles of this site.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                <a href="https://ember-workbench.dev/harnessed/">Harnessed</a>
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                A harness for each part of the app. The tests find each part through its harness.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                <a href="https://ember-workbench.dev/jig/">Jig</a>
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The <a href="stories/">stories</a> of the parts, with a test for each story.
-              </p>
-            </div>
-          </article>
-          <article class="jn-card group/card" data-slot="card" data-size="default">
-            <div class="jn-card-header group/card-header" data-slot="card-header">
-              <h3 class="jn-card-title jn-font-heading" data-slot="card-title">
-                <a href="https://ember-workbench.dev/skillsaw/">Skillsaw</a>
-              </h3>
-              <p class="jn-card-description" data-slot="card-description">
-                The pages. Each page of the index is a Skillsaw page.
-              </p>
-            </div>
-          </article>
-        </div>
-      </section>
-    </main>
+            <ul class="ls">
+              <li>
+                <h3><a href="https://ember-workbench.dev/dovetail/">Dovetail</a></h3>
+                <p>The live rooms, presence, the offline queue, the inbox and the note editor.</p>
+              </li>
+              <li>
+                <h3><a href="https://ember-workbench.dev/millwork/">Millwork</a></h3>
+                <p>
+                  Codegen from <code>contract/openapi.json</code>: the schemas, the enums and the
+                  validators.
+                </p>
+              </li>
+              <li>
+                <h3><a href="https://ember-workbench.dev/joinery/">Joinery</a></h3>
+                <p>The shell and the parts of the app.</p>
+              </li>
+              <li>
+                <h3><a href="https://ember-workbench.dev/harnessed/">Harnessed</a></h3>
+                <p>
+                  A harness for each part of the app. The tests find each part through its harness.
+                </p>
+              </li>
+              <li>
+                <h3><a href="https://ember-workbench.dev/jig/">Jig</a></h3>
+                <p>The <a href="stories/">stories</a> of the parts, with a test for each story.</p>
+              </li>
+              <li>
+                <h3><a href="https://ember-workbench.dev/skillsaw/">Skillsaw</a></h3>
+                <p>The pages. Each page of the index is a Skillsaw page.</p>
+              </li>
+            </ul>
+          </div>
+        </section>
+        <section id="related" class="px scn">
+          <h2>Works well with</h2>
+          <div class="win">
+            <ul class="pn p4 rel">
+              <li>
+                <a href="https://ember-workbench.dev/skillsaw/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/skillsaw.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                  /><span
+                    ><h3>Skillsaw</h3>
+                    <p>Skills for AI coding agents</p></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://ember-workbench.dev/kiln/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/kiln.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                  /><span
+                    ><h3>Kiln</h3>
+                    <p>A review app for pull request stacks</p></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://ember-workbench.dev/dovetail/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/dovetail.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                  /><span
+                    ><h3>Dovetail</h3>
+                    <p>Live and offline sync</p></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://ember-workbench.dev/millwork/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/millwork.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                  /><span
+                    ><h3>Millwork</h3>
+                    <p>Money, dates and decimals as objects</p></span
+                  ></a
+                >
+              </li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
 
     <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->
     <!-- prettier-ignore -->
     <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="./"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="24" height="24">Lumberyard</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<a class="wb-name" href="./"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="30" height="30">Lumberyard</a>
 <ul class="wb-links">
 <li><a href="guide/">Guide</a></li>
 <li><a href="docs/">Docs</a></li>
@@ -702,9 +885,8 @@
 <li><a href="https://github.com/ember-workbench/lumberyard">GitHub</a></li>
 <li><a href="llms.txt">llms.txt</a></li>
 </ul>
+<a class="wb-search" data-workbench-search="footer" href="https://ember-workbench.dev/?q=" aria-label="Search all the tools"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
 </div>
-<div class="wb-family">
-<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a>
 <div class="wb-kinds">
 <div class="wb-kind"><span>Libraries</span>
 <ul class="wb-tools" data-kind="library">
@@ -712,16 +894,20 @@
 <li><a href="https://ember-workbench.dev/formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
 <li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
 <li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
-<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ledger/"><img src="https://ember-workbench.dev/images/logos/ledger.svg" alt="" width="16" height="16">Ledger</a></li>
+<li><a href="https://ember-workbench.dev/inlay/"><img src="https://ember-workbench.dev/images/logos/inlay.svg" alt="" width="16" height="16">Inlay</a></li>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
 <li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
 <li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/foreman/"><img src="https://ember-workbench.dev/images/logos/foreman.svg" alt="" width="16" height="16">Foreman</a></li>
+<li><a href="https://ember-workbench.dev/biscuit/"><img src="https://ember-workbench.dev/images/logos/biscuit.svg" alt="" width="16" height="16">Biscuit</a></li>
 </ul>
 </div>
 <div class="wb-kind"><span>Apps</span>
@@ -734,14 +920,22 @@
 <div class="wb-kind"><span>Tooling</span>
 <ul class="wb-tools" data-kind="tooling">
 <li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/till/"><img src="https://ember-workbench.dev/images/logos/till.svg" alt="" width="16" height="16">Till</a></li>
+<li><a href="https://ember-workbench.dev/railyard/"><img src="https://ember-workbench.dev/images/logos/railyard.svg" alt="" width="16" height="16">Railyard</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>
 </div>
 </div>
+<div class="wb-end">
+<p class="wb-brand">MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></p>
+<p class="wb-family"><a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a></p>
+<ul class="wb-links">
+<li><a href="https://ember-workbench.dev/status/">Status</a></li>
+<li><a href="https://ember-workbench.dev/knowledge-base/">Knowledge base</a></li>
+</ul>
 </div>
 </div>
 </footer>
     <!-- /workbench-footer -->
-    <script src="site.js"></script>
   </body>
 </html>

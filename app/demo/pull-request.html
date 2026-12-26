@@ -1,70 +1,41 @@
 <!doctype html>
-<!-- The page of a pull request in the demo of the site: vite-demo.mjs puts it in dist-demo. -->
+<!-- The page of a pull request in the demo of the site: vite-demo.mjs puts it in dist-demo, with the
+     shared header and footer of the Workbench. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>The pull request: Lumberyard demo</title>
     <meta name="robots" content="noindex" />
-    <script>
-      try {
-        const saved = localStorage.getItem('lumberyard-site-scheme')
-        const dark = saved
-          ? saved === 'dark'
-          : window.matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.classList.toggle('dark', dark)
-      } catch {}
-    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
     />
+    <link rel="stylesheet" href="../workbench-landing.css" />
     <link rel="stylesheet" href="../site.css" />
-    <link rel="stylesheet" href="../joinery/tokens.css" />
-    <link rel="stylesheet" href="../joinery/joinery.css" />
+    <link rel="stylesheet" href="../workbench-footer.css" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <nav class="site-nav" aria-label="Site">
-      <div class="container">
-        <a href="../" class="brand"
-          ><img src="../logo.svg" alt="" width="28" height="28" /><span>Lumberyard</span></a
-        >
-        <ul>
-          <li><a href="./">Demo</a></li>
-          <li><a href="../guide/">Guide</a></li>
-          <li><a href="https://github.com/ember-workbench/lumberyard">GitHub</a></li>
-        </ul>
-      </div>
-    </nav>
-    <main id="main" class="container">
-      <section>
-        <p class="eyebrow">Lumberyard demo</p>
-        <h1>This is where the pull request opens</h1>
-        <p>
-          In Lumberyard, <strong>Publish</strong> writes the note as a Skillsaw
-          <code>note</code> page, and opens a pull request on GitHub. The demo does not connect to
-          GitHub, so the link of the pull request comes to this page.
-        </p>
-        <p>
-          <a
-            href="./"
-            class="jn-button group/button jn-button-variant-default jn-button-size-lg"
-            data-slot="button"
-            data-variant="default"
-            data-size="lg"
-            >Open the demo</a
-          >
-          <a
-            href="../guide/"
-            class="jn-button group/button jn-button-variant-outline jn-button-size-lg"
-            data-slot="button"
-            data-variant="outline"
-            data-size="lg"
-            >Read the guide</a
-          >
-        </p>
-      </section>
-    </main>
+    <!-- workbench-header -->
+    <div class="wb-page">
+      <main id="main">
+        <section class="px scn">
+          <h1>This is where the pull request opens</h1>
+          <p class="sub">
+            In Lumberyard, <strong>Publish</strong> writes the note as a Skillsaw
+            <code>note</code> page, and opens a pull request on GitHub. The demo does not connect to
+            GitHub, so the link of the pull request comes to this page.
+          </p>
+          <div class="acts">
+            <a class="b1" href="./">Open the demo</a>
+            <a class="b2" href="../guide/">Read the guide</a>
+          </div>
+        </section>
+      </main>
+    </div>
+    <!-- workbench-footer -->
   </body>
 </html>

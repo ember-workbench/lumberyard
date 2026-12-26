@@ -7,6 +7,7 @@ import config from 'docs-app/config/environment'
 import '@ember-joinery/ember/tokens.css'
 import './styles/app.css'
 import './styles/workbench-footer.css'
+import './styles/workbench-guide.css'
 
 export default class App extends Application {
   modulePrefix = config.modulePrefix

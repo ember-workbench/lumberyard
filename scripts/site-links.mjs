@@ -2,7 +2,7 @@
 // Checks that each local link of docs/site/index.html resolves. A guide link (guide/x/y.md) must
 // name a page of docs-app/app/templates, because the guide is one page app: Pages serves its
 // deep links through 404.html. Each other link must be a file in docs/site. The parts that the
-// Pages build makes (guide/, stories/, demo/, joinery/, docs/) must be there too.
+// Pages build makes (guide/, stories/, demo/, docs/) must be there too.
 //
 //   pnpm site:check          after `pnpm site:build`; pages.yml runs it before the upload
 //   pnpm site:serve          serves docs/site at http://127.0.0.1:4173/lumberyard/
@@ -15,7 +15,7 @@ import { gzipSync } from 'node:zlib'
 const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 
 /** The folders that the Pages build writes into docs/site. They are not in git. */
-export const BUILT = ['guide/', 'stories/', 'demo/', 'joinery/', 'docs/']
+export const BUILT = ['guide/', 'stories/', 'demo/', 'docs/']
 
 /** The values of an attribute, without code blocks, whose text can look like markup. */
 export const attributes = (text, name) =>
@@ -80,8 +80,7 @@ const TYPES = {
 }
 
 /**
- * Serves `dir` at /lumberyard/, as Pages does. `mounts` serves a folder from elsewhere (for
- * `joinery/` before `pnpm site:css`). A path that is not a file gets 404.html when it is there.
+ * Serves `dir` at /lumberyard/, as Pages does. `mounts` serves a folder from elsewhere. A path that is not a file gets 404.html when it is there.
  */
 export function serve(dir, { port = 0, mounts = {} } = {}) {
   const base = '/lumberyard/'

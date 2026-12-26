@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <script>
       if (location.hostname === 'joegaudet.com')
@@ -20,25 +20,11 @@
     <link rel="canonical" href="https://ember-workbench.dev/lumberyard/guide/" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- The fonts of the Workbench sites (BRAND.md section 10; app.css has the type block). -->
+    <!-- The fonts of the Workbench sites (workbench-guide.css). -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
     />
-    <!-- The light or dark choice of the landing page, else the system setting, before the page draws. -->
-    <script>
-      try {
-        const saved = localStorage.getItem('lumberyard-site-scheme')
-        const dark = saved
-          ? saved === 'dark'
-          : window.matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.classList.toggle('dark', dark)
-      } catch {
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          document.documentElement.classList.add('dark')
-        }
-      }
-    </script>
 
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
 
