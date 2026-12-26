@@ -79,23 +79,39 @@ function pgListen(listenUrl: string, onError: (error: unknown) => void): NonNull
 }
 
 /**
+ * The settings of the transaction of a lock. It is idle for the whole work, so no limit may end it.
+ * And when the network goes silent, Postgres finds that and frees the lock after one minute, not
+ * after the two hours of the system.
+ */
+const LOCK_SETTINGS = `select set_config('idle_in_transaction_session_timeout', '0', true),
+         set_config('tcp_keepalives_idle', '30', true),
+         set_config('tcp_keepalives_interval', '10', true),
+         set_config('tcp_keepalives_count', '3', true)`
+
+/**
  * A lock on one connection of its own, so the work can use the whole pool. The end of the
  * connection frees the lock, also when the process stops. When the connection goes away before
  * that, the work goes on with no lock.
  */
 function pgAlone(url: string, onError: (error: unknown) => void): NonNullable<Db['alone']> {
   return async (key, work) => {
-    const client = new pg.Client({ connectionString: url })
+    const client = new pg.Client({
+      connectionString: url,
+      connectionTimeoutMillis: 10_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+    })
     client.on('error', onError)
     await client.connect()
     try {
       // The lock of a transaction, not of a session: a pooler can share a session.
       await client.query('begin')
-      await client.query('set local idle_in_transaction_session_timeout = 0')
+      await client.query(LOCK_SETTINGS)
       await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
       return await work()
     } finally {
-      await client.end().catch(onError)
+      // With no wait: on a silent network, the end of the connection does not come.
+      void client.end().catch(onError)
     }
   }
 }

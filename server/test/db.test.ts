@@ -2,8 +2,8 @@
 // of the Postgres protocol, so the real `pg` client and its pool see the end of the connection.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { createServer } from 'node:net'
-import type { AddressInfo, Server, Socket } from 'node:net'
+import { Socket, createServer } from 'node:net'
+import type { AddressInfo, Server } from 'node:net'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { postgresDb } from '../src/db.ts'
@@ -37,11 +37,16 @@ describe('a transaction on Postgres that loses its connection', () => {
   let errors: unknown[]
   /** The first connection ends in the same packet as its start. */
   let endAtStart: boolean
+  /** The server does not end a connection when the client ends it. */
+  let silent: boolean
   let db: Db
 
   before(async () => {
-    server = createServer(socket => {
+    server = createServer({ allowHalfOpen: true }, socket => {
       sockets.push(socket)
+      socket.on('end', () => {
+        if (!silent) socket.end()
+      })
       socket.on('error', () => {})
       let started = false
       socket.on('data', data => {
@@ -77,6 +82,7 @@ describe('a transaction on Postgres that loses its connection', () => {
     queries = []
     errors = []
     endAtStart = false
+    silent = false
     const { port } = server.address() as AddressInfo
     db = postgresDb(`postgres://u:p@127.0.0.1:${port}/kb`, {
       max: 1,
@@ -157,7 +163,10 @@ describe('a transaction on Postgres that loses its connection', () => {
     assert.equal(await db.alone('a key', work), 'done')
     assert.deepEqual(queries, [
       'begin',
-      'set local idle_in_transaction_session_timeout = 0',
+      `select set_config('idle_in_transaction_session_timeout', '0', true),
+         set_config('tcp_keepalives_idle', '30', true),
+         set_config('tcp_keepalives_interval', '10', true),
+         set_config('tcp_keepalives_count', '3', true)`,
       'select pg_advisory_xact_lock(hashtextextended($1, 0))',
       'select 1',
     ])
@@ -173,6 +182,21 @@ describe('a transaction on Postgres that loses its connection', () => {
     assert.ok(last)
     if (!last.closed) await once(last, 'close')
     assert.deepEqual(errors, [])
+  })
+
+  it('does not wait for the end of the connection of the lock', async t => {
+    silent = true
+    const alive = t.mock.method(Socket.prototype, 'setKeepAlive')
+    assert.ok(db.alone)
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise<string>(resolve => {
+      timer = setTimeout(() => resolve('it waits'), 2000)
+    })
+    const done = db.alone('a key', async () => 'done')
+    assert.equal(await Promise.race([done, late]), 'done')
+    clearTimeout(timer)
+    assert.equal(sockets[0]?.closed, false)
+    assert.deepEqual(alive.mock.calls.at(0)?.arguments, [true, 10_000])
   })
 
   it('ends the work when the connection of the lock goes away', async () => {
