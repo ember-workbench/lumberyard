@@ -7,17 +7,21 @@ workspace.
 
 ## The workspace
 
-| Part      | What it has                                                                                                                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar   | The team menu, the search and the links: Pages, Comments and Notes. The Comments link has the count of the open threads. Below them: the inbox, the page tree, the user, the sync state and the theme button. |
-| Page      | The toolbar of the page (the path, the kind, the status and the link to the published page), and the page in a frame.                                                                                         |
-| Inspector | Three tabs: Comments, Outline and Details.                                                                                                                                                                    |
+| Part      | What it has                                                                                                                                                                                                                                                                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar   | The name of the app and the team (the team menu), the search and the links: Pages with the count of the pages, Comments with the count of the open threads, Notes and Inbox. Below them: the page tree, the user, the sync state, the collapse button and the theme button. |
+| Page      | The toolbar of the page (the path, the kind, the status and the link to the published page), and the page in a frame.                                                                                                                                                       |
+| Inspector | Three tabs: Comments, Outline and Details.                                                                                                                                                                                                                                  |
 
 - `⌘B` (`Ctrl+B` on Windows and Linux) opens and closes the sidebar. A closed sidebar is a rail of
   icons.
+- The sync state is one word: **Saved**. When the app is offline, it says so, with the count of the
+  changes that wait.
 - `⌘.` (`Ctrl+.`) opens and closes the inspector.
-- Less than 768 px wide, the sidebar and the inspector are drawers over the page. `Esc` closes a
-  drawer, and the focus goes back to the button that opened it.
+- Less than 768 px wide, a bar at the top has the name, the search and the menu. The sidebar and the
+  inspector are drawers over the page: the menu opens the sidebar. `Esc` closes a drawer, and the
+  focus goes back to the button that opened it.
+- A date is relative up to a week, for example `3 h ago`. Then it is the day, for example `Nov 20`.
 - The app follows the theme of the system. The theme button at the bottom of the sidebar changes
   it, and the app keeps the choice for the next visit. The page in the frame takes the same theme.
 

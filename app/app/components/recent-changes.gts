@@ -2,6 +2,7 @@ import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
 import { oneLine } from 'kb/lib/page-list'
+import { dateLabel } from 'kb/lib/time'
 import type KbService from 'kb/services/kb'
 
 /** A change of a page, for the recent changes of the workspace home page. */
@@ -36,7 +37,7 @@ export default class RecentChanges extends Component {
               <span>{{item.title}}</span>
               <span class='kb-recent-by'>{{oneLine item.change}},
                 {{item.author}},
-                {{item.date}}</span>
+                {{dateLabel item.date}}</span>
             </LinkTo>
           </li>
         {{else}}

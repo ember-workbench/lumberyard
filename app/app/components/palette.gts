@@ -10,6 +10,7 @@ import type { Hit, SearchProvider } from '@scribe-ts/core'
 import { CommandPalette, PaletteMachine, contexts, defineCommand } from '@scribe-ts/palette'
 import type { Option } from '@scribe-ts/palette'
 import type BenchdogService from '@benchdog-ts/ember/services/benchdog'
+import type LayoutService from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
 import type KbService from 'kb/services/kb'
 import type CommentsService from 'kb/services/comments'
@@ -28,7 +29,7 @@ export function hitOption(hit: Hit): Option {
 }
 
 export interface PaletteSignature {
-  /** In the sidebar of the workspace: the name starts with the visible text. */
+  /** In the workspace, the buttons are `SearchButton` and the bar of a phone: here is no button. */
   Args: { workspace?: boolean }
 }
 
@@ -39,15 +40,17 @@ export default class Palette extends Component<PaletteSignature> {
   @service declare comments: CommentsService
   @service declare benchdog: BenchdogService
   @service declare api: ApiService
+  @service declare layout: LayoutService
 
   readonly palette: PaletteMachine
 
   /** The search of the index now: the palette can be there before the index of the team loads. */
   readonly #search: SearchProvider
 
-  constructor(owner: Owner, args: object) {
+  constructor(owner: Owner, args: PaletteSignature['Args']) {
     super(owner, args)
     const { kb } = this
+    if (args.workspace) this.layout.openPalette = this.open
     this.#search = {
       get name() {
         return kb.search.name
@@ -147,27 +150,23 @@ export default class Palette extends Component<PaletteSignature> {
   willDestroy(): void {
     super.willDestroy()
     this.palette.stop()
+    if (this.layout.openPalette === this.open) this.layout.openPalette = null
   }
 
   <template>
-    <Button
-      @variant='ghost'
-      @size='sm'
-      class='kb-palette-button'
-      aria-label={{if @workspace null 'Search and commands'}}
-      data-test-palette-open
-      {{on 'click' this.open}}
-    >
-      {{#if @workspace}}
-        {{! The name starts with the visible text, for speech input (WCAG 2.5.3). }}
-        <span class='kb-palette-label'>Search</span>
-        <Kbd>⌘K</Kbd>
-        <span class='kb-visually-hidden'>, pages and commands</span>
-      {{else}}
+    {{#unless @workspace}}
+      <Button
+        @variant='ghost'
+        @size='sm'
+        class='kb-palette-button'
+        aria-label='Search and commands'
+        data-test-palette-open
+        {{on 'click' this.open}}
+      >
         <span class='wide-only'>Search</span>
         <Kbd>⌘K</Kbd>
-      {{/if}}
-    </Button>
+      </Button>
+    {{/unless}}
     <CommandPalette
       @palette={{this.palette}}
       @placeholder='Search pages, or type a command'

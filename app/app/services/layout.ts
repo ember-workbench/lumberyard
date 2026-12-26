@@ -153,6 +153,19 @@ export default class LayoutService extends Service {
     if (!narrow) this.closeDrawer()
   }
 
+  /** Opens the palette. The palette of the workspace gives it. */
+  openPalette: (() => void) | null = null
+
+  /** The search of the sidebar and of the bar of a phone. An open drawer closes first. */
+  search = (): void => {
+    const opener = this.#opener
+    this.#opener = null
+    this.closeDrawer()
+    // The palette gives the focus back to the element that has it now.
+    opener?.focus()
+    this.openPalette?.()
+  }
+
   closeDrawer = (): void => {
     if (!this.drawer) return
     this.drawer = null

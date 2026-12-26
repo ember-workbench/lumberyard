@@ -8,6 +8,7 @@ import { AppShell } from '@ember-joinery/ember'
 import { NARROW } from 'kb/services/layout'
 import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
+import Palette from 'kb/components/palette'
 import WorkspaceSidebar from 'kb/components/workspace-sidebar'
 import WorkspaceMarks from 'kb/components/workspace-marks'
 import WorkspaceMenuBar from 'kb/components/workspace-menu-bar'
@@ -96,6 +97,8 @@ export default class ApplicationTemplate extends Component {
     <DemoNotice />
     {{#if this.flags.viewerV2}}
       <WorkspaceMarks />
+      {{! Out of the sidebar: on a phone, the sidebar is a hidden drawer. }}
+      <Palette @workspace={{true}} />
     {{/if}}
     {{#if this.livery.css}}
       {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}
@@ -123,7 +126,7 @@ export default class ApplicationTemplate extends Component {
       {{/if}}
       <shell.Main class='kb-main'>
         {{#if this.flags.viewerV2}}
-          {{! Less than 768px wide, the sidebar is a drawer: this button opens it. }}
+          {{! Less than 768px wide, the sidebar is a drawer: the menu button of the bar opens it. }}
           <WorkspaceMenuBar />
         {{/if}}
         {{outlet}}

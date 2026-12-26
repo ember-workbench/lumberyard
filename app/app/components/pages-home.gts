@@ -10,6 +10,7 @@ import { LinkTo } from '@ember/routing'
 import { currentOrg } from 'kb/lib/org'
 import { filterOf, filtersOf, lastChange, sectionsOf, summaryOf } from 'kb/lib/page-list'
 import type { PageFilter, PageRow, PageSection } from 'kb/lib/page-list'
+import { changedLabel } from 'kb/lib/time'
 import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
 import type SessionService from 'kb/services/session'
@@ -112,8 +113,7 @@ export default class PagesHome extends Component {
         {{#if this.last}}
           <p class='kb-home-last' data-test-last-change>
             {{this.last.pages}}
-            changed on
-            {{this.last.date}}
+            {{changedLabel this.last.date}}
           </p>
         {{/if}}
       </div>

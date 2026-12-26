@@ -9,9 +9,13 @@ import { setupKb } from '../helpers/kb.ts'
 import { appWidth, audit, boxOf, computed, resetAppWidth } from '../helpers/workspace.ts'
 import { PagesIndexHarness, PageTreeHarness, RecentChangesHarness } from '../harnesses/home.ts'
 import { BEN, CODEGEN, ONE_CONTRACT, fixtureIndex } from '../../fake/fixtures.ts'
+import { dateLabel } from 'kb/lib/time'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
 const V2 = { 'kb.viewer-v2': true }
+
+// `Nov 20`, or `Nov 20, 2026` when the test runs in a later year.
+const DAY = dateLabel('2026-11-20')
 
 const TITLES = [
   'Codegen from one contract',
@@ -80,9 +84,9 @@ module('Acceptance | workspace home', function (hooks) {
       await visit('/ember-workbench')
       await appWidth('1440px')
       await new RecentChangesHarness(ember()).changes.should.deep.equal([
-        'Codegen from one contract First version, Ben Okafor, 2026-11-20',
-        'Offline writes that always arrive First version, Ben Okafor, 2026-11-20',
-        'One contract for the client and the server First version, Ben Okafor, 2026-11-20',
+        `Codegen from one contract First version, Ben Okafor, ${DAY}`,
+        `Offline writes that always arrive First version, Ben Okafor, ${DAY}`,
+        `One contract for the client and the server First version, Ben Okafor, ${DAY}`,
       ])
       const list = boxOf('[data-test-pages-index]')
       const side = boxOf('[data-test-home-side]')
@@ -146,7 +150,7 @@ module('Acceptance | workspace home', function (hooks) {
       await appWidth('390px')
       const index = new PagesIndexHarness(ember())
       await index.pages.should.deep.equal(TITLES)
-      await index.lastChange.should.equal('3 pages changed on 2026-11-20')
+      await index.lastChange.should.equal(`3 pages changed on ${DAY}`)
       const line = boxOf('[data-test-last-change]')
       assert.true(line.bottom <= boxOf('.kb-main').bottom + 1, 'the line is in the window')
       assert.strictEqual(computed('[data-test-home-side]', 'display'), 'none', 'no side')

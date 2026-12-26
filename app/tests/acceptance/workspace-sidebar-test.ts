@@ -2,10 +2,10 @@
 // to an icon rail. The tests of the parts of the bar (flags, inbox, teams) run with it too.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, find, settled, visit } from '@ember/test-helpers'
+import { currentURL, find, findAll, settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
-import { computed } from '../helpers/workspace.ts'
+import { boxOf, computed } from '../helpers/workspace.ts'
 import { TeamListHarness, TeamMenuHarness, WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
 import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
@@ -25,7 +25,8 @@ module('Acceptance | workspace sidebar', function (hooks) {
       const side = new WorkspaceSidebarHarness(ember())
       await side.links.should.deep.equal(['Pages', 'Comments', 'Notes'])
       await side.user.should.equal('Ana Lima')
-      await side.hasSync.should.equal(true)
+      await side.pagesCount.should.equal('3')
+      await side.sync.should.equal('Saved')
       await side.hasInbox.should.equal(true)
       assert.strictEqual(find('[data-test-app-header]'), null, 'the app has no bar')
       assert.strictEqual(
@@ -77,8 +78,11 @@ module('Acceptance | workspace sidebar', function (hooks) {
       await new WorkspaceSidebarHarness(ember()).commentsCount.should.equal('')
     })
 
-    test('the team switcher of the sidebar is the team menu', async function () {
+    test('the brand has the app and the team, and it is the team menu', async function () {
       await visit('/ember-workbench')
+      const side = new WorkspaceSidebarHarness(ember())
+      await side.brandName.should.equal('Lumberyard')
+      await side.hasBrandButton('Lumberyard Ember Workbench').should.equal(true)
       await new TeamMenuHarness(ember()).name.should.equal('Ember Workbench')
       await new TeamMenuHarness(ember()).open()
       await new TeamListHarness(ember()).current.should.equal('ember-workbench')
@@ -142,6 +146,71 @@ module('Acceptance | workspace sidebar', function (hooks) {
       await side.hasNamedButton(/^(AL )?Account of Ana Lima$/).should.equal(true)
     })
 
+    test('each row of the links has an icon and the same box, with 12px at each side', async function (assert) {
+      await visit('/ember-workbench')
+      const side = find('.kb-sidebar') as HTMLElement
+      const inner = side.clientWidth
+      const rows = [
+        ...findAll('[data-test-nav]'),
+        find('[data-test-inbox-button]') as Element,
+      ] as HTMLElement[]
+      const names = rows.map(row => row.textContent?.replace(/\s+/g, ' ').trim())
+      assert.deepEqual(names, ['Pages 3', 'Comments', 'Notes', 'Inbox'])
+      const icons = findAll('.kb-side-nav svg').map(icon => boxOf(icon).left)
+      assert.strictEqual(icons.length, 4, 'four icons')
+      assert.strictEqual(new Set(icons).size, 1, 'in one column')
+      for (const row of rows) {
+        assert.strictEqual(row.offsetHeight, 32)
+        assert.strictEqual(row.offsetWidth, inner - 24, '12px at each side')
+      }
+      const first = findAll('.kb-side-label').find(label => label.textContent === 'Pages')
+      const text = document.createRange()
+      text.selectNodeContents(find('[data-test-inbox-button]') as Element)
+      const inbox = [...text.getClientRects()].find(rect => rect.width > 0)
+      assert.strictEqual(
+        Math.round(inbox?.left ?? 0),
+        Math.round(boxOf(first ?? null).left),
+        'the text of Inbox is in line with the others',
+      )
+    })
+
+    test('the row of the open page has 12px at each side, and the kinds are 12px in one column', async function (assert) {
+      await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
+      const side = find('.kb-sidebar') as HTMLElement
+      const row = find('[data-test-tree-link][aria-current="page"]') as HTMLElement
+      assert.strictEqual(row.offsetWidth, side.clientWidth - 24)
+      const scale = boxOf(side).width / side.offsetWidth
+      assert.strictEqual(Math.round((boxOf(row).left - boxOf(side).left) / scale), 12)
+      const kinds = findAll('.kb-sidebar .kb-kind') as HTMLElement[]
+      assert.deepEqual(
+        kinds.map(kind => kind.textContent?.trim()),
+        ['PRD', 'ADR', 'PRD'],
+      )
+      for (const kind of kinds) {
+        assert.strictEqual(getComputedStyle(kind).fontSize, '12px')
+        assert.strictEqual(kind.offsetWidth, 26)
+      }
+    })
+
+    test('the sync state is one quiet word, and it speaks up when the app is offline', async function (assert) {
+      await visit('/ember-workbench')
+      const side = new WorkspaceSidebarHarness(ember())
+      await side.sync.should.equal('Saved')
+      const word = '[data-test-sync]'
+      assert.strictEqual(findAll('.kb-side-foot [role="status"]').length, 1, 'one state')
+      assert.strictEqual(find('.kb-side-foot [data-status]'), null, 'no dot')
+      assert.strictEqual(computed(word, 'font-size'), '12px')
+      assert.strictEqual(computed(word, 'color'), 'rgb(91, 91, 91)', 'the muted colour')
+      kb.backend.network.set(false)
+      await side.sync.should.equal('Offline')
+      assert.strictEqual(computed(word, 'color'), 'rgb(160, 90, 18)', 'the warning colour')
+      await side.toggle()
+      assert.strictEqual(find('.kb-side-foot .kb-offline')?.textContent, 'Offline', 'on the rail')
+      kb.backend.network.set(true)
+      await side.toggle()
+      await side.sync.should.equal('Saved')
+    })
+
     test('the theme button changes the theme, and the choice stays (FR-7)', async function (assert) {
       await visit('/ember-workbench')
       const side = new WorkspaceSidebarHarness(ember())
@@ -158,12 +227,14 @@ module('Acceptance | workspace sidebar', function (hooks) {
   module('signed out', function (hooks) {
     setupKb(hooks, { me: null, flags: V2 })
 
-    test('the sidebar has the sign-in, and no inbox and no user', async function () {
+    test('the sidebar has the sign-in, and no inbox and no user', async function (assert) {
       await visit('/ember-workbench')
       const side = new WorkspaceSidebarHarness(ember())
       await side.canSignIn.should.equal(true)
       await side.hasInbox.should.equal(false)
       await side.user.should.equal('')
+      await side.brandName.should.equal('Lumberyard')
+      assert.strictEqual(find('[data-test-brand]')?.getAttribute('href'), '/ember-workbench')
     })
   })
 })

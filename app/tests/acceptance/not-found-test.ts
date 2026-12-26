@@ -14,7 +14,7 @@ module('Acceptance | not found', function (hooks) {
     await visit('/no/such/route')
     assert.strictEqual(currentURL(), '/no/such/route')
     await new AppHeaderHarness(ember()).links.should.deep.equal(['Pages'])
-    assert.strictEqual(find('[data-test-brand]')?.getAttribute('href'), '/ember-workbench')
+    assert.strictEqual(find('[data-test-nav="pages"]')?.getAttribute('href'), '/ember-workbench')
     await visit('/ember-workbench')
     assert.ok(find('[data-test-workspace-sidebar]'), 'the flags of the team apply then')
   })

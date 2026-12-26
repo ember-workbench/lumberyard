@@ -7,11 +7,10 @@ import type RouterService from '@ember/routing/router-service'
 import { Badge } from '@ember-joinery/ember'
 import { LatticeGrid } from '@ember-lattice/ember'
 import type { GridRow } from '@ember-lattice/ember'
-import { timeAgo } from 'kb/lib/time'
+import when from 'kb/helpers/when'
 import type { NoteRow } from './notes-list.gts'
 
 const rowId = (row: NoteRow): string => row.id
-const ago = (iso: unknown): string => timeAgo(typeof iso === 'string' ? iso : undefined)
 
 export default class NotesGrid extends Component<{ Args: { rows: NoteRow[] } }> {
   @service declare router: RouterService
@@ -50,7 +49,7 @@ export default class NotesGrid extends Component<{ Args: { rows: NoteRow[] } }> 
         </g.Column>
         <g.Column @id='owner' @label='Owner' @sortable={{true}} @flex={{1}} />
         <g.Column @id='updatedAt' @label='Changed' @sortable={{true}} @size={{120}}>
-          <:cell as |c|>{{ago c.value}}</:cell>
+          <:cell as |c|>{{when c.value}}</:cell>
         </g.Column>
         <g.Column @id='publish' @label='Publish' @size={{170}}>
           <:cell as |c|>

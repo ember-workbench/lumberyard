@@ -37,11 +37,12 @@ const Group: TOC<{ Args: { group: PageRowGroup; indexOf: IndexOf } }> = <templat
   </ul>
 </template>
 
+/* The name of a section is its whole head: the sidebar has a section with the name of the project. */
 const PagesList: TOC<{ Args: { sections: PageSection[]; indexOf: IndexOf } }> = <template>
   {{#each @sections key='slug' as |entry|}}
     <section class='kb-section' aria-labelledby='pages-{{entry.slug}}'>
-      <div class='kb-section-head' data-test-page-section-head>
-        <h2 id='pages-{{entry.slug}}'>{{entry.name}}</h2>
+      <div class='kb-section-head' id='pages-{{entry.slug}}' data-test-page-section-head>
+        <h2>{{entry.name}}</h2>
         <span class='kb-section-about'>{{entry.about}}</span>
       </div>
       {{#each entry.groups key='id' as |group|}}
