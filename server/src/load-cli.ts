@@ -22,9 +22,12 @@ import {
   removeSeed,
   runLoad,
   seed,
+  seedLogins,
   seedSlug,
   sessionCookie,
+  summaryOf,
 } from './load.ts'
+import type { LoadResult } from './load.ts'
 
 /** The page of each room of the load test and of the smoke test. */
 export const LOAD_PAGE = 'millwork/prd/2026-11-20-codegen'
@@ -66,122 +69,104 @@ function need(name: string): string {
 }
 
 /** The id of each person of a seed, as `seed` makes them. */
-function peopleOf(slug: string): string[] {
-  const names =
-    logins ?? Array.from({ length: Number(values.people) }, (_, i) => `${slug}-${i + 1}`)
-  return names.map(login => `${SEED_USER}${slug}.${login}`)
+const peopleOf = (slug: string): string[] =>
+  (logins ?? seedLogins(slug, Number(values.people))).map(login => `${SEED_USER}${slug}.${login}`)
+
+/** What a seed makes: for `seed`, or for the body of the seed route. */
+const seedOptions = () => ({
+  prefix,
+  tenants,
+  people: Number(values.people),
+  ...(logins && { logins }),
+})
+
+/** `seed` and `remove` on a deploy: its seed routes, with the bearer token KB_LOAD_SECRET. */
+async function onDeploy(origin: string, command: 'seed' | 'remove'): Promise<void> {
+  const response = await fetch(`${origin.replace(/\/$/, '')}/api/load/${command}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${need('KB_LOAD_SECRET')}`,
+    },
+    body: JSON.stringify(command === 'remove' ? { prefix } : seedOptions()),
+  })
+  const answer = await response.text()
+  if (!response.ok) throw new Error(`POST /api/load/${command}: ${response.status} ${answer}`)
+  console.log(answer)
 }
 
-const round = (ms: number) => Math.round(ms)
+/** `seed` and `remove` on the database of DATABASE_URL. */
+async function onDatabase(command: 'seed' | 'remove'): Promise<void> {
+  const db = await openDb({ databaseUrl: need('DATABASE_URL'), dataDir: null })
+  try {
+    if (command === 'remove') {
+      console.log(`Removed ${await removeSeed(db, prefix)} tenant(s) of the prefix ${prefix}.`)
+      return
+    }
+    const made = await seed(db, { ...seedOptions(), files: await fixtureRepo(FIXTURES) })
+    const people = made.tenants.reduce((n, t) => n + t.people.length, 0)
+    console.log(
+      `Seeded ${made.tenants.length} tenant(s) (${made.tenants[0]?.slug} to ${made.tenants.at(-1)?.slug}), ${people} people, ${made.pages.length} page(s) each.`,
+    )
+  } finally {
+    await db.close()
+  }
+}
+
+/** Writes the session cookies of the smoke test, by login. The file is a secret for one hour. */
+async function writeSessions(): Promise<void> {
+  const secret = need('KB_SECRET')
+  if (!logins || !values.out) throw new Error('Give --logins and --out.')
+  const slug = seedSlug(prefix, 1)
+  const sessions = Object.fromEntries(
+    logins.map(login => [login, sessionCookie(secret, `${SEED_USER}${slug}.${login}`)]),
+  )
+  await writeFile(values.out, JSON.stringify({ org: slug, sessions }, null, 2), { mode: 0o600 })
+  console.log(`Wrote the sessions of ${logins.join(', ')} in ${slug} to ${values.out}.`)
+}
+
+/** Runs the clients on a deploy, and shows the result. True when the test passed. */
+async function runClients(): Promise<boolean> {
+  const secret = need('KB_SECRET')
+  if (!values.origin) throw new Error('Give --origin.')
+  const forMs = Number(values.for) * 1000
+  const slugs = Array.from({ length: tenants }, (_, i) => seedSlug(prefix, i + 1))
+  const cookieOf = (id: string) => sessionCookie(secret, id, forMs + 3600_000)
+  const result = await runLoad({
+    origin: values.origin,
+    clients: slugs.flatMap(slug => peopleOf(slug).map(id => ({ slug, cookie: cookieOf(id) }))),
+    page: LOAD_PAGE,
+    everyMs: Number(values.every) * 1000,
+    forMs,
+    rampMs: Number(values.ramp) * 1000,
+    ...(proxied(values.origin) ? { agent: proxyAgent() } : {}),
+    log: line => console.log(line),
+  })
+  const summary = summaryOf(result)
+  console.log(JSON.stringify(summary, null, 2))
+  if (values.out) await writeFile(values.out, JSON.stringify({ ...summary, times: result.times }))
+  const passed = hasPassed(result, Number(values.p95))
+  console.log(passed ? 'The load test passed.' : 'The load test failed.')
+  return passed
+}
+
+const hasPassed = (result: LoadResult, p95: number) =>
+  result.joined === result.clients &&
+  result.acked === result.writes &&
+  result.errors.length === 0 &&
+  percentile(result.times, 95) <= p95
 
 async function main(command: string | undefined): Promise<number> {
   switch (command) {
     case 'seed':
-    case 'remove': {
-      if (values.origin) {
-        // A deploy: the seed routes of the server, with the bearer token KB_LOAD_SECRET.
-        const body =
-          command === 'remove'
-            ? { prefix }
-            : { prefix, tenants, people: Number(values.people), ...(logins && { logins }) }
-        const response = await fetch(`${values.origin.replace(/\/$/, '')}/api/load/${command}`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${need('KB_LOAD_SECRET')}`,
-          },
-          body: JSON.stringify(body),
-        })
-        const answer = await response.text()
-        if (!response.ok) throw new Error(`POST /api/load/${command}: ${response.status} ${answer}`)
-        console.log(answer)
-        return 0
-      }
-      const db = await openDb({ databaseUrl: need('DATABASE_URL'), dataDir: null })
-      try {
-        if (command === 'remove') {
-          console.log(`Removed ${await removeSeed(db, prefix)} tenant(s) of the prefix ${prefix}.`)
-          return 0
-        }
-        const made = await seed(db, {
-          prefix,
-          tenants,
-          people: Number(values.people),
-          ...(logins && { logins }),
-          files: await fixtureRepo(FIXTURES),
-        })
-        const people = made.tenants.reduce((n, t) => n + t.people.length, 0)
-        console.log(
-          `Seeded ${made.tenants.length} tenant(s) (${made.tenants[0]?.slug} to ${made.tenants.at(-1)?.slug}), ${people} people, ${made.pages.length} page(s) each.`,
-        )
-        return 0
-      } finally {
-        await db.close()
-      }
-    }
-    case 'sessions': {
-      // The session cookies of the smoke test, by login. The file is a secret for one hour.
-      const secret = need('KB_SECRET')
-      if (!logins || !values.out) throw new Error('Give --logins and --out.')
-      const slug = seedSlug(prefix, 1)
-      const sessions = Object.fromEntries(
-        logins.map(login => [login, sessionCookie(secret, `${SEED_USER}${slug}.${login}`)]),
-      )
-      await writeFile(values.out, JSON.stringify({ org: slug, sessions }, null, 2), { mode: 0o600 })
-      console.log(`Wrote the sessions of ${logins.join(', ')} in ${slug} to ${values.out}.`)
+    case 'remove':
+      await (values.origin ? onDeploy(values.origin, command) : onDatabase(command))
       return 0
-    }
-    case 'run': {
-      const secret = need('KB_SECRET')
-      if (!values.origin) throw new Error('Give --origin.')
-      const forMs = Number(values.for) * 1000
-      const clients = Array.from({ length: tenants }, (_, i) => seedSlug(prefix, i + 1)).flatMap(
-        slug =>
-          peopleOf(slug).map(id => ({
-            slug,
-            cookie: sessionCookie(secret, id, forMs + 3600_000),
-          })),
-      )
-      const result = await runLoad({
-        origin: values.origin,
-        clients,
-        page: LOAD_PAGE,
-        everyMs: Number(values.every) * 1000,
-        forMs,
-        rampMs: Number(values.ramp) * 1000,
-        ...(proxied(values.origin) ? { agent: proxyAgent() } : {}),
-        log: line => console.log(line),
-      })
-      const p95 = percentile(result.times, 95)
-      const summary = {
-        clients: result.clients,
-        joined: result.joined,
-        writes: result.writes,
-        acked: result.acked,
-        rejected: result.rejected,
-        writeMs: {
-          p50: round(percentile(result.times, 50)),
-          p95: round(p95),
-          p99: round(percentile(result.times, 99)),
-          max: round(Math.max(...result.times)),
-        },
-        pingMs: {
-          p50: round(percentile(result.pings, 50)),
-          p95: round(percentile(result.pings, 95)),
-        },
-        errors: result.errors,
-      }
-      console.log(JSON.stringify(summary, null, 2))
-      if (values.out)
-        await writeFile(values.out, JSON.stringify({ ...summary, times: result.times }))
-      const passed =
-        result.joined === result.clients &&
-        result.acked === result.writes &&
-        result.errors.length === 0 &&
-        p95 <= Number(values.p95)
-      console.log(passed ? 'The load test passed.' : 'The load test failed.')
-      return passed ? 0 : 1
-    }
+    case 'sessions':
+      await writeSessions()
+      return 0
+    case 'run':
+      return (await runClients()) ? 0 : 1
     default:
       console.error('Usage: pnpm load seed | run | sessions | remove. See src/load-cli.ts.')
       return 1

@@ -455,6 +455,9 @@ describe('the built app', () => {
     const route = await call(kb, '/ember-workbench/notes/0b9f2c1e/edit')
     assert.equal(await route.text(), APP_HTML)
 
+    const dotted = await call(kb, '/ember-workbench/p/millwork/prd/2026-11-20-release-1.2')
+    assert.equal(await dotted.text(), APP_HTML, 'a page id can have a dot')
+
     const asset = await call(kb, '/assets/app-1a2b3c.js')
     assert.equal(await asset.text(), APP_JS)
     assert.equal(asset.headers.get('content-type'), 'text/javascript; charset=utf-8')
@@ -537,6 +540,79 @@ describe('readConfig', () => {
     assert.equal(config.prCheckSeconds, 0)
   })
 
+  it('gives the first problem, in the order of the checks', () => {
+    const wrong = {
+      NODE_ENV: 'production',
+      KB_DEV_LOGIN: '1',
+      KB_SECRET: 'short',
+      KB_DATABASE_KEY: 'short',
+      KB_LOAD_SECRET: 'short',
+      KB_WORKBENCH_REPO: 'nope',
+      KB_WORKBENCH_DIR: '..',
+      KB_EDITORS: 'ana',
+      KB_GITHUB_ORG: '!',
+      KB_TEAM_PREFIX: '!',
+      GITHUB_CLIENT_ID: 'id',
+      GITHUB_APP_ID: 'x',
+      PORT: 'x',
+      KB_PUBLIC_URL: 'x',
+      KB_TENANT: '!',
+      KB_API_TOKENS: 'x',
+      KB_RECORD: 'x',
+      KB_INDEX_RELOAD_SECONDS: 'x',
+      KB_PR_CHECK_SECONDS: 'x',
+      KB_PURGE_SECONDS: 'x',
+      KB_OTLP_ENDPOINT: 'x',
+    }
+    const good: Record<string, string> = {
+      KB_DEV_LOGIN: '0',
+      KB_SECRET: 'x'.repeat(32),
+      DATABASE_URL: 'postgres://db',
+      KB_DATABASE_KEY: 'x'.repeat(32),
+      KB_LOAD_SECRET: 'x'.repeat(32),
+      KB_INDEX: 'index.json',
+    }
+    let env: Record<string, string | undefined> = wrong
+    const order: string[] = []
+    for (let i = 0; i < 40; i++) {
+      let message = ''
+      try {
+        readConfig(env)
+        break
+      } catch (error) {
+        message = (error as Error).message
+      }
+      const names = message.match(/[A-Z]+(?:_[A-Z]+)+|PORT/g) ?? []
+      const name = names.find(n => env[n] !== good[n] && n !== 'NODE_ENV') ?? message
+      order.push(name)
+      env = { ...env, [name]: good[name] }
+    }
+    assert.deepEqual(order, [
+      'KB_DEV_LOGIN',
+      'KB_SECRET',
+      'DATABASE_URL',
+      'KB_DATABASE_KEY',
+      'KB_LOAD_SECRET',
+      'KB_INDEX',
+      'KB_WORKBENCH_REPO',
+      'KB_WORKBENCH_DIR',
+      'KB_EDITORS',
+      'KB_GITHUB_ORG',
+      'KB_TEAM_PREFIX',
+      'GITHUB_CLIENT_ID',
+      'GITHUB_APP_ID',
+      'PORT',
+      'KB_PUBLIC_URL',
+      'KB_TENANT',
+      'KB_API_TOKENS',
+      'KB_RECORD',
+      'KB_INDEX_RELOAD_SECONDS',
+      'KB_PR_CHECK_SECONDS',
+      'KB_PURGE_SECONDS',
+      'KB_OTLP_ENDPOINT',
+    ])
+  })
+
   it('refuses a wrong value', () => {
     const bad: [Record<string, string>, RegExp][] = [
       [{ KB_SECRET: 'x'.repeat(32) }, /KB_INDEX/],
@@ -553,6 +629,14 @@ describe('readConfig', () => {
       [{ ...base, GITHUB_CLIENT_ID: 'id' }, /together/],
       [{ ...base, KB_TENANT: 'Not a login!' }, /KB_TENANT/],
       [{ ...base, KB_TENANT: 'api' }, /KB_TENANT cannot be api/],
+      [{ ...base, KB_DATABASE_KEY: 'short' }, /KB_DATABASE_KEY must have at least 32/],
+      [{ ...base, KB_LOAD_SECRET: 'short' }, /KB_LOAD_SECRET must have at least 32/],
+      [{ ...base, GITHUB_APP_ID: '1' }, /GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY together/],
+      [{ ...base, GITHUB_APP_PRIVATE_KEY: 'x' }, /GITHUB_APP_PRIVATE_KEY together/],
+      [{ ...base, GITHUB_APP_ID: 'x', GITHUB_APP_PRIVATE_KEY: 'x' }, /must be a number/],
+      [{ ...base, KB_GITHUB_ORG: 'a b' }, /KB_GITHUB_ORG/],
+      [{ ...base, KB_TEAM_PREFIX: '-x' }, /KB_TEAM_PREFIX/],
+      [{ ...base, KB_EDITORS: '' }, /Remove KB_EDITORS/],
     ]
     for (const [env, message] of bad)
       assert.throws(() => readConfig(env), message, JSON.stringify(env))

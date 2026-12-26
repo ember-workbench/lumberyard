@@ -2,11 +2,26 @@
 // sign in with a signed cookie, the clients write comments over the WebSocket, and the remove
 // deletes it all.
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { Agent, createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import type { TestContext } from 'node:test'
+import { WebSocketServer } from 'ws'
 import type { Kb } from '../src/app.ts'
 import type { Db } from '../src/db.ts'
 import { tenantDb } from '../src/db.ts'
-import { fixtureRepo, percentile, removeSeed, runLoad, seed, sessionCookie } from '../src/load.ts'
+import {
+  fixtureRepo,
+  percentile,
+  removeSeed,
+  runLoad,
+  seed,
+  sessionCookie,
+  summaryOf,
+} from '../src/load.ts'
 import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { APP_KEY } from './fake-github-app.ts'
 import { testDb } from './helpers.ts'
@@ -37,6 +52,37 @@ after(async () => {
 })
 
 describe('the seed of the load test', () => {
+  it('refuses a bad prefix, a bad login and files with no knowledge base', async () => {
+    const files = await fixtureRepo(FIXTURES)
+    await assert.rejects(removeSeed(db, '1a'), /with a letter first/)
+    const options = { prefix: 'load', tenants: 1, files }
+    await assert.rejects(seed(db, { ...options, prefix: 'A' }), /with a letter first/)
+    await assert.rejects(seed(db, { ...options, logins: ['-x'] }), /-x is not a GitHub login/)
+    await assert.rejects(seed(db, { ...options, files: new Map() }), /The files of the seed: The r/)
+    await removeSeed(db, 'load')
+  })
+
+  it('reads only the folders of the fixture that have a page', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'kb-fixture-'))
+    t.after(() => rm(dir, { recursive: true }))
+    const root = join(dir, 'pages', 'millwork')
+    await mkdir(join(root, 'adr', 'empty'), { recursive: true })
+    await mkdir(join(root, 'adr', 'page'))
+    await writeFile(join(root, 'adr', 'page', 'index.html'), 'x')
+    await writeFile(join(root, 'adr', 'note.txt'), 'x')
+    await writeFile(join(root, 'note.txt'), 'x')
+    assert.deepEqual(
+      [...(await fixtureRepo(dir)).keys()],
+      ['docs/tree.json', 'docs/adr/page/index.html'],
+    )
+  })
+
+  it('refuses a count of tenants that is not a whole number from 1 to 99', async () => {
+    const files = await fixtureRepo(FIXTURES)
+    for (const tenants of [0, 100, 1.5, Number.NaN])
+      await assert.rejects(seed(db, { prefix: 'load', tenants, files }), /Seed 1 to 99 tenants/)
+  })
+
   it('makes tenants whose people read their own tenant only, and removes them', async t => {
     const { kb } = await testKb(db, ENV, { fetch: noGitHub })
     t.after(() => kb.close())
@@ -168,6 +214,105 @@ describe('the load clients', () => {
     })
     assert.equal(refused.joined, 0)
     assert.equal(refused.errors.length, 1)
+  })
+
+  /** A server that answers each step as `steps` says, to see what a client makes of it. */
+  async function fakeServer(t: TestContext, steps: Record<string, unknown>) {
+    const http = createServer((request, response) => {
+      const step = request.url === '/api/token' ? 'token' : 'index'
+      const body = steps[step] ?? { token: 't', pages: [{ id: PAGE, sha256: 'x' }] }
+      response.writeHead(typeof body === 'number' ? body : 200)
+      response.end(JSON.stringify(body))
+    })
+    const sockets = new WebSocketServer({ server: http })
+    sockets.on('connection', socket =>
+      socket.on('message', data => {
+        const message = JSON.parse(String(data)) as { type: string; id?: string; op?: unknown }
+        const isComment = JSON.stringify(message.op ?? '').includes('"type":"comment",')
+        const step = isComment ? 'comment' : message.type
+        const answer = step in steps ? steps[step] : ANSWERS[step]
+        if (answer === 'close') socket.close()
+        else if (answer) socket.send(JSON.stringify({ ref: message.id, ...answer }))
+      }),
+    )
+    await new Promise<void>(done => http.listen(0, '127.0.0.1', done))
+    t.after(() => {
+      sockets.close()
+      for (const socket of sockets.clients) socket.terminate()
+      http.close()
+    })
+    return `http://127.0.0.1:${(http.address() as AddressInfo).port}/`
+  }
+  const ANSWERS: Record<string, unknown> = {
+    hello: { type: 'welcome', ref: undefined },
+    join: { type: 'ack' },
+    write: { type: 'ack' },
+    comment: { type: 'ack' },
+    ping: { type: 'pong' },
+  }
+  const clientsOf = (n: number) =>
+    Array.from({ length: n }, () => ({ slug: 'load-01', cookie: 'a=b' }))
+
+  it('give the step that failed', async t => {
+    const cases: [Record<string, unknown>, RegExp][] = [
+      [{ index: 500 }, /the index of load-01: HTTP 500/],
+      [{ index: { pages: [] } }, /the index of load-01 has no page/],
+      [{ token: 401 }, /the token: HTTP 401/],
+      [
+        { hello: { type: 'error', ref: undefined, message: 'bad token' } },
+        /hello: error bad token/,
+      ],
+      [{ hello: { type: 'error', ref: undefined } }, /hello: error $/],
+      [{ hello: null }, /hello: timeout/],
+      [{ hello: 'close' }, /hello: closed/],
+      [{ join: { type: 'error', message: 'no' } }, /join: error no/],
+      [{ join: { type: 'error' } }, /join: error $/],
+      [{ write: { type: 'reject', status: 422 } }, /the thread: reject 422/],
+      [{ write: { type: 'reject' } }, /the thread: reject $/],
+      [{ comment: { type: 'reject', status: 403 } }, /^load-01: reject 403/],
+      [{ comment: { type: 'reject' } }, /^load-01: reject $/],
+      [{ comment: { type: 'error', message: 'slow' } }, /^load-01: error slow/],
+      [{ comment: 'close' }, /^load-01: closed/],
+    ]
+    for (const [steps, message] of cases) {
+      const origin = await fakeServer(t, steps)
+      const run = { origin, clients: clientsOf(1), page: PAGE, everyMs: 10, forMs: 5 }
+      const result = await runLoad({ ...run, timeoutMs: 100 })
+      assert.match(result.errors[0] ?? '', message, JSON.stringify(steps))
+      assert.equal(result.acked, 0)
+      assert.equal(result.rejected, message.source.startsWith('^load-01: reject') ? 1 : 0)
+      const closed = result.errors.includes('load-01: the server closed the connection')
+      assert.equal(closed, steps['comment'] === 'close')
+    }
+  })
+
+  it('read the index one time for each tenant, and keep at most 100 errors', async t => {
+    const origin = await fakeServer(t, { comment: { type: 'error' } })
+    const lines: string[] = []
+    const result = await runLoad({
+      origin,
+      clients: clientsOf(3),
+      page: PAGE,
+      everyMs: 1,
+      forMs: 300,
+      rampMs: 3,
+      agent: new Agent(),
+      log: line => void lines.push(line),
+    })
+    assert.equal(result.joined, 3)
+    assert.equal(result.errors.length, 100)
+    assert.ok(result.writes >= 100)
+    assert.deepEqual(lines, ['3 clients, a comment each 1 ms, for 300 ms'])
+  })
+
+  it('give the summary of a long run, and of a run with no write', () => {
+    const times = Array.from({ length: 200_000 }, (_, i) => i % 1000)
+    const counts = { clients: 1, joined: 1, writes: 0, acked: 0, rejected: 0 }
+    const { writeMs, pingMs } = summaryOf({ ...counts, times, pings: [1.4, 2.6], errors: [] })
+    assert.deepEqual(writeMs, { p50: 499, p95: 949, p99: 989, max: 999 })
+    assert.deepEqual(pingMs, { p50: 1, p95: 3 })
+    const none = summaryOf({ ...counts, times: [], pings: [], errors: [] })
+    assert.equal(JSON.parse(JSON.stringify(none)).writeMs.max, null)
   })
 
   it('give the value at a percentile', () => {

@@ -7,6 +7,7 @@ import type { Kb } from '../src/app.ts'
 import { readConfig } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import type { Db } from '../src/db.ts'
+import { fixedRoles } from '../src/org-roles.ts'
 import { allowSync, recordOf } from '../src/record.ts'
 import type { Tenant } from '../src/tenants.ts'
 import type { KbUser } from '../src/types.ts'
@@ -119,6 +120,40 @@ describe('the record setting', () => {
     assert.equal((await patch(ANA, { record: 'postgres' })).status, 404)
     assert.equal((await patch(null, { record: 'postgres' })).status, 404)
     assert.equal((await kb.tenants.store.byId(acme.id))?.record, 'claude')
+  })
+
+  it('answers 409 to a link of a database to the configured tenant, which has DATABASE_URL', async () => {
+    const env = { KB_DATABASE_KEY: SECRET }
+    const connectTeamDatabase = () => ({ ...db, close: async () => {} })
+    ;({ kb } = await testKb(db, env, { roles: fixedRoles({ ana: 'owner' }), connectTeamDatabase }))
+    const answer = await call('/api/storage/database', ANA, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'url', url: 'postgres://u:p@db.example.com/kb' }),
+    })
+    assert.equal(answer.status, 409)
+  })
+
+  it('refuses a body over 1 MB with 413, before it reads the end', async () => {
+    await kb.tenants.store.setMembership(acme.id, CY.id, 'owner')
+    const routes = [
+      ['PATCH', 'storage'],
+      ['PUT', 'storage/database'],
+      ['PUT', 'livery'],
+    ]
+    for (const [method = '', path] of routes) {
+      let read = 0
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (++read > 40) controller.close()
+          else controller.enqueue(new Uint8Array(1024 * 1024))
+        },
+      })
+      const init = { method, body, duplex: 'half' }
+      const answer = await call(`/api/orgs/acme-labs/${path}`, CY, init)
+      assert.equal(answer.status, 413, path)
+      assert.ok(read < 5, `${path}: ${read} MB`)
+    }
   })
 
   it('refuses a value that is not postgres or claude', async () => {

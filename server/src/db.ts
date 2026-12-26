@@ -89,27 +89,38 @@ export function postgresDb(connectionString: string, options: PostgresOptions = 
   const onError = options.onError ?? (error => console.error(error))
   // An idle client that the server drops must not stop the process.
   pool.on('error', onError)
+  // The pool does not listen on a client that a transaction uses, and an error with no listener
+  // stops the process. So each client has a listener from its start, which keeps the reason.
+  const ended = new WeakMap<object, Error>()
+  pool.on('connect', client => {
+    client.on('error', error => {
+      if (!ended.has(client)) ended.set(client, error)
+    })
+  })
   options.onPool?.(pool)
   return {
     listen: pgListen(options.listenUrl ?? connectionString, onError),
     query: (sql, params) => run(pool, sql, params),
     async transaction(work) {
       const client = await pool.connect()
-      const tx: Db = {
-        query: (sql, params) => run(client, sql, params),
-        transaction: inner => inner(tx),
-        close: async () => {},
-      }
+      let broken: Error | undefined
+      const query = <R extends object>(sql: string, params?: unknown[]) =>
+        run<R>(client, sql, params).catch((error: unknown) => {
+          // After the end, each query says only that the client does not work: give the reason.
+          throw ended.get(client) ?? error
+        })
+      const tx: Db = { query, transaction: inner => inner(tx), close: async () => {} }
       try {
-        await client.query('begin')
+        await query('begin')
         const result = await work(tx)
-        await client.query('commit')
+        await query('commit')
         return result
       } catch (error) {
-        await client.query('rollback')
+        // A connection that cannot roll back goes, and the caller gets the first error.
+        await query('rollback').catch((failed: Error) => (broken = failed))
         throw error
       } finally {
-        client.release()
+        client.release(broken ?? ended.get(client))
       }
     },
     close: () => pool.end(),
