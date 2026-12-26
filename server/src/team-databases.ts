@@ -87,8 +87,8 @@ export class LinkError extends Error {
   }
 }
 
-/** A link with its open URL. */
-type Link = LinkInfo & { url: string }
+/** A link with its open URL, and the seal of it that the row has. */
+type Link = LinkInfo & { url: string; sealed: string }
 
 interface Pool {
   url: string
@@ -116,6 +116,10 @@ function placeOf(url: string): string {
 
 /** True when two URLs name the same database. When it is not sure, the answer is false. */
 const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
+
+/** True when Postgres refused a statement: then the transaction did nothing. */
+const isRefusal = (error: unknown) =>
+  error instanceof Error && 'severity' in error && error.severity === 'ERROR'
 
 /** The tables that move, children first. */
 const CHILDREN_FIRST = [...TABLES].reverse()
@@ -169,6 +173,22 @@ async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Prom
     })
     return [...taken.values()].reduce((n, rows) => n + rows.length, 0)
   })
+}
+
+/**
+ * As `moveRows`, with a second try when the end of the first one is not known: a connection can go
+ * away after the commit and before its answer. When the rows moved, the second try finds none.
+ */
+async function moveSurely(...move: Parameters<typeof moveRows>): Promise<void> {
+  await moveRows(...move).catch((error: unknown) => {
+    if (isRefusal(error)) throw error
+    return moveRows(...move)
+  })
+}
+
+/** True when a team database has the row of a tenant. It has the row until the tenant leaves it. */
+async function hasTenant(db: Db, tenantId: string): Promise<boolean> {
+  return (await db.query('select 1 from tenants where id = $1', [tenantId])).rows.length > 0
 }
 
 /** Refuses when a database does not answer, or when it does not let the rows of a tenant go. */
@@ -231,8 +251,21 @@ export class TeamDatabases {
     if (link.state === 'copying') return { db: shared, readOnly: true }
     const team = this.#lazy(tenantId, link.url)
     if (link.state === 'unlinking') return { db: team, readOnly: true }
-    if (await hasRows(shared, tenantId)) await moveRows(shared, team, tenantId)
-    return { db: team, readOnly: false }
+    if (!(await hasRows(shared, tenantId))) return { db: team, readOnly: false }
+    try {
+      await moveRows(shared, team, tenantId)
+      return { db: team, readOnly: false }
+    } catch (error) {
+      if (await hasTenant(team, tenantId)) throw error
+      // The tenant left this database, and the server did not get the answer of it. Only this
+      // link goes: another request can have changed it in between.
+      this.#o.onError(error)
+      await shared.query(
+        `delete from tenant_databases where tenant_id = $1 and url_sealed = $2 and state = 'linked'`,
+        [tenantId, link.sealed],
+      )
+      return this.route(tenantId)
+    }
   }
 
   /** The key of the seals, when the server can link this URL (to this tenant). Else a LinkError. */
@@ -298,7 +331,7 @@ export class TeamDatabases {
     try {
       const team = this.#lazy(tenant.id, url)
       await this.#prepare(team, tenant)
-      await moveRows(this.#o.db, team, tenant.id)
+      await moveSurely(this.#o.db, team, tenant.id)
       await this.#setState(tenant.id, 'linked')
     } catch (error) {
       await this.#setState(
@@ -333,7 +366,7 @@ export class TeamDatabases {
       await this.#setState(tenantId, 'unlinking')
       onState()
       try {
-        await moveRows(this.#lazy(tenantId, link.url), this.#o.db, tenantId, true)
+        await moveSurely(this.#lazy(tenantId, link.url), this.#o.db, tenantId, true)
       } catch (error) {
         await this.#setState(tenantId, 'linked')
         throw error
@@ -393,7 +426,7 @@ export class TeamDatabases {
     if (!this.#o.key)
       throw new LinkError(503, 'KB_DATABASE_KEY is not set: a team database is linked.')
     const { url_sealed: sealed, ...info } = row
-    return { ...info, url: this.#open(this.#o.key, sealed) }
+    return { ...info, sealed, url: this.#open(this.#o.key, sealed) }
   }
 
   /** The URL of a seal. Another KB_DATABASE_KEY does not open it. */

@@ -74,6 +74,26 @@ function stepping(db: Db, step: (sql: string, on: Db) => Promise<void>): Db {
   }
 }
 
+/**
+ * The database, and each `lost` transaction that it does loses its answer: the connection goes
+ * away after the commit. `down` is true while the database takes no connection.
+ */
+function losing(db: Db, on: { lost: number; down?: boolean; downAfter?: boolean }): Db {
+  const gone = () => new Error('Connection terminated unexpectedly')
+  return {
+    query: (sql, params) => (on.down ? Promise.reject(gone()) : db.query(sql, params)),
+    transaction: async work => {
+      if (on.down) throw gone()
+      const result = await db.transaction(work)
+      if (on.lost === 0) return result
+      on.lost--
+      on.down = on.downAfter ?? false
+      throw gone()
+    },
+    close: async () => {},
+  }
+}
+
 const LATE = `insert into doc_updates (tenant_id, room, doc, data) values ($1, 'note:1', 'n1', 'LATE')`
 
 /** The rows of a tenant in one table of a database, as the system sees them. */
@@ -357,6 +377,67 @@ describe('the move of a tenant', () => {
       assert.equal(await count(team, 'threads', acme.id), 1)
     }
     await next.close()
+  })
+
+  it('ends a move when only the answer of its commit was lost', async () => {
+    const inTeam = { lost: 0 }
+    const inShared = { lost: 0 }
+    const all = new TeamDatabases({
+      db: losing(shared, inShared),
+      key: KEY,
+      connect: () => losing(team, inTeam),
+      onError: error => assert.fail(String(error)),
+    })
+    inShared.lost = 1
+    await all.link(acme, TEAM_URL)
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+    assert.equal(await count(team, 'threads', acme.id), 1)
+    inTeam.lost = 1
+    await all.unlink(acme.id)
+    assert.equal(await all.info(acme.id), null)
+    assert.equal(await count(shared, 'threads', acme.id), 1)
+    assert.equal((await all.route(acme.id)).readOnly, false)
+  })
+
+  it('gives the shared database when the tenant left, and the server did not learn it', async () => {
+    const errors: unknown[] = []
+    const inTeam = { lost: 0, down: false, downAfter: true }
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => losing(team, inTeam),
+      onError: error => void errors.push(error),
+    })
+    await all.link(acme, TEAM_URL)
+    inTeam.lost = 1
+    await assert.rejects(all.unlink(acme.id), /terminated/)
+    await assert.rejects(all.route(acme.id), /terminated/, 'nobody knows it while it is down')
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+    inTeam.down = false
+    const { db } = await all.route(acme.id)
+    assert.equal(db, shared)
+    assert.equal(await all.info(acme.id), null)
+    assert.equal(await count(shared, 'threads', acme.id), 1)
+    assert.equal(await count(shared, 'comments', acme.id), 1)
+    assert.equal(errors.length, 1, 'the server says it')
+  })
+
+  it('keeps the link when a late row cannot move for another reason', async () => {
+    await databases.link(acme, TEAM_URL)
+    await shared.query(LATE, [acme.id])
+    const refusing: Db = {
+      ...kept(team),
+      transaction: () => Promise.reject(new Error('the disk is full')),
+    }
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => refusing,
+      onError: () => {},
+    })
+    await assert.rejects(all.route(acme.id), /disk is full/)
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+    assert.equal(await count(shared, 'doc_updates', acme.id), 1)
   })
 
   it('locks the tables before the rows move, children first on each side', async () => {
