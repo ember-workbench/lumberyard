@@ -37,14 +37,17 @@ export default class CommentsService extends Service {
   }
 
   /**
-   * The open threads of the pages of the team, in the store: the count of the Comments link. The
+   * The open threads of the pages of the team, in the store: the home page and the Comments link. The
    * store gets them from `loadOpen`, and the `kb` room keeps them live. The room sends the
    * threads and not their comments, so the count does not look at the comments, as the list of
    * the Comments screen does not.
    */
-  get openCount(): number {
+  get openThreads(): CommentThread[] {
     return this.allThreads.filter(t => t.page && (t.state ?? ThreadState.Open) === ThreadState.Open)
-      .length
+  }
+
+  get openCount(): number {
+    return this.openThreads.length
   }
 
   #openLoad: Promise<void> | null = null

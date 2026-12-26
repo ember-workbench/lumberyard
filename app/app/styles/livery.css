@@ -27,6 +27,11 @@
   --ly-accent-ink: color-mix(in oklab, var(--ly-accent) 62%, var(--ly-ink));
   --ly-highlight: color-mix(in oklab, #f0b35a 35%, transparent);
   --ly-highlight-active: color-mix(in oklab, #f0b35a 65%, transparent);
+  /* the sawn end of a board: pale for a page in work, dark for a finished page */
+  --ly-board-pale: #f3e7d6;
+  --ly-board-pale-grain: #c9a678;
+  --ly-board-dark: #b98a57;
+  --ly-board-dark-grain: #7d5024;
 
   /* type: a 1.25 scale on a 16px base */
   --ly-font-sans: -apple-system, 'Segoe UI', system-ui, sans-serif;
