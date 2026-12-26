@@ -30,6 +30,8 @@ export async function appWidth(px: string): Promise<void> {
   // A ResizeObserver tells the change after the next frame.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   await settled()
+  // A button of Joinery changes its size with a transition: a test reads the end size.
+  await Promise.all(document.getAnimations().map(animation => animation.finished))
 }
 
 /** Gives the app the width of the test page again. */
