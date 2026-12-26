@@ -48,6 +48,12 @@
   width: var(--ly-icon-rail-width);
 }
 
+/* A Joinery button has a transition on each property. With one on `visibility`, a button of the
+   drawer is hidden in the first frame, and cannot take the focus. */
+.kb-side .jn-button {
+  transition-property: color, background-color, border-color, box-shadow;
+}
+
 .kb-side-top {
   display: flex;
   align-items: center;
@@ -532,12 +538,12 @@
   box-shadow: var(--ly-focus-ring);
 }
 
+/* One line, so each row has the same height with each font. */
 .kb-row-about {
-  display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kb-row-status[data-finished='true'] {

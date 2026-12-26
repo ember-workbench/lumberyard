@@ -44,6 +44,11 @@ module('Acceptance | workspace home', function (hooks) {
         assert.true(box.width > main.width / 2, 'the row is the widest part of the main column')
         assert.strictEqual((row as HTMLElement).offsetHeight, 73, '72px and a line of 1px')
       }
+      // A long summary stays on one line, with an ellipsis: the height does not follow the font.
+      const about = find('[data-test-page-row-about]') as HTMLElement
+      about.textContent = `${about.textContent} `.repeat(4)
+      assert.true(about.scrollWidth > about.clientWidth, 'the summary is longer than its column')
+      assert.strictEqual((rows[0] as HTMLElement).offsetHeight, 73, 'the row keeps its height')
     })
 
     test('a row has the board end, the title, what the page is about, the kind, the status and the owner', async function (assert) {
