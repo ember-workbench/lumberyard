@@ -58,6 +58,8 @@ async function lockTables(tx: Db, mode: 'exclusive' | 'row exclusive'): Promise<
  */
 export async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Promise<number> {
   return from.transaction(async source => {
+    // This side waits while the other one writes each row. A limit of the database must not end it.
+    await source.query('set local idle_in_transaction_session_timeout = 0')
     // Waits for each write that is in progress, and stops the new ones until the end of the move.
     if (leave) await lockTables(source, 'exclusive')
     const taken = new Map<string, Record<string, unknown>[]>()

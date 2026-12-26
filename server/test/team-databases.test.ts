@@ -591,7 +591,7 @@ describe('the move of a tenant', () => {
     const said: string[] = []
     const heard = (name: string, db: Db) =>
       stepping(db, async sql => {
-        const what = /^(lock table .*|alter table \w+|set local lock_timeout.*)$/s.exec(sql)?.[1]
+        const what = /^(lock table .*|alter table \w+|set local .*)$/s.exec(sql)?.[1]
         if (what) said.push(`${name}: ${what}`)
         else if (/delete from (threads|tenants)|insert into threads/.test(sql))
           said.push(`${name}: ${/delete from \w+|insert into threads/.exec(sql)?.[0]}`)
@@ -606,9 +606,13 @@ describe('the move of a tenant', () => {
     const tables =
       'sync_cursors, record_history, doc_updates, comment_events, documents, comments, threads'
     const wait = `set local lock_timeout = '30s'`
+    // Postgres can end a connection that is idle in a transaction, as this one while the other
+    // side writes.
+    const stay = 'set local idle_in_transaction_session_timeout = 0'
     assert.deepEqual(
       said.filter(line => !line.includes('alter table')),
       [
+        `shared: ${stay}`,
         'shared: delete from threads',
         `team: ${wait}`,
         `team: lock table ${tables} in row exclusive mode`,
@@ -626,6 +630,7 @@ describe('the move of a tenant', () => {
     said.length = 0
     await all.unlink(acme.id)
     assert.deepEqual(said, [
+      `team: ${stay}`,
       `team: ${wait}`,
       `team: lock table ${tables} in exclusive mode`,
       'team: delete from threads',
