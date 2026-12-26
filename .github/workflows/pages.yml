@@ -3,8 +3,7 @@ name: pages
 # Publishes docs/site to GitHub Pages at joegaudet.com/lumberyard/. The Workbench hub serves it at
 # ember-workbench.dev/lumberyard/, and a script in each entry page sends a direct visit there.
 #
-# docs/site/index.html is the landing page, with the Joinery tokens in docs/site/joinery
-# (`pnpm site:css`). The guide build writes docs/site/guide and docs/site/404.html, so the deep
+# docs/site/index.html is the landing page. The guide build writes docs/site/guide and docs/site/404.html, so the deep
 # links of the guide load. `pnpm site:build` builds the Jig stories of app/ into
 # docs/site/stories and the demo of the app (no sign-in, no server) into docs/site/demo. It
 # writes the Skillsaw knowledge base (the PRD and the ADRs in docs/) as one bundle into
@@ -53,7 +52,7 @@ jobs:
           # restores it.
       - run: pnpm install --frozen-lockfile
       - run: pnpm guide:build
-      # The Joinery CSS, the stories, the demo and the knowledge base bundle:
+      # The stories, the demo and the knowledge base bundle:
       # `npx -y @skillsaw/cli@0.5 publish tree --assets files --out docs/site/docs`.
       - run: pnpm site:build
       - run: pnpm site:check

@@ -19,8 +19,7 @@ const page = join(repoRoot, 'docs', 'site', 'index.html')
 /**
  * The code theme of the Workbench sites (BRAND.md section 11). The theme names are only here (and in
  * THEMES of docs-app/app/highlight.ts for the guide). Each token gets `light-dark()` colours, so
- * a code block follows the scheme of the page. The hero band sets `color-scheme: dark`, so its
- * code stays dark. scripts/site-highlight.test.mjs checks the contrast of each colour on the
+ * a code block follows the scheme of the page: the landing page is dark. scripts/site-highlight.test.mjs checks the contrast of each colour on the
  * code background of site.css.
  */
 export const THEMES = { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' }

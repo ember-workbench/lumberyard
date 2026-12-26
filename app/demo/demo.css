@@ -1,9 +1,7 @@
 /* The demo of the site only (demo/main.ts imports it): the type of the Workbench sites on the app. */
 
-/* ==== TYPE AND CODE (BRAND.md sections 10 and 11) ==============================================
- * The fonts and the code values of the Workbench sites. These are the values of
- * the block in docs/site/site.css that a tool page uses. Keep them the same as that block, and
- * as the block in docs-app/app/styles/app.css.
+/* ==== TYPE AND CODE =============================================================================
+ * The fonts and the code values of the demo.
  */
 :root {
   --type-font-sans:
