@@ -240,6 +240,7 @@ html {
   border-radius: 5px;
   background: var(--g-accent-soft);
   font: var(--type-code-inline) var(--g-mono);
+  overflow-wrap: anywhere;
 }
 
 /* The code block follows the theme of the page: Shiki writes light-dark() colours. */

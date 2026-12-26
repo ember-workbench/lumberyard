@@ -19,6 +19,10 @@
   border-radius: 9px;
   background: #ededee;
   color: #1b1c1e;
+  font:
+    500 16px/1.4 'Mona Sans',
+    system-ui,
+    sans-serif;
 }
 .wb-page .top h1 {
   font-size: clamp(38px, 4.58cqw, 66px);
@@ -119,10 +123,10 @@
 .wb-page .demo-pair iframe {
   display: block;
   width: 100%;
-  height: 640px;
+  height: 560px;
   border: 0;
   border-radius: 14px;
-  background: #232427;
+  background: #fff;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.11);
 }
 .wb-page .demo-links {
@@ -144,9 +148,6 @@
   }
   .wb-page .demo-narrow {
     display: inline-flex;
-  }
-  .wb-page .demo-pair iframe {
-    height: 560px;
   }
 }
 .wb-page main > section:last-child {
