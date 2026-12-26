@@ -117,6 +117,8 @@ function placeOf(url: string): string {
 /** True when two URLs name the same database. When it is not sure, the answer is false. */
 const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 /** True when Postgres refused a statement: then the transaction did nothing. */
 const isRefusal = (error: unknown) =>
   error instanceof Error && 'severity' in error && error.severity === 'ERROR'
@@ -297,8 +299,8 @@ export class TeamDatabases {
    * of `url` (null: the hosted one). Throws a LinkError when they cannot: the link then stays.
    */
   async checkLeave(tenantId: string, url: string | null): Promise<void> {
-    const old = await (url === null ? this.#link(tenantId) : this.#otherLink(tenantId, url))
-    if (!old || old.state === 'failed') return
+    const old = await (url === null ? this.#link(tenantId) : this.#current(tenantId))
+    if (!old || old.state === 'failed' || (url !== null && sameDatabase(old.url, url))) return
     const probe = this.#connect(old.url)
     try {
       await within(LEAVE_CHECK_MS, canLeave(probe))
@@ -315,60 +317,104 @@ export class TeamDatabases {
 
   /** Links a team database to a tenant and moves its rows there (FR-10, FR-11). */
   async link(tenant: Tenant, url: string, options: LinkOptions = {}): Promise<void> {
-    const { provider = 'url', project = '', onState = () => {} } = options
     const key = this.#checkedKey(url, tenant)
+    const old = await this.#current(tenant.id)
+    if (old && sameDatabase(old.url, url)) return this.#renew(old, tenant, url, key, options)
     // The rows go first to the shared database, and the link takes them along from there.
-    if (await this.#otherLink(tenant.id, url)) await this.unlink(tenant.id, onState)
-    void this.#close(tenant.id)
-    await this.#o.db.query(
-      `insert into tenant_databases (tenant_id, provider, project, url_sealed, state)
-       values ($1, $2, $3, $4, 'copying')
-       on conflict (tenant_id) do update set provider = excluded.provider, project = excluded.project,
-         url_sealed = excluded.url_sealed, state = 'copying', error = '', updated_at = now()`,
-      [tenant.id, provider, project, seal(key, url)],
-    )
-    onState()
-    try {
-      const team = this.#lazy(tenant.id, url)
-      await this.#prepare(team, tenant)
-      await moveSurely(this.#o.db, team, tenant.id)
-      await this.#setState(tenant.id, 'linked')
-    } catch (error) {
-      await this.#setState(
-        tenant.id,
-        'failed',
-        error instanceof Error ? error.message : String(error),
-      )
-      void this.#close(tenant.id)
-      throw error
-    }
-  }
-
-  /**
-   * The link that the rows of a tenant must leave before a link to `url`, or null. A new password
-   * or a new parameter of the same database moves nothing.
-   */
-  async #otherLink(tenantId: string, url: string): Promise<Link | null> {
-    // With another KB_DATABASE_KEY the old URL does not open. The new link is then the only way.
-    const old = await this.#link(tenantId).catch(() => null)
-    if (!old || (old.state !== 'linked' && old.state !== 'unlinking')) return null
-    return sameDatabase(old.url, url) ? null : old
+    if (old) await this.#leave(tenant.id, options.onState)
+    await this.#enter(tenant, url, key, options)
   }
 
   /**
    * Moves the rows of a tenant back to the shared database, and removes the link. `onState` is
    * as in LinkOptions.
    */
-  async unlink(tenantId: string, onState: () => void = () => {}): Promise<void> {
+  async unlink(tenantId: string, onState?: () => void): Promise<void> {
+    await this.#leave(tenantId, onState)
+  }
+
+  /**
+   * The link whose database has the rows of the tenant now, or null. When a move starts, the state
+   * `copying` is there only after a stop of the server in an earlier one: the rows had moved when
+   * the shared database has none.
+   */
+  async #current(tenantId: string): Promise<Link | null> {
+    const old = await this.#link(tenantId).catch((error: unknown) => {
+      // With another KB_DATABASE_KEY the old URL does not open. The new link is then the only way.
+      if (error instanceof LinkError) return null
+      throw error
+    })
+    if (!old || old.state === 'failed') return null
+    return old.state === 'copying' && (await hasRows(this.#o.db, tenantId)) ? null : old
+  }
+
+  /** Saves the link of a tenant, and tells it. */
+  async #save(
+    state: LinkState,
+    tenantId: string,
+    sealed: string,
+    { provider = 'url', project = '', onState }: LinkOptions,
+  ): Promise<void> {
+    await this.#o.db.query(
+      `insert into tenant_databases (tenant_id, provider, project, url_sealed, state)
+       values ($1, $2, $3, $4, $5)
+       on conflict (tenant_id) do update set provider = excluded.provider, project = excluded.project,
+         url_sealed = excluded.url_sealed, state = excluded.state, error = '', updated_at = now()`,
+      [tenantId, provider, project, sealed, state],
+    )
+    void this.#close(tenantId)
+    onState?.()
+  }
+
+  /**
+   * Saves another URL of the database that the tenant is on, for example with a new password. No
+   * row moves. The old link stays when the new URL cannot have the tables.
+   */
+  async #renew(
+    old: Link,
+    tenant: Tenant,
+    url: string,
+    key: string,
+    options: LinkOptions,
+  ): Promise<void> {
+    const team = this.#connect(url)
+    try {
+      await this.#prepare(team, tenant)
+    } catch (error) {
+      await this.#setState(tenant.id, old.state, messageOf(error))
+      throw error
+    } finally {
+      void team.close().catch(() => {})
+    }
+    await this.#save('linked', tenant.id, seal(key, url), options)
+  }
+
+  /** Links a database that the tenant is not on, and moves its rows there. */
+  async #enter(tenant: Tenant, url: string, key: string, options: LinkOptions): Promise<void> {
+    await this.#save('copying', tenant.id, seal(key, url), options)
+    try {
+      const team = this.#lazy(tenant.id, url)
+      await this.#prepare(team, tenant)
+      await moveSurely(this.#o.db, team, tenant.id)
+      await this.#setState(tenant.id, 'linked')
+    } catch (error) {
+      await this.#setState(tenant.id, 'failed', messageOf(error))
+      void this.#close(tenant.id)
+      throw error
+    }
+  }
+
+  /** Moves the rows of a tenant out of its team database, and removes the link. */
+  async #leave(tenantId: string, onState?: () => void): Promise<void> {
     const link = await this.#link(tenantId)
     if (!link) return
     if (link.state !== 'failed') {
       await this.#setState(tenantId, 'unlinking')
-      onState()
+      onState?.()
       try {
         await moveSurely(this.#lazy(tenantId, link.url), this.#o.db, tenantId, true)
       } catch (error) {
-        await this.#setState(tenantId, 'linked')
+        await this.#setState(tenantId, 'linked', messageOf(error))
         throw error
       }
     }

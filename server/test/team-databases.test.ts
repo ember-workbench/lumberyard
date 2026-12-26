@@ -94,6 +94,8 @@ function losing(db: Db, on: { lost: number; down?: boolean; downAfter?: boolean 
   }
 }
 
+const NEXT_URL = 'postgres://acme:pw@db2.acme.example:5432/kb'
+
 const LATE = `insert into doc_updates (tenant_id, room, doc, data) values ($1, 'note:1', 'n1', 'LATE')`
 
 /** The rows of a tenant in one table of a database, as the system sees them. */
@@ -438,6 +440,84 @@ describe('the move of a tenant', () => {
     await assert.rejects(all.route(acme.id), /disk is full/)
     assert.equal((await all.info(acme.id))?.state, 'linked')
     assert.equal(await count(shared, 'doc_updates', acme.id), 1)
+  })
+
+  it('stays on its database when a new URL of it cannot have the tables', async () => {
+    const other: Db = {
+      ...kept(team),
+      transaction: work =>
+        team.transaction(tx =>
+          work({
+            ...tx,
+            query: (sql, params) =>
+              /^alter table/.test(sql)
+                ? Promise.reject(new Error('must be owner of table threads'))
+                : tx.query(sql, params),
+          }),
+        ),
+    }
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url => (url === TEAM_URL ? kept(team) : other),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    await assert.rejects(all.link(acme, 'postgres://other:pw@db.acme.example:5432/kb'), /owner/)
+    const info = await all.info(acme.id)
+    assert.equal(info?.state, 'linked')
+    assert.match(info.error, /must be owner/, 'the owner can read the reason')
+    const { db, readOnly } = await all.route(acme.id)
+    assert.equal(readOnly, false)
+    assert.equal((await tenantDb(db, acme.id).query('select id from threads')).rows.length, 1)
+    await all.unlink(acme.id)
+    assert.equal(await count(shared, 'threads', acme.id), 1)
+  })
+
+  it('changes nothing when it cannot read the old link', async () => {
+    await databases.link(acme, TEAM_URL)
+    const next = await pgliteDb()
+    let fails = true
+    const flaky: Db = {
+      ...kept(shared),
+      query: (sql, params) => {
+        if (!fails || !/url_sealed from tenant_databases/.test(sql))
+          return shared.query(sql, params)
+        fails = false
+        return Promise.reject(new Error('no connection'))
+      },
+    }
+    const all = new TeamDatabases({
+      db: flaky,
+      key: KEY,
+      connect: url => kept(url === TEAM_URL ? team : next),
+      onError: error => assert.fail(String(error)),
+    })
+    await assert.rejects(all.link(acme, NEXT_URL), /no connection/)
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+    assert.equal(
+      (await tenantDb((await all.route(acme.id)).db, acme.id).query('select id from threads')).rows
+        .length,
+      1,
+    )
+    fails = true
+    await assert.rejects(all.checkLeave(acme.id, NEXT_URL), /no connection/)
+    await next.close()
+  })
+
+  it('takes the rows along from a move that a stop of the server cut at its end', async () => {
+    await databases.link(acme, TEAM_URL)
+    await shared.query(`update tenant_databases set state = 'copying'`)
+    const next = await pgliteDb()
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url => kept(url === TEAM_URL ? team : next),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, NEXT_URL)
+    assert.equal(await count(next, 'threads', acme.id), 1)
+    await next.close()
   })
 
   it('locks the tables before the rows move, children first on each side', async () => {
