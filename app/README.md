@@ -93,8 +93,9 @@ The server gives four flags (`GET /api/flags`, with Benchdog):
 - `kb.viewer-v2`: the workspace of the re-skin (off by default). With it on, a sidebar
   (`WorkspaceSidebar`) takes the place of the top bar: the team, the search, the links, the
   inbox, the page tree, the user with the sync state, and a theme button. It collapses to an
-  icon rail. The home page shows the search and the recent changes; the tree is in the sidebar
-  only. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
+  icon rail. The home page is the index of the pages: one filter, a section for each project and
+  a row for each page. The recent changes and the open comments are at its side. The one search
+  and the tree are in the sidebar. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
   head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
   margin), Outline and Details. A click on a passage opens the Comments tab at its thread.
   When the app is less than 768px wide, the sidebar and the inspector are drawers over the page

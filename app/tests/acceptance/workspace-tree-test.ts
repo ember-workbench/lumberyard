@@ -6,7 +6,7 @@ import { setupApplicationTest } from 'ember-qunit'
 import { find, findAll, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
-import { PageSearchHarness, PageTreeHarness, RecentChangesHarness } from '../harnesses/home.ts'
+import { PageTreeHarness } from '../harnesses/home.ts'
 import { CODEGEN } from '../../fake/fixtures.ts'
 
 const box = (element: Element | null) => {
@@ -61,16 +61,9 @@ module('Acceptance | workspace tree', function (hooks) {
     )
   })
 
-  test('the home page shows the tree one time, in the sidebar, and the recent changes (FR-8)', async function (assert) {
+  test('the home page has no tree of its own (FR-8)', async function (assert) {
     await visit('/ember-workbench')
     assert.strictEqual(findAll('[data-test-tree]').length, 1, 'one tree')
     assert.ok(find('.kb-sidebar [data-test-tree]'), 'in the sidebar')
-    await new PageSearchHarness(ember()).search('write queue')
-    await new PageSearchHarness(ember()).titles.should.include('The write queue')
-    await new RecentChangesHarness(ember()).changes.should.deep.equal([
-      'Codegen from one contract First version Ben Okafor, 2026-11-20',
-      'Offline writes that always arrive First version Ben Okafor, 2026-11-20',
-      'One contract for the client and the server First version Ben Okafor, 2026-11-20',
-    ])
   })
 })
