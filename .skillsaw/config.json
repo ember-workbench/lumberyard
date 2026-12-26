@@ -18,5 +18,11 @@
     "tokens": [
       "app/app/styles/app.css"
     ]
+  },
+  "quality": {
+    "gate": {
+      "min": 95,
+      "margin": 1
+    }
   }
 }
