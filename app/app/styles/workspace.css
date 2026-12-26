@@ -969,6 +969,23 @@
   padding: var(--ly-space-5) 0;
 }
 
+.kb-empty:has(> .kb-empty-icon) {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+}
+
+.kb-empty-icon {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  height: 48px;
+  border-radius: var(--ly-radius-md);
+  background: var(--ly-accent-soft);
+  color: var(--ly-accent-ink);
+}
+
 .kb-empty-title {
   margin: 0;
   color: var(--ly-ink);

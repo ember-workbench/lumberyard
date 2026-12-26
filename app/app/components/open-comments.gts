@@ -15,6 +15,7 @@ import type { GridRow } from '@ember-lattice/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import type { JsonApiDocument } from '@dovetail-ts/protocol'
 import { ThreadState } from 'kb/lib/enums'
+import { COMMENTS } from 'kb/lib/icons'
 import { orgApi } from 'kb/lib/org'
 import { kbRoom, nameOf } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
@@ -249,6 +250,7 @@ export default class OpenComments extends Component {
         <p class='kb-muted' data-test-comments-loading>Loading the comments…</p>
       {{else if this.isNew}}
         <EmptyMessage
+          @icon={{COMMENTS}}
           @title='No comments yet'
           @text='Select text in any page to start one.'
           data-test-comments-empty='none'

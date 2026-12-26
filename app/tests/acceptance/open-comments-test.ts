@@ -7,6 +7,7 @@ import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { GridHarness } from '@ember-lattice/test-support'
 import { setupKb } from '../helpers/kb.ts'
+import { appWidth, audit, boxOf, resetAppWidth } from '../helpers/workspace.ts'
 import { OpenCommentsHarness } from '../harnesses/app.ts'
 import { ANA, BEN, CODEGEN, OFFLINE } from '../../fake/fixtures.ts'
 
@@ -78,6 +79,15 @@ module('Acceptance | open comments', function (hooks) {
     const { list } = await openList()
     await list.emptyTitle.should.equal('No comments yet')
     assert.strictEqual(find('[data-test-comments-query]'), null)
+    for (const width of ['1440px', '390px']) {
+      await appWidth(width)
+      const icon = boxOf('[data-test-empty-icon]')
+      const [title, text] = [boxOf('[data-test-empty-title]'), boxOf('[data-test-empty-text]')]
+      assert.true(icon.right <= title.left && icon.right <= text.left, 'the icon is at the left')
+      assert.true(icon.top < title.bottom && icon.bottom > text.top, 'it spans the two lines')
+      assert.deepEqual(await audit(), [], width)
+    }
+    await resetAppWidth()
   })
 
   test('with resolved threads only, the list names its filter, and Clear the filter shows them', async function () {
