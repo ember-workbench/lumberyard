@@ -1,20 +1,17 @@
 /*
- * The Lumberyard guide: the layout of the sibling guides. The colours come from the Joinery
- * tokens (`@ember-joinery/ember/tokens.css`, imported in app.ts), with the accent of the
- * Lumberyard livery (.skillsaw/config.json). `.dark` on <html> selects the dark tokens.
+ * The Lumberyard guide: the layout of the sibling guides. The guide is dark: workbench-guide.css
+ * (the shared kit) sets its colours and its type after this file. The light colours here are for
+ * the tests, which audit them with `.light` on <html> (tests/helpers).
  */
 
-/* ==== TYPE AND CODE (BRAND.md sections 10 and 11) ==============================================
- * The fonts, the type scale and the colours of the code blocks of the Workbench sites. All their
- * values are here, so that a change is small. The scale is the skillsaw
- * scale (skillsaw site/site.css: the guide page `.doc`). The Shiki theme names are in
- * app/highlight.ts (THEMES). Keep this block the same as the block in docs/site/site.css, and
- * as the font and code values in app/demo/demo.css.
+/* ==== TYPE AND CODE =============================================================================
+ * The type scale and the colours of the code blocks. workbench-guide.css sets the fonts of the
+ * dark guide. The Shiki theme names are in app/highlight.ts (THEMES).
  */
 :root {
   --type-font-sans:
-    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --type-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    'Mona Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --type-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --type-body: 1rem;
   --type-body-line: 1.65;
   --type-heading-line: 1.2;
@@ -31,9 +28,9 @@
   --type-code-line: 1.75;
   /* The backgrounds of the two Shiki themes. */
   --code-bg-light: #ffffff;
-  --code-bg-dark: #0a0c10;
+  --code-bg-dark: #232427;
   --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
-  --code-border: light-dark(#d0d7de, #30363d);
+  --code-border: light-dark(#d0d7de, #37383c);
 }
 /* ==== END TYPE AND CODE ======================================================================= */
 
@@ -45,18 +42,12 @@
   --g-fg: var(--foreground);
   --g-muted: var(--muted-foreground);
   --g-border: var(--border);
-  /* The Lumberyard livery: #8a5a2b is 5.9:1 on white, and #d9a46c is 9:1 on the dark background. */
+  /* The Lumberyard livery: #8a5a2b is 5.9:1 on white. */
   --g-accent: #8a5a2b;
   --g-accent-soft: rgb(138 90 43 / 0.1);
   --g-coral: var(--destructive);
   --g-gutter: 16px;
   color-scheme: light;
-}
-
-:root.dark {
-  --g-accent: #d9a46c;
-  --g-accent-soft: rgb(217 164 108 / 0.14);
-  color-scheme: dark;
 }
 
 * {
@@ -88,90 +79,7 @@ html {
   scroll-padding-top: 5rem;
 }
 
-/* ---- header and layout --------------------------------------------------------------- */
-
-/*
- * The bar of the landing page (BRAND.md sections 2 and 12): dark in both themes, 56px high, with
- * the same line, colours and type. Pixels, as on the landing page.
- */
-.guide-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  /* 56px and the 1px line, as the bar of the landing page. */
-  min-height: 57px;
-  padding: 0 clamp(var(--g-gutter), 3vw, 2rem);
-  background: #0b0b14;
-  border-bottom: 1px solid rgb(255 255 255 / 0.12);
-  color: #f8fafc;
-  color-scheme: dark;
-}
-
-.guide-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: #f8fafc;
-  font-size: 17px;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.guide-brand strong {
-  font-weight: 800;
-}
-
-/* The dark accent of the Lumberyard livery: it reads on the dark bar in both themes. */
-.guide-tag {
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: rgb(217 164 108 / 0.14);
-  color: #d9a46c;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.guide-header nav {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.guide-header nav a {
-  color: #cbd5e1;
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.guide-header nav a:hover {
-  color: #f8fafc;
-}
-
-.guide-header :focus-visible {
-  outline-color: #f8fafc;
-}
-
-@media (max-width: 575px) {
-  .guide-header nav {
-    gap: 0.9rem;
-  }
-
-  .guide-header nav a {
-    font-size: 14px;
-  }
-
-  /* On a phone the bar shows two links, so it fits next to the brand and the tag. */
-  .guide-header nav .wide-only {
-    display: none;
-  }
-}
+/* ---- layout --------------------------------------------------------------- */
 
 .guide-layout {
   display: grid;
@@ -245,10 +153,9 @@ html {
   padding: 1.5rem 0 5rem;
 }
 
-/* The shared Ember Workbench footer (workbench-footer.css): the guide accent and width. */
-.wb-footer {
-  --wb-accent: var(--g-accent);
-  --wb-max: calc(1240px - 4rem); /* .guide-layout, less its side padding */
+/* The light colour of the Lumberyard gem, for the links of the guide (workbench-guide.css). */
+:root {
+  --wb-tool: #ccb094;
 }
 
 @media (max-width: 860px) {
@@ -370,7 +277,7 @@ html {
   outline-offset: 2px;
 }
 
-/* JetBrains Mono joins |> and => into one glyph. Code must show each character. This rule comes
+/* A mono font can join |> and => into one glyph. Code must show each character. This rule comes
    after each `font` shorthand above, which sets the ligatures again, with the same selectors. */
 code,
 pre,
@@ -406,6 +313,13 @@ pre,
 
 .guide-prose td:first-child code {
   white-space: nowrap;
+}
+
+/* The screenshots of the app. */
+.guide-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
 }
 
 .guide-loading,

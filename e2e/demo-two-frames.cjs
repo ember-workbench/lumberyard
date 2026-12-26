@@ -165,7 +165,7 @@ async function personSwitch(browser, url) {
 }
 
 async function pullRequestPage(url) {
-  for (const path of ['demo/pull-request.html', 'site.css', 'joinery/joinery.css']) {
+  for (const path of ['demo/pull-request.html', 'site.css', 'workbench-landing.css']) {
     const response = await fetch(`${url}${path}`)
     check(response.ok, `${path}: HTTP ${response.status}`)
   }

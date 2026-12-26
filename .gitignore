@@ -14,7 +14,5 @@ docs/site/404.html
 docs/site/stories/
 # The demo of the app (app/dist-demo), copied in by `pnpm site:build`.
 docs/site/demo/
-# Copied in by `pnpm site:css`.
-docs/site/joinery/
 # The Skillsaw knowledge base, written by `pnpm site:docs`.
 docs/site/docs/
