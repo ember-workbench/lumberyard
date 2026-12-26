@@ -211,6 +211,40 @@ describe('SqlDocPersistence compaction', () => {
   })
 })
 
+describe('SqlDocPersistence compaction at the same time as a save', () => {
+  it('keeps an update that comes in after the read, with a lower number', async () => {
+    const plain = await fresh()
+    const save = (on: Db, seq: number, data: string) =>
+      on.query(
+        `insert into doc_updates (seq, tenant_id, room, doc, data) values ($1, $2, 'doc:1', 'body', $3)`,
+        [seq, CONFIGURED_TENANT, data],
+      )
+    await save(plain, 1_000_001, 'A')
+    await save(plain, 1_000_003, 'C')
+    // Another request took the number 1,000,002 earlier, and its save ends after the read.
+    const racing: Db = {
+      ...plain,
+      transaction: work =>
+        plain.transaction(tx =>
+          work({
+            ...tx,
+            query: async <R extends object>(sql: string, params?: unknown[]) => {
+              const result = await tx.query<R>(sql, params)
+              if (/^select seq/.test(sql)) await save(tx, 1_000_002, 'B')
+              return result
+            },
+          }),
+        ),
+    }
+    const docs = new SqlDocPersistence(tenantDb(racing, CONFIGURED_TENANT), {
+      merge: updates => updates.join('+'),
+    })
+    await docs.compact('doc:1', 'body')
+    const stored = await new SqlDocPersistence(plain).load('doc:1', 'body')
+    assert.deepEqual(stored.sort(), ['A+C', 'B'])
+  })
+})
+
 describe('migrate', () => {
   it('applies each migration once', async () => {
     assert.deepEqual(await migrate(db), [])

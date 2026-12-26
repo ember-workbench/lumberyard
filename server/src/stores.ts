@@ -69,13 +69,11 @@ export class SqlDocPersistence implements DocPersistence {
         [room, doc],
       )
       if (rows.length < 2) return
-      const last = rows[rows.length - 1]?.seq
       const merged = merge(rows.map(r => r.data))
-      // A CRDT update does not depend on the order, so an update that comes in now can stay after.
-      await tx.query('delete from doc_updates where room = $1 and doc = $2 and seq <= $3', [
-        room,
-        doc,
-        last,
+      // Only the rows of the read: an update that comes in now can have a lower number than the
+      // last of them. It stays, because a CRDT update does not depend on the order.
+      await tx.query('delete from doc_updates where seq = any($1::bigint[])', [
+        rows.map(r => r.seq),
       ])
       await tx.query('insert into doc_updates (room, doc, data) values ($1, $2, $3)', [
         room,

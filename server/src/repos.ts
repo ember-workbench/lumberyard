@@ -56,6 +56,19 @@ type DocumentRow = {
   pr_branch: string | null
   base_hash: string | null
 }
+
+/** The fields of a note that a user can change, and their columns. */
+const NOTE_COLUMNS = [
+  ['title', 'title'],
+  ['project', 'project'],
+  ['group', 'grp'],
+  ['parent', 'parent'],
+  ['status', 'status'],
+  ['ownerId', 'owner_id'],
+] as const
+
+export const NOTE_FIELDS = NOTE_COLUMNS.map(([field]) => field)
+
 type EventRow = {
   id: string
   document_id: string
@@ -264,11 +277,17 @@ export class Repos {
     )
   }
 
-  async updateComment(c: Comment): Promise<void> {
-    await this.db.query(
-      'update comments set body = $2, deleted = $3, edited_at = $4 where id = $1',
+  /**
+   * Saves the text and the delete of a comment. False when the comment is deleted now and the
+   * change does not delete it (a deleted comment stays deleted), or when it is not there.
+   */
+  async updateComment(c: Comment): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `update comments set body = $2, deleted = $3, edited_at = $4
+       where id = $1 and (not deleted or $3) returning id`,
       [c.id, c.body, c.deleted, c.editedAt],
     )
+    return rows.length > 0
   }
 
   // ---- documents ----
@@ -313,13 +332,19 @@ export class Repos {
     )
   }
 
-  /** Saves the fields that a user can change, so a publish at the same time keeps its state. */
-  async updateDocument(d: KbDocument): Promise<void> {
-    await this.db.query(
-      `update documents set title = $2, project = $3, grp = $4, parent = $5, status = $6, owner_id = $7,
-         updated_at = $8 where id = $1`,
-      [d.id, d.title, d.project, d.group, d.parent, d.status, d.ownerId, d.updatedAt],
+  /**
+   * Saves the fields of a note that differ from `before`, the note as the server read it. So a
+   * change of another field and a publish at the same time stay. Gives the note as it is after
+   * that, or null when it is not there.
+   */
+  async updateDocument(d: KbDocument, before: KbDocument): Promise<KbDocument | null> {
+    const changed = NOTE_COLUMNS.filter(([field]) => d[field] !== before[field])
+    const sets = changed.map(([, column], i) => `, ${column} = $${i + 3}`).join('')
+    const { rows } = await this.db.query<DocumentRow>(
+      `update documents set updated_at = $2${sets} where id = $1 returning *`,
+      [d.id, d.updatedAt, ...changed.map(([field]) => d[field])],
     )
+    return rows[0] ? toDocument(rows[0]) : null
   }
 
   /** Saves the publish state and the pull request only, so a change of the note at the same time stays. */
@@ -342,28 +367,35 @@ export class Repos {
   }
 
   /**
-   * Sets the end state of the pull request of a note that is `open` now. False when the state is
-   * not `open` any more (a new publish started), so that publish keeps its state.
+   * Sets the end state of the pull request of a note. `read` is the note as the server read it
+   * before it asked GitHub. False when the note is not `open` any more, or when it has another
+   * pull request or another page than `read` (a new publish), so that publish keeps its state.
    */
-  async settlePull(id: string, publish: PublishState, baseHash: string | null): Promise<boolean> {
+  async settlePull(
+    read: KbDocument,
+    publish: PublishState,
+    baseHash: string | null,
+  ): Promise<boolean> {
     const { rows } = await this.db.query(
       `update documents set publish = $2::jsonb, base_hash = $3
-       where id = $1 and publish->>'state' = 'open' returning id`,
-      [id, JSON.stringify(publish), baseHash],
+       where id = $1 and publish->>'state' = 'open' and pr_number = $4
+         and publish->>'hash' is not distinct from $5 returning id`,
+      [read.id, JSON.stringify(publish), baseHash, read.prNumber, read.publish.hash],
     )
     return rows.length > 0
   }
 
   /**
-   * Sets the publish state to `pending` when it is not `pending` now. False when another publish
-   * of the document is in progress.
+   * Sets the publish state to `pending`, and gives the note as it is then. Null when another
+   * publish of the note is in progress.
    */
-  async claimPublish(id: string, publish: PublishState): Promise<boolean> {
-    const { rows } = await this.db.query(
-      `update documents set publish = $2::jsonb where id = $1 and publish->>'state' <> 'pending' returning id`,
-      [id, JSON.stringify(publish)],
+  async claimPublish(id: string): Promise<KbDocument | null> {
+    const { rows } = await this.db.query<DocumentRow>(
+      `update documents set publish = publish || '{"state": "pending", "error": null}'::jsonb
+       where id = $1 and publish->>'state' <> 'pending' returning *`,
+      [id],
     )
-    return rows.length > 0
+    return rows[0] ? toDocument(rows[0]) : null
   }
 
   // ---- comment events ----
