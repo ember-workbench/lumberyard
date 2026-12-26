@@ -359,6 +359,55 @@ describe('the move of a tenant', () => {
     await next.close()
   })
 
+  it('locks the tables before the rows move, children first on each side', async () => {
+    const said: string[] = []
+    const heard = (name: string, db: Db) =>
+      stepping(db, async sql => {
+        const what = /^(lock table .*|alter table \w+|set local lock_timeout.*)$/s.exec(sql)?.[1]
+        if (what) said.push(`${name}: ${what}`)
+        else if (/delete from (threads|tenants)|insert into threads/.test(sql))
+          said.push(`${name}: ${/delete from \w+|insert into threads/.exec(sql)?.[0]}`)
+      })
+    const all = new TeamDatabases({
+      db: heard('shared', shared),
+      key: KEY,
+      connect: () => heard('team', team),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    const tables =
+      'sync_cursors, record_history, doc_updates, comment_events, documents, comments, threads'
+    const wait = `set local lock_timeout = '30s'`
+    assert.deepEqual(
+      said.filter(line => !line.includes('alter table')),
+      [
+        'shared: delete from threads',
+        `team: ${wait}`,
+        `team: lock table ${tables} in row exclusive mode`,
+        'team: insert into threads',
+      ],
+    )
+    const order = tables.split(', ')
+    const altered = said.flatMap(line => /alter table (\w+)/.exec(line)?.[1] ?? [])
+    const last = altered.slice(-5).map(name => order.indexOf(name))
+    assert.deepEqual(
+      last,
+      [...last].sort((a, b) => a - b),
+      'the keys go in the same order',
+    )
+    said.length = 0
+    await all.unlink(acme.id)
+    assert.deepEqual(said, [
+      `team: ${wait}`,
+      `team: lock table ${tables} in exclusive mode`,
+      'team: delete from threads',
+      'team: delete from tenants',
+      `shared: ${wait}`,
+      `shared: lock table ${tables} in row exclusive mode`,
+      'shared: insert into threads',
+    ])
+  })
+
   it('moves a row that comes in after the read of its table', async () => {
     let late = 0
     // Another request saves an update directly after the statement that takes the updates.

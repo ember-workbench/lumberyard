@@ -30,13 +30,16 @@ const TABLES: readonly { name: string; key: string | null }[] = [
 /** The serial columns that the target gives again. */
 const SERIAL = new Set(['seq'])
 
-/** The users stay in the shared database, so a team database has no foreign key to them. */
+/**
+ * The users stay in the shared database, so a team database has no foreign key to them. Children
+ * first, as `lockTables`.
+ */
 const USER_KEYS = [
+  ['comment_events', 'comment_events_author_id_fkey'],
+  ['documents', 'documents_owner_id_fkey'],
+  ['comments', 'comments_author_id_fkey'],
   ['threads', 'threads_author_id_fkey'],
   ['threads', 'threads_resolved_by_id_fkey'],
-  ['comments', 'comments_author_id_fkey'],
-  ['documents', 'documents_owner_id_fkey'],
-  ['comment_events', 'comment_events_author_id_fkey'],
 ] as const
 
 /** The most connections of the pool of one team database (NFR-5). */
@@ -118,19 +121,22 @@ const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
 const CHILDREN_FIRST = [...TABLES].reverse()
 
 /**
+ * Locks the tables that move, in one order for all moves, so two moves in one database do not
+ * wait for each other. A lock that does not come stops the move, not the writes for ever.
+ */
+async function lockTables(tx: Db, mode: 'exclusive' | 'row exclusive'): Promise<void> {
+  await tx.query("set local lock_timeout = '30s'")
+  await tx.query(`lock table ${CHILDREN_FIRST.map(t => t.name).join(', ')} in ${mode} mode`)
+}
+
+/**
  * Moves the rows of a tenant from one database to another. Nothing moves when a side fails. With
  * `leave`, the source then takes no more rows of the tenant.
  */
 async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Promise<number> {
   return from.transaction(async source => {
     // Waits for each write that is in progress, and stops the new ones until the end of the move.
-    if (leave) {
-      // A write that does not end stops the move, not the writes of the tenant for ever.
-      await source.query("set local lock_timeout = '30s'")
-      await source.query(
-        `lock table ${CHILDREN_FIRST.map(t => t.name).join(', ')} in exclusive mode`,
-      )
-    }
+    if (leave) await lockTables(source, 'exclusive')
     const taken = new Map<string, Record<string, unknown>[]>()
     for (const { name, key } of CHILDREN_FIRST) {
       // One statement: a row that comes in between a read and a delete would go with no copy.
@@ -145,6 +151,7 @@ async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Prom
     // and does not go into a database that nobody reads.
     if (leave) await source.query('delete from tenants where id = $1', [tenantId])
     await to.transaction(async target => {
+      await lockTables(target, 'row exclusive')
       for (const table of TABLES) {
         for (const row of taken.get(table.name) ?? []) {
           const columns = Object.keys(row).filter(c => table.key !== null || !SERIAL.has(c))
