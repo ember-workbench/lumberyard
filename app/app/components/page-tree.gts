@@ -15,6 +15,7 @@ import type KbService from 'kb/services/kb'
 import { currentOrg } from 'kb/lib/org'
 import type { TreeGroup, TreePage, TreeProject } from 'kb/lib/kb-index'
 import { kindLabel } from 'kb/lib/enums'
+import { scrollInPane } from 'kb/lib/scroll-in-pane'
 
 const deeper = (depth: number | undefined) => (depth ?? 0) + 1
 /** The one group of a project needs no title in the sidebar. */
@@ -25,7 +26,7 @@ const current = (id: string, activeId: string | null | undefined) =>
 
 /** Scrolls the active row into the view of the tree, once. */
 const inView = modifier((element: HTMLElement, [active]: [boolean]) => {
-  if (active) element.scrollIntoView({ block: 'nearest' })
+  if (active) scrollInPane(element)
 })
 
 const TreeNode: TOC<{
