@@ -9,6 +9,7 @@ import { pgliteDb, migrate, tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
 import { checkDatabaseUrl, openSealed, seal } from '../src/seal.ts'
 import { LEAVE_CHECK_MS, LinkError, TeamDatabases } from '../src/team-databases.ts'
+import { prepare } from '../src/team-rows.ts'
 import type { Tenant } from '../src/tenants.ts'
 import { TenantStore } from '../src/tenants.ts'
 import type { KbUser, Thread } from '../src/types.ts'
@@ -442,6 +443,235 @@ describe('the move of a tenant', () => {
     assert.equal(await count(shared, 'doc_updates', acme.id), 1)
   })
 
+  /** The shared database, where these queries fail this many times. */
+  function failing(query: RegExp, times: number): Db {
+    let left = times
+    const on = (db: Db): Db => ({
+      query: (sql, params) => {
+        if (left === 0 || !query.test(`${sql} ${JSON.stringify(params)}`))
+          return db.query(sql, params)
+        left--
+        return Promise.reject(new Error('no connection'))
+      },
+      transaction: work => db.transaction(tx => work(on(tx))),
+      close: async () => {},
+    })
+    return on(shared)
+  }
+
+  /** Another instance links another database now: as after the loss of the lock. */
+  const linkElsewhere = (state = 'linked') =>
+    shared.query('update tenant_databases set url_sealed = $1, state = $2 where tenant_id = $3', [
+      seal(KEY, NEXT_URL),
+      state,
+      acme.id,
+    ])
+
+  const twoDatabases = (db: Db, next: Db) =>
+    new TeamDatabases({
+      db,
+      key: KEY,
+      connect: url => kept(url === TEAM_URL ? team : next),
+      onError: error => assert.fail(String(error)),
+    })
+
+  it('saves each state of a move with a second try', async () => {
+    for (const query of [/^insert into tenant_databases/, /^update tenant_databases .*"linked"/s]) {
+      const all = twoDatabases(failing(query, 1), team)
+      await all.link(acme, TEAM_URL)
+      assert.equal((await all.info(acme.id))?.state, 'linked')
+      await all.unlink(acme.id)
+    }
+    for (const query of [
+      /^update tenant_databases .*"unlinking"/s,
+      /^delete from tenant_databases/,
+    ]) {
+      await databases.link(acme, TEAM_URL)
+      const all = twoDatabases(failing(query, 1), team)
+      await all.unlink(acme.id)
+      assert.equal(await all.info(acme.id), null)
+      assert.equal(await count(shared, 'threads', acme.id), 1)
+    }
+    // The save arrives, and only its answer is lost.
+    let lost = 1
+    const all = twoDatabases(
+      stepping(shared, async sql => {
+        if (/^insert into tenant_databases/.test(sql) && lost-- > 0) throw new Error('no answer')
+      }),
+      team,
+    )
+    await all.link(acme, TEAM_URL)
+    assert.equal((await all.info(acme.id))?.state, 'linked')
+  })
+
+  it('replaces only the link that it read', async () => {
+    const next = await pgliteDb()
+    await prepare(next, acme)
+    const during = async (step: RegExp, change: () => Promise<unknown>) => {
+      const now = async () => (await shared.query('select * from tenant_databases')).rows
+      let changed: unknown[] | null = null
+      const all = twoDatabases(
+        stepping(shared, async sql => {
+          if (changed || !step.test(sql)) return
+          await change()
+          changed = await now()
+        }),
+        next,
+      )
+      await assert.rejects(all.link(acme, TEAM_URL), /another change of the link/)
+      assert.deepEqual(await now(), changed)
+    }
+    const read = /^select .*url_sealed .*from tenant_databases/s
+    // There was no link at the read, and another instance made one.
+    await during(read, () =>
+      shared.query(
+        `insert into tenant_databases (tenant_id, provider, url_sealed, state) values ($1, 'url', $2, 'failed')`,
+        [acme.id, seal(KEY, NEXT_URL)],
+      ),
+    )
+    // The same, with another link at the read.
+    await during(read, () => linkElsewhere('failed'))
+    // Another instance ends its move of the link that this one read.
+    await shared.query(`update tenant_databases set state = 'copying'`)
+    await during(/^select \(exists/, () =>
+      shared.query(`update tenant_databases set state = 'linked'`),
+    )
+    await next.close()
+  })
+
+  it('has the rows and the state of a link together, also when each try fails', async () => {
+    for (const lost of [1, 2]) {
+      const on = { lost: 0 }
+      const all = new TeamDatabases({
+        db: losing(shared, on),
+        key: KEY,
+        connect: () => kept(team),
+        onError: error => assert.fail(String(error)),
+      })
+      on.lost = lost
+      await all.link(acme, TEAM_URL).catch(error => assert.match(String(error), /terminated/))
+      assert.equal(on.lost, 0)
+      assert.equal(await count(team, 'threads', acme.id), 1)
+      assert.equal((await all.info(acme.id))?.state, 'linked', `${lost} answers were lost`)
+      await databases.unlink(acme.id)
+    }
+  })
+
+  it('does not say that the rows are in a database that they did not reach', async () => {
+    const none = await pgliteDb()
+    const all = twoDatabases(shared, none)
+    await shared.query(
+      `insert into tenant_databases (tenant_id, provider, url_sealed, state) values ($1, 'url', $2, 'copying')`,
+      [acme.id, seal(KEY, NEXT_URL)],
+    )
+    await assert.rejects(all.unlink(acme.id), /does not exist/)
+    assert.equal((await all.info(acme.id))?.state, 'copying')
+    await none.close()
+  })
+
+  it('lets a late row leave only to the link of now', async () => {
+    const next = await pgliteDb()
+    await prepare(next, acme)
+    await databases.link(acme, TEAM_URL)
+    await shared.query(LATE, [acme.id])
+    let when: RegExp | null = /^select \(exists/
+    const all = twoDatabases(
+      stepping(shared, async sql => {
+        if (!when?.test(sql)) return
+        when = null
+        await linkElsewhere()
+      }),
+      next,
+    )
+    assert.equal((await all.route(acme.id)).readOnly, false)
+    assert.equal(when, null)
+    assert.equal(await count(next, 'doc_updates', acme.id), 1)
+    assert.equal(await count(team, 'doc_updates', acme.id), 1, 'no copy goes to the old one')
+    await next.close()
+  })
+
+  it('changes only its own link', async () => {
+    const next = await pgliteDb()
+    await prepare(next, acme)
+    const plain = twoDatabases(shared, next)
+    let when: RegExp | null = /^insert into tenants/
+    const other = async (sql: string) => {
+      if (!when?.test(sql)) return
+      when = null
+      await linkElsewhere()
+    }
+    const all = new TeamDatabases({
+      db: stepping(shared, other),
+      key: KEY,
+      connect: url => stepping(url === TEAM_URL ? team : next, other),
+      onError: error => assert.fail(String(error)),
+    })
+    const stays = async () => {
+      const { rows } = await shared.query<{ url_sealed: string; state: string; error: string }>(
+        'select url_sealed, state, error from tenant_databases',
+      )
+      assert.equal(rows.length, 1)
+      assert.equal(openSealed(KEY, rows[0]?.url_sealed ?? ''), NEXT_URL)
+      assert.deepEqual([rows[0]?.state, rows[0]?.error], ['linked', ''])
+    }
+    await assert.rejects(all.link(acme, TEAM_URL), /another change of the link/)
+    await stays()
+    assert.equal(await count(shared, 'threads', acme.id), 1, 'the rows stayed')
+    assert.equal((await all.route(acme.id)).readOnly, false)
+    assert.equal(await count(next, 'threads', acme.id), 1, 'and to the link of now')
+    // The next change starts from the new link, and it changes again before the rows leave.
+    await plain.link(acme, TEAM_URL)
+    when = /^select provider/
+    await assert.rejects(all.unlink(acme.id), /another change of the link/)
+    await stays()
+    assert.equal(await count(team, 'threads', acme.id), 1, 'no row moved')
+    await plain.link(acme, TEAM_URL)
+    when = /^delete from tenants/
+    await all.unlink(acme.id)
+    await stays()
+    await next.close()
+  })
+
+  it('removes only the link that the tenant left', async () => {
+    const next = await pgliteDb()
+    let change = async () => {}
+    const at: Db = {
+      ...kept(shared),
+      query: async (sql, params) => {
+        if (/^delete from tenant_databases/.test(sql)) await change()
+        return shared.query(sql, params)
+      },
+    }
+    const errors: unknown[] = []
+    const all = new TeamDatabases({
+      db: at,
+      key: KEY,
+      connect: url => kept(url === TEAM_URL ? team : next),
+      onError: error => void errors.push(error),
+    })
+    const left = async () => {
+      await all.link(acme, TEAM_URL)
+      await shared.query(LATE, [acme.id])
+      await team.query('delete from tenants where id = $1', [acme.id])
+    }
+    await left()
+    change = async () => {
+      await prepare(next, acme)
+      await linkElsewhere()
+    }
+    assert.equal((await all.route(acme.id)).readOnly, false)
+    assert.equal((await all.info(acme.id))?.state, 'linked', 'the new link stays')
+    assert.equal(await count(next, 'doc_updates', acme.id), 1)
+    change = async () => {}
+    await left()
+    change = async () =>
+      void (await shared.query(`update tenant_databases set state = 'unlinking'`))
+    assert.equal((await all.route(acme.id)).readOnly, true)
+    assert.equal((await all.info(acme.id))?.state, 'unlinking', 'the move of another one goes on')
+    assert.equal(errors.length, 2)
+    await next.close()
+  })
+
   it('does the moves of a tenant one after the other', async () => {
     const next = await pgliteDb()
     let second: Promise<void> | undefined
@@ -548,7 +778,7 @@ describe('the move of a tenant', () => {
     const flaky: Db = {
       ...kept(shared),
       query: (sql, params) => {
-        if (!fails || !/url_sealed from tenant_databases/.test(sql))
+        if (!fails || !/^select .*url_sealed .*from tenant_databases/s.test(sql))
           return shared.query(sql, params)
         fails = false
         return Promise.reject(new Error('no connection'))
@@ -702,7 +932,8 @@ describe('the move of a tenant', () => {
     })
     const onState = () => void events.push('told')
     await all.link(acme, TEAM_URL, { onState })
-    assert.deepEqual(events, ['saved', 'told', 'out of shared', 'saved'])
+    // The second save is in the transaction that takes the rows out.
+    assert.deepEqual(events, ['saved', 'told', 'saved', 'out of shared'])
     events.length = 0
     await all.unlink(acme.id, onState)
     assert.deepEqual(events, ['saved', 'told', 'out of team', 'saved'])

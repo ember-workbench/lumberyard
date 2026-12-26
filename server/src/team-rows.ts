@@ -36,9 +36,20 @@ const jsonOf = (value: unknown) =>
     ? JSON.stringify(value)
     : value
 
-/** True when Postgres refused a statement: then the transaction did nothing. */
+/** Does a work with a second try, for a work that can be done two times. */
+export const twice = <T>(work: () => Promise<T>): Promise<T> => work().catch(() => work())
+
+/** The lock of the tenant went away, and another move changed the link: this move stops. */
+export class OtherChange extends Error {
+  constructor() {
+    super('There was another change of the link of the team.')
+  }
+}
+
+/** True when the transaction did nothing: Postgres refused a statement, or the move stopped. */
 const isRefusal = (error: unknown) =>
-  error instanceof Error && 'severity' in error && error.severity === 'ERROR'
+  error instanceof OtherChange ||
+  (error instanceof Error && 'severity' in error && error.severity === 'ERROR')
 
 /** The tables that move, children first. */
 const CHILDREN_FIRST = [...TABLES].reverse()
@@ -52,14 +63,24 @@ async function lockTables(tx: Db, mode: 'exclusive' | 'row exclusive'): Promise<
   await tx.query(`lock table ${CHILDREN_FIRST.map(t => t.name).join(', ')} in ${mode} mode`)
 }
 
-/**
- * Moves the rows of a tenant from one database to another. Nothing moves when a side fails. With
- * `leave`, the source then takes no more rows of the tenant.
- */
-export async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Promise<number> {
+export interface MoveOptions {
+  /** The source then takes no more rows of the tenant. */
+  leave?: boolean
+  /** The first work in the transaction of the source: it is done only when the rows move. */
+  start?: (source: Db) => Promise<void>
+}
+
+/** Moves the rows of a tenant from one database to another. Nothing moves when a side fails. */
+export async function moveRows(
+  from: Db,
+  to: Db,
+  tenantId: string,
+  { leave = false, start }: MoveOptions = {},
+): Promise<number> {
   return from.transaction(async source => {
     // This side waits while the other one writes each row. A limit of the database must not end it.
     await source.query('set local idle_in_transaction_session_timeout = 0')
+    await start?.(source)
     // Waits for each write that is in progress, and stops the new ones until the end of the move.
     if (leave) await lockTables(source, 'exclusive')
     const taken = new Map<string, Record<string, unknown>[]>()
