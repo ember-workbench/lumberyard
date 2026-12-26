@@ -6,12 +6,13 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
-const words = html =>
-  html
+const words = markup =>
+  markup
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
-const page = words(readFileSync(join(root, 'docs/site/index.html'), 'utf8'))
+const html = readFileSync(join(root, 'docs/site/index.html'), 'utf8')
+const page = words(html)
 const source = readdirSync(join(root, 'app/app'), { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile() && /\.g?ts$/.test(entry.name))
   .map(entry => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
@@ -26,4 +27,22 @@ for (const label of ['Pages', 'Comments', 'Notes', 'Inbox', 'Open the published 
 test('the landing page names no part of the old layout', () => {
   assert.doesNotMatch(page, /top bar|the bell/i)
   assert.doesNotMatch(source, /kb\.viewer-v2/)
+})
+
+test('the share image has the title of the page in its text, and it is in the site', () => {
+  const [, title] = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)
+  const [, alt] = /property="og:image:alt"\s+content="([^"]*)"/.exec(html)
+  const [, file] = /property="og:image" content="[^"]*\/([^"/]+)"/.exec(html)
+  assert.ok(
+    alt.includes(
+      title
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ),
+    alt,
+  )
+  // The width and the height are in bytes 16 to 23 of a PNG.
+  const png = readFileSync(join(root, 'docs/site', file))
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630])
 })
