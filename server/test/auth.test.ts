@@ -121,11 +121,24 @@ describe('safeReturn', () => {
       '/\\evil.example',
       '/\t/evil.example',
       '/\n/evil.example',
-      '/%2e%2e//evil.example',
-      '/.//evil.example',
       'notes',
     ])
       assert.equal(safeReturn(bad), '/', String(bad))
+  })
+
+  it('gives a path that a browser reads as a path of this site, for each input', () => {
+    const site = 'https://kb.example'
+    const parts = ['/', '\\', '.', '..', '%2e', '%2f', '\t', '?', '#', ':', '@', 'other.example']
+    let inputs = ['']
+    for (let length = 1; length <= 5; length++) {
+      inputs = inputs.flatMap(input => parts.map(part => input + part))
+      if (length === 5) inputs = inputs.filter(input => input.startsWith('/'))
+      const bad = inputs.filter(input => {
+        const back = safeReturn(input)
+        return !back.startsWith('/') || new URL(back, site).origin !== site
+      })
+      assert.equal(bad.length, 0)
+    }
   })
 })
 

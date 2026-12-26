@@ -322,7 +322,7 @@ function userOf(gh: unknown): KbUser {
 
 /** A path on this site to go back to after the sign-in, or `/`. */
 export function safeReturn(value: string | undefined): string {
-  // A browser removes tabs and new lines from a URL, so `/\t/x.com` is `//x.com`: refuse them all.
+  // A browser does not read each character of a URL as it stands: refuse the ones that it changes.
   if (
     !value ||
     !value.startsWith('/') ||
@@ -332,7 +332,7 @@ export function safeReturn(value: string | undefined): string {
     return '/'
   const base = 'http://kb.invalid'
   const url = new URL(value, base)
-  // `/%2e%2e//x.com` is the path `//x.com` after the parse: a URL of another site.
+  // The parse can change the path, so the check is on its result too.
   if (url.origin !== base || url.pathname.startsWith('//')) return '/'
   return `${url.pathname}${url.search}${url.hash}`
 }
