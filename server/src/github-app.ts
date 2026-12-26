@@ -5,6 +5,7 @@ import { createPrivateKey, sign } from 'node:crypto'
 import type { KeyObject } from 'node:crypto'
 import type { Role } from './access.ts'
 import { GitHubError } from './github.ts'
+import { isObject } from './jsonapi.ts'
 import type { Tenant, TenantRepo } from './tenants.ts'
 
 export interface GitHubAppOptions {
@@ -40,9 +41,35 @@ export interface TokenScope {
 /** The largest file that `contents` gives. */
 export const MAX_CONTENTS_BYTES = 20 * 1024 * 1024
 
+/** The permissions of a person on a repo that make an editor, and those that only read. */
+const PUSH: readonly unknown[] = ['admin', 'maintain', 'write']
+const READ: readonly unknown[] = ['read', 'triage']
+
 const b64url = (data: string | Buffer) => Buffer.from(data).toString('base64url')
 const segment = (value: string) => encodeURIComponent(value)
 const repoPath = (repo: string) => repo.split('/').map(segment).join('/')
+
+/**
+ * True when GitHub refuses a call because of its rate limit. The status can be 403, as for a repo
+ * that the install cannot see. For such a repo the index goes, and for a limit it must stay. The
+ * secondary limit can come with no header for it: then only the message says it.
+ */
+async function isLimited(response: Response): Promise<boolean> {
+  const { status, headers } = response
+  if (status !== 403) return false
+  if (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')) return true
+  // A copy, so the caller can still read the answer.
+  return /rate limit/i.test(await response.clone().text())
+}
+
+/**
+ * False when an answer of GitHub is about another person. GitHub finds a person by the login, and
+ * a login that its person changed can go to someone else.
+ */
+function isAbout(answer: Record<string, unknown>, person: GitHubPerson): boolean {
+  const user = answer['user']
+  return !isObject(user) || typeof user['id'] !== 'number' || user['id'] === person.githubId
+}
 
 export class GitHubApp {
   readonly appId: string
@@ -79,15 +106,14 @@ export class GitHubApp {
     return `${head}.${body}.${b64url(signature)}`
   }
 
-  #request(
+  async #request(
     method: string,
     route: string,
     token: string,
-    accept = 'application/vnd.github+json',
-    redirect: RequestRedirect = 'follow',
-    body?: object,
+    options: { accept?: string; redirect?: RequestRedirect; body?: object | undefined } = {},
   ): Promise<Response> {
-    return this.#fetch(`${this.#api}${route}`, {
+    const { accept = 'application/vnd.github+json', redirect = 'follow', body } = options
+    const response = await this.#fetch(`${this.#api}${route}`, {
       method,
       redirect,
       headers: {
@@ -99,6 +125,9 @@ export class GitHubApp {
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
+    if (await isLimited(response))
+      throw new GitHubError(429, 'GitHub limits the calls. Try again later.')
+    return response
   }
 
   async #json(response: Response, what: string): Promise<Record<string, unknown>> {
@@ -122,9 +151,7 @@ export class GitHubApp {
       'POST',
       `/app/installations/${installationId}/access_tokens`,
       this.jwt(),
-      undefined,
-      undefined,
-      scope,
+      { body: scope },
     )
     const data = await this.#json(response, 'an install token')
     const token = data['token']
@@ -197,7 +224,7 @@ export class GitHubApp {
       'GET',
       `/repos/${repoPath(repo)}/commits/${segment(ref)}`,
       await this.installationToken(installationId),
-      'application/vnd.github.sha',
+      { accept: 'application/vnd.github.sha' },
     )
     if (response.status === 409) return null
     if (!response.ok)
@@ -219,7 +246,7 @@ export class GitHubApp {
       'GET',
       `/repos/${repoPath(repo)}/contents/${file}?ref=${segment(ref)}`,
       await this.installationToken(installationId),
-      'application/vnd.github.raw',
+      { accept: 'application/vnd.github.raw' },
     )
     if (response.status === 404) return null
     if (!response.ok)
@@ -242,15 +269,11 @@ export class GitHubApp {
       'GET',
       `/repos/${repoPath(repo)}/tarball/${segment(ref)}`,
       await this.installationToken(installationId),
-      'application/vnd.github+json',
-      'manual',
+      { redirect: 'manual' },
     )
     for (let hop = 0; hop < 3; hop++) {
-      const location = response.headers.get('location')
-      if (response.status < 300 || response.status >= 400 || !location) break
-      const next = new URL(location, this.#api)
-      if (next.protocol !== 'https:' && next.protocol !== 'http:')
-        throw new GitHubError(502, 'GitHub gave a bad tarball link.')
+      const next = this.#redirectOf(response)
+      if (!next) break
       await response.body?.cancel()
       response = await this.#fetch(next, {
         redirect: 'manual',
@@ -260,6 +283,16 @@ export class GitHubApp {
     if (!response.ok || !response.body)
       throw new GitHubError(response.status, `GitHub refused the tarball (${response.status}).`)
     return response.body
+  }
+
+  /** The next URL of a redirect, or null when the answer is not a redirect. */
+  #redirectOf(response: Response): URL | null {
+    const location = response.headers.get('location')
+    if (response.status < 300 || response.status >= 400 || !location) return null
+    const next = new URL(location, this.#api)
+    if (next.protocol !== 'https:' && next.protocol !== 'http:')
+      throw new GitHubError(502, 'GitHub gave a bad tarball link.')
+    return next
   }
 
   /** The ids of the installs of the app that a person can see, with the token of the sign-in. */
@@ -291,35 +324,38 @@ export class GitHubApp {
     if (tenant.installationId === null) return null
     if (tenant.accountType === 'User' && tenant.accountId === person.githubId) return 'owner'
     const token = await this.installationToken(tenant.installationId)
-    let member = false
-    if (tenant.accountType === 'Organization') {
-      const response = await this.#request(
-        'GET',
-        `/orgs/${segment(tenant.account)}/memberships/${segment(person.login)}`,
-        token,
-      )
-      if (response.status !== 404) {
-        const membership = await this.#json(response, 'the membership')
-        if (membership['state'] === 'active') {
-          if (membership['role'] === 'admin') return 'owner'
-          member = true
-        }
-      }
-    }
+    const inOrg =
+      tenant.accountType === 'Organization'
+        ? await this.#orgRole(tenant.account, person, token)
+        : null
+    if (inOrg === 'owner') return 'owner'
+    return (await this.#reposRole(repos, person, token)) ?? inOrg
+  }
+
+  async #orgRole(org: string, person: GitHubPerson, token: string): Promise<Role | null> {
+    const route = `/orgs/${segment(org)}/memberships/${segment(person.login)}`
+    const response = await this.#request('GET', route, token)
+    if (response.status === 404) return null
+    const membership = await this.#json(response, 'the membership')
+    if (!isAbout(membership, person) || membership['state'] !== 'active') return null
+    return membership['role'] === 'admin' ? 'owner' : 'member'
+  }
+
+  /** The role from the repos. It stops at the first repo with push. */
+  async #reposRole(repos: TenantRepo[], person: GitHubPerson, token: string): Promise<Role | null> {
+    let role: Role | null = null
     for (const repo of repos.slice(0, MAX_ROLE_REPOS)) {
-      const response = await this.#request(
-        'GET',
-        `/repos/${repoPath(repo.repo)}/collaborators/${segment(person.login)}/permission`,
-        token,
-      )
+      const route = `/repos/${repoPath(repo.repo)}/collaborators/${segment(person.login)}/permission`
+      const response = await this.#request('GET', route, token)
       if (response.status === 404) continue
-      const permission = (await this.#json(response, 'the permission'))['permission']
-      if (permission === 'admin' || permission === 'maintain' || permission === 'write')
-        return 'editor'
+      const answer = await this.#json(response, 'the permission')
+      if (!isAbout(answer, person)) return null
+      const permission = answer['permission']
+      if (PUSH.includes(permission)) return 'editor'
       // Each person can read a public repo, so only a private repo makes a member.
-      if ((permission === 'read' || permission === 'triage') && repo.private) member = true
+      if (READ.includes(permission) && repo.private) role = 'member'
     }
-    return member ? 'member' : null
+    return role
   }
 }
 

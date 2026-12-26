@@ -189,20 +189,8 @@ export class TenantStore {
    * the configured tenant (the same slug) goes to that tenant: it keeps its id and its data.
    */
   async upsertInstalled(install: Install): Promise<Tenant> {
-    const attached = await this.#db.query<TenantRow>(
-      `update tenants set account = $2, account_id = $3, account_type = $4, installation_id = $5,
-         state = 'active', uninstalled_at = null, updated_at = now()
-       where slug = $1 and kind = 'configured' and (account_id is null or account_id = $3)
-       returning ${COLUMNS}`,
-      [
-        slugOf(install.account),
-        install.account,
-        install.accountId,
-        install.accountType,
-        install.installationId,
-      ],
-    )
-    if (attached.rows[0]) return tenantOf(attached.rows[0])
+    const attached = await this.#attachInstall(install)
+    if (attached) return attached
     const { rows } = await this.#db.query<TenantRow>(
       `insert into tenants (id, slug, account, account_id, account_type, kind, installation_id, state)
        values ($1, $2, $3, $4, $5, 'installed', $6, 'active')
@@ -222,6 +210,24 @@ export class TenantStore {
     const row = rows[0]
     if (!row) throw new Error('The tenant was not saved.')
     return tenantOf(row)
+  }
+
+  /** Gives the install to the configured tenant, when it is on its account. Else null. */
+  async #attachInstall(install: Install): Promise<Tenant | null> {
+    const { rows } = await this.#db.query<TenantRow>(
+      `update tenants set account = $2, account_id = $3, account_type = $4, installation_id = $5,
+         state = 'active', uninstalled_at = null, updated_at = now()
+       where slug = $1 and kind = 'configured' and (account_id is null or account_id = $3)
+       returning ${COLUMNS}`,
+      [
+        slugOf(install.account),
+        install.account,
+        install.accountId,
+        install.accountType,
+        install.installationId,
+      ],
+    )
+    return rows[0] ? tenantOf(rows[0]) : null
   }
 
   /** Takes the install away from the configured tenant. It stays active, with KB_INDEX. */

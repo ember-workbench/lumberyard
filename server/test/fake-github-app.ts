@@ -96,6 +96,8 @@ export class FakeAppGitHub {
   tokens = 0
   /** The token of a sign-in to the ids of the installs that the person can see. */
   readonly installs = new Map<string, number[]>()
+  /** The GitHub id of the person who has a login now. With it, an answer names the person. */
+  readonly logins = new Map<string, number>()
   /** `<org>/<login>` to a membership. */
   readonly orgs = new Map<string, { role: 'admin' | 'member'; state: 'active' | 'pending' }>()
   /** `<org>/<team slug>/<login>` to the state of a team membership. */
@@ -142,6 +144,11 @@ export class FakeAppGitHub {
     commits.push({ sha, files: next })
     this.repos.set(repo, commits)
     return sha
+  }
+
+  #person(login: string | undefined): { user?: { login: string; id: number } } {
+    const id = this.logins.get(login ?? '')
+    return login && id !== undefined ? { user: { login, id } } : {}
   }
 
   /** The commit of a ref: `HEAD` or a SHA. */
@@ -211,7 +218,7 @@ export class FakeAppGitHub {
     m = /^\/orgs\/([^/]+)\/memberships\/([^/]+)$/.exec(path)
     if (m) {
       const found = this.orgs.get(`${m[1]}/${m[2]}`)
-      return found ? json(found) : json({ message: 'Not Found' }, 404)
+      return found ? json({ ...found, ...this.#person(m[2]) }) : json({ message: 'Not Found' }, 404)
     }
     m = /^\/orgs\/([^/]+)\/teams\/([^/]+)\/memberships\/([^/]+)$/.exec(path)
     if (m) {
@@ -220,7 +227,10 @@ export class FakeAppGitHub {
     }
     m = /^\/repos\/([^/]+\/[^/]+)\/collaborators\/([^/]+)\/permission$/.exec(path)
     if (m)
-      return json({ permission: this.permissions.get(`${m[1]}/${m[2]}`) ?? this.defaultPermission })
+      return json({
+        permission: this.permissions.get(`${m[1]}/${m[2]}`) ?? this.defaultPermission,
+        ...this.#person(m[2]),
+      })
     m = /^\/repos\/([^/]+\/[^/]+)\/commits\/([^/]+)$/.exec(path)
     if (m?.[1] && m[2]) {
       if (headers.get('accept') !== 'application/vnd.github.sha')

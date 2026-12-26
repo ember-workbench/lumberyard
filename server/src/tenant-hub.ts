@@ -23,6 +23,7 @@ import { Publisher } from './publish.ts'
 import { Reanchor } from './reanchor.ts'
 import { Repos } from './repos.ts'
 import { SqlDocPersistence } from './stores.ts'
+import { LinkError } from './team-databases.ts'
 import type { TeamDatabases } from './team-databases.ts'
 import { SLUG, TenantStore } from './tenants.ts'
 import type { Tenant } from './tenants.ts'
@@ -37,6 +38,8 @@ export interface TenantContext {
   tenant: Tenant
   /** The database of the tenant only. */
   db: Db
+  /** False when the server cannot open the link to the database: each query then gives the reason. */
+  opens: boolean
   repos: Repos
   index: IndexSource
   docs: SqlDocPersistence
@@ -88,7 +91,7 @@ export interface TenantHubOptions {
 export class TenantHub {
   readonly store: TenantStore
   readonly #o: TenantHubOptions
-  readonly #contexts = new Map<string, Promise<TenantContext>>()
+  readonly #contexts = new Map<string, Promise<TenantContext | null>>()
   #dovetail: DovetailServer<KbUser> | null = null
 
   constructor(options: TenantHubOptions) {
@@ -108,15 +111,22 @@ export class TenantHub {
   /** The context of a tenant by slug, or null when there is no active tenant with that slug. */
   async get(slug: string): Promise<TenantContext | null> {
     if (!SLUG.test(slug)) return null
-    let found = this.#contexts.get(slug)
-    if (!found) {
-      const tenant = await this.store.bySlug(slug)
-      if (!tenant || tenant.state !== 'active') return null
-      found = this.#make(tenant)
-      this.#contexts.set(slug, found)
-      found.catch(() => this.#contexts.delete(slug))
+    const known = this.#contexts.get(slug)
+    if (known) return known
+    // In the map before the read of the row: a `forget` during the read then removes it.
+    const made = this.#load(slug)
+    this.#contexts.set(slug, made)
+    const drop = () => {
+      if (this.#contexts.get(slug) === made) this.#contexts.delete(slug)
     }
-    return found
+    // A context with no database is for one request: the owner can link the database again.
+    made.then(context => (context?.opens ? undefined : drop()), drop)
+    return made
+  }
+
+  async #load(slug: string): Promise<TenantContext | null> {
+    const tenant = await this.store.bySlug(slug)
+    return tenant?.state === 'active' ? this.#make(tenant) : null
   }
 
   /** The context of the configured tenant. */
@@ -129,7 +139,7 @@ export class TenantHub {
   /** The contexts that the process has made. */
   async loaded(): Promise<TenantContext[]> {
     const settled = await Promise.allSettled(this.#contexts.values())
-    return settled.flatMap(s => (s.status === 'fulfilled' ? [s.value] : []))
+    return settled.flatMap(s => (s.status === 'fulfilled' && s.value ? [s.value] : []))
   }
 
   /** Forgets the context of a tenant, so the next request reads its row and makes it again. */
@@ -140,21 +150,10 @@ export class TenantHub {
   async #make(tenant: Tenant): Promise<TenantContext> {
     const { onError } = this.#o
     const configured = tenant.id === CONFIGURED_TENANT ? this.#o.configured : null
-    const route = (await this.#o.databases?.route(tenant.id)) ?? { db: this.#o.db, readOnly: false }
+    const { opens, ...route } = await this.#databaseOf(tenant)
     const db = tenantDb(route.db, tenant.id, { readOnly: route.readOnly })
     const repos = new Repos(db, tenantDb(this.#o.db, tenant.id))
-    let index: IndexSource
-    if (configured) {
-      index = configured.index
-    } else if (this.#o.indexFor) {
-      index = await this.#o.indexFor(tenant)
-    } else {
-      index = new IndexSource({
-        location: `memory:${tenant.slug}`,
-        memory: emptyIndex(tenant.account),
-      })
-      await index.load()
-    }
+    const index = await this.#indexOf(tenant)
     const people: () => People = configured ? configured.people : () => new Map()
     const feed = this.#feed(tenant)
     const docs = new SqlDocPersistence(db, {
@@ -162,29 +161,61 @@ export class TenantHub {
     })
     const reanchor = new Reanchor({ repos, index, feed, onError })
     const writes = new Writes({ repos, index, feed, reanchor, people, onError })
-    const github = configured ? configured.github : ((await this.#o.githubFor?.(tenant)) ?? null)
-    const publisher = new Publisher({
-      repos,
-      docs,
-      index,
-      feed,
-      github,
-      workbenchRepo: configured?.workbenchRepo ?? '',
-      workbenchDir: configured?.workbenchDir ?? '',
-      onError,
-    })
-    const store = this.store
-    const roleOf =
-      this.#o.roleOf ??
-      (async (t: Tenant, u: KbUser) => (await store.membership(t.id, u.id))?.role ?? null)
-    const grant = async (user: KbUser | null): Promise<Grant> => {
-      if (configured) return configured.access.grant(user)
-      const role = user ? await roleOf(tenant, user) : null
-      const repoList = await store.repos(tenant.id)
-      const publicRead = tenant.publicRead && repoList.length > 0 && repoList.every(r => !r.private)
-      return { role, publicRead, publicComments: false }
+    const target = configured ?? (await this.#publishTarget(tenant))
+    const { github, workbenchRepo, workbenchDir } = target
+    const stores = { repos, docs, index, feed }
+    const publisher = new Publisher({ ...stores, github, workbenchRepo, workbenchDir, onError })
+    const grant = (user: KbUser | null) => this.#grant(tenant, user)
+    const parts = { repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+    return { tenant, db, opens, ...parts }
+  }
+
+  /**
+   * The database of a tenant. When the server cannot open its link (KB_DATABASE_KEY changed), each
+   * query gives the reason. The routes of the storage do not need this database, so the owner can
+   * still link it again.
+   */
+  async #databaseOf(tenant: Tenant): Promise<{ db: Db; readOnly: boolean; opens: boolean }> {
+    try {
+      const route = await this.#o.databases?.route(tenant.id)
+      return { db: this.#o.db, readOnly: false, ...route, opens: true }
+    } catch (error) {
+      if (!(error instanceof LinkError)) throw error
+      const refuse = () => Promise.reject(error)
+      const db = { query: refuse, transaction: refuse, close: async () => {} }
+      return { db, readOnly: false, opens: false }
     }
-    return { tenant, db, repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+  }
+
+  /** Where the notes of an installed tenant go: its own repos, and no Workbench repo. */
+  async #publishTarget(
+    tenant: Tenant,
+  ): Promise<Pick<ConfiguredTenant, 'github' | 'workbenchRepo' | 'workbenchDir'>> {
+    const github = (await this.#o.githubFor?.(tenant)) ?? null
+    return { github, workbenchRepo: '', workbenchDir: '' }
+  }
+
+  async #indexOf(tenant: Tenant): Promise<IndexSource> {
+    if (tenant.id === CONFIGURED_TENANT) return this.#o.configured.index
+    if (this.#o.indexFor) return this.#o.indexFor(tenant)
+    const memory = emptyIndex(tenant.account)
+    const index = new IndexSource({ location: `memory:${tenant.slug}`, memory })
+    await index.load()
+    return index
+  }
+
+  /** The grant of a user (or nobody) in a tenant. */
+  async #grant(tenant: Tenant, user: KbUser | null): Promise<Grant> {
+    if (tenant.id === CONFIGURED_TENANT) return this.#o.configured.access.grant(user)
+    const role = user ? await this.#roleOf(tenant, user) : null
+    const repos = await this.store.repos(tenant.id)
+    const publicRead = tenant.publicRead && repos.length > 0 && repos.every(r => !r.private)
+    return { role, publicRead, publicComments: false }
+  }
+
+  async #roleOf(tenant: Tenant, user: KbUser): Promise<Role | null> {
+    if (this.#o.roleOf) return this.#o.roleOf(tenant, user)
+    return (await this.store.membership(tenant.id, user.id))?.role ?? null
   }
 
   /** The feed of a tenant: its rooms have its prefix, and its notifications name it. */

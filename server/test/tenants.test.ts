@@ -367,6 +367,32 @@ describe('the rooms of a tenant', () => {
   const write = (user: KbUser, room: string, op: Parameters<World['write']>[2]) =>
     hub.handleWrite({ user, session: 's-1', id: randomUUID(), room, op })
 
+  it('gives an installed tenant an empty index and the roles of the table, with no options', async () => {
+    const configured = {
+      slug: 'ember-workbench',
+      access: new Access({ roles: null, publicComments: false }),
+      index: w.index,
+      people: () => w.people,
+      github: null,
+      workbenchRepo: '',
+      workbenchDir: '',
+    }
+    const bare = new TenantHub({ db, store, configured, onError: () => {} })
+    const context = await bare.get('acme-labs')
+    assert.ok(context)
+    assert.deepEqual(context.index.index.pages, [])
+    assert.equal(context.index.index.name, 'Acme-Labs')
+    assert.equal(context.people().size, 0)
+    await store.setMembership(acme.id, CY.id, 'member')
+    assert.equal((await context.grant(CY)).role, 'member')
+    assert.equal((await context.grant(ANA)).role, null)
+    assert.equal((await context.grant(null)).role, null)
+    await assert.rejects(context.feed.notify(CY.id, { verb: 'x' } as NotifyPayload), /not ready/)
+    const missing = { ...configured, slug: 'gone' }
+    const other = new TenantHub({ db, store, configured: missing, onError: () => {} })
+    await assert.rejects(other.configured(), /The configured tenant is missing/)
+  })
+
   it('splits a room into the slug of its tenant and the room of the tenant', () => {
     assert.deepEqual(splitRoom(`acme-labs/page:${PRD}`), {
       slug: 'acme-labs',
@@ -382,6 +408,33 @@ describe('the rooms of a tenant', () => {
       'acme/',
     ])
       assert.equal(splitRoom(room), null, room)
+  })
+
+  it('forgets a tenant also while another request makes its context', async () => {
+    const read = store.bySlug.bind(store)
+    store.bySlug = async slug => {
+      const found = await read(slug)
+      await store.setState(acme.id, 'suspended')
+      hub.forget(slug)
+      return found
+    }
+    await hub.get('acme-labs')
+    store.bySlug = read
+    assert.equal(await hub.get('acme-labs'), null)
+  })
+
+  it('makes one context for two requests at the same time', async () => {
+    const [one, two] = await Promise.all([hub.get('acme-labs'), hub.get('acme-labs')])
+    assert.ok(one)
+    assert.equal(one, two)
+    assert.equal(await hub.get('nobody'), null)
+    await store.upsertInstalled({
+      ...ACME,
+      installationId: 509,
+      accountId: 9009,
+      account: 'Nobody',
+    })
+    assert.ok(await hub.get('nobody'), 'a tenant that was not there is found later')
   })
 
   it('lets each role join and write the rooms of its tenant only', async () => {

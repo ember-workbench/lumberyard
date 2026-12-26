@@ -102,6 +102,21 @@ describe('the signature of a delivery', () => {
     )
   })
 
+  it('refuses a body that is larger than a delivery of GitHub, before it reads the end', async () => {
+    let read = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        read++
+        if (read > 40) controller.close()
+        else controller.enqueue(new Uint8Array(1024 * 1024))
+      },
+    })
+    const init = { method: 'POST', body, duplex: 'half' }
+    const response = await kb.app.request(`${ORIGIN}/api/github/webhook`, init)
+    assert.equal(response.status, 413)
+    assert.ok(read < 30, `${read} MB`)
+  })
+
   it('answers 503 when the server has no webhook secret', async () => {
     ;({ kb } = await testKb(db, { GITHUB_APP_WEBHOOK_SECRET: '' }))
     assert.equal((await deliver('ping', { zen: 'x' })).code, 503)
@@ -217,6 +232,88 @@ describe('the installs', () => {
     assert.equal((await deliver('installation', created(), { id })).status, 'installed')
   })
 
+  it('answers 422 for a payload with a wrong field', async () => {
+    const withAccount = (account: unknown) => created([WIDGETS], { id: 501, account })
+    const withRepos = (repositories: unknown) => ({ ...created(), repositories })
+    const payloads: [string, unknown, string][] = [
+      ['installation', withAccount(null), 'The installation has no account.'],
+      ['installation', withAccount({ ...ACCOUNT, id: 'x' }), 'The account has no id or login.'],
+      [
+        'installation',
+        withAccount({ ...ACCOUNT, login: 'a b' }),
+        'The account has no id or login.',
+      ],
+      [
+        'installation',
+        withAccount({ ...ACCOUNT, type: 'Bot' }),
+        'The account is not an organization or a user.',
+      ],
+      ['installation', withRepos({}), 'The repositories are not a list.'],
+      ['installation', withRepos([1]), 'A repository is not an object.'],
+      ['installation', withRepos([{ id: 1 }]), 'A repository has no id or full_name.'],
+      ['push', { ref: 'refs/heads/main' }, 'The payload has no installation.'],
+    ]
+    for (const [event, payload, detail] of payloads) {
+      const answer = await deliver(event, payload)
+      assert.deepEqual([answer.code, answer.errors?.[0]?.detail], [422, detail])
+    }
+    const bare = await deliver('installation', { ...created(), repositories: null, sender: null })
+    assert.equal(bare.status, 'installed')
+    const push = await deliver('push', { installation: { id: 501 } })
+    assert.equal(push.errors?.[0]?.detail, 'The payload has no repository.')
+    assert.equal(await kb.tenants.store.membership('gh-9001', DANA.id), null, 'no sender')
+  })
+
+  it('answers 400 for a delivery with no event or no JSON object', async () => {
+    const post = (event: string, id: string, body: string) =>
+      kb.app.request(`${ORIGIN}/api/github/webhook`, {
+        method: 'POST',
+        headers: {
+          'x-github-event': event,
+          'x-github-delivery': id,
+          'x-hub-signature-256': signatureOf(WEBHOOK_SECRET, body),
+        },
+        body,
+      })
+    assert.equal((await post('', 'd-1', '{}')).status, 400)
+    assert.equal((await post('ping', '', '{}')).status, 400)
+    assert.equal((await post('ping', 'd-1', '{')).status, 400)
+    assert.equal((await post('ping', 'd-1', '[]')).status, 400)
+    assert.equal((await post('ping', 'd-1', '{}')).status, 200, 'the server did not keep d-1')
+  })
+
+  it('answers 500 when the database fails, and a resend of the delivery runs', async () => {
+    const { store } = kb.tenants
+    const { setRepos } = store
+    store.setRepos = () => Promise.reject(new Error('no database'))
+    const id = randomUUID()
+    assert.equal((await deliver('installation', created(), { id })).code, 500)
+    store.setRepos = setRepos
+    assert.equal((await deliver('installation', created(), { id })).status, 'installed')
+  })
+
+  it('ignores the actions and the installs that change nothing', async () => {
+    const repository = { ...WIDGETS, default_branch: 'main' }
+    const other = { installation: { id: 999 }, repository, ref: 'refs/heads/main' }
+    await deliver('installation', created())
+    const deliveries: [string, object][] = [
+      ['installation', { action: 'new_permissions_accepted', installation: INSTALLATION }],
+      ['installation_target', { action: 'other', installation: INSTALLATION }],
+      ['installation_target', { action: 'renamed', ...other, account: ACCOUNT }],
+      ['repository', { action: 'privatized', ...other }],
+      ['repository', { action: 'archived', ...other, installation: { id: 501 } }],
+      ['push', other],
+      ['push', { ...other, installation: { id: 501 }, ref: 'refs/heads/next' }],
+      ['push', { ...other, installation: { id: 501 }, repository: { ...repository, id: 99 } }],
+    ]
+    for (const [event, payload] of deliveries)
+      assert.equal((await deliver(event, payload)).status, 'ignored', JSON.stringify(payload))
+    assert.equal((await kb.tenants.store.repos('gh-9001'))[0]?.private, false)
+    await deliver('installation', { action: 'deleted', installation: INSTALLATION })
+    const late = await deliver('installation', { action: 'suspend', installation: INSTALLATION })
+    assert.equal(late.status, 'ignored', 'an uninstalled tenant stays uninstalled')
+  })
+
   it('answers pong to a ping, and ignores the other events', async () => {
     assert.equal((await deliver('ping', { zen: 'Keep it logically awesome.' })).status, 'pong')
     assert.equal((await deliver('star', { action: 'created' })).status, 'ignored')
@@ -286,6 +383,17 @@ describe('the repos of an install', () => {
     )
   })
 
+  it('removes a repo that is deleted on GitHub', async () => {
+    await deliver('installation', created([WIDGETS, GEARS]))
+    const gone = { action: 'deleted', installation: { id: 501 }, repository: GEARS }
+    assert.equal((await deliver('repository', gone)).status, 'repo')
+    const left = await kb.tenants.store.repos('gh-9001')
+    assert.deepEqual(
+      left.map(r => r.repoId),
+      [WIDGETS.id],
+    )
+  })
+
   it('makes the tenant when the repos come before the install', async () => {
     const result = await deliver('installation_repositories', {
       action: 'added',
@@ -313,6 +421,17 @@ describe('the account of an install', () => {
     assert.equal((await kb.tenants.store.bySlug('acme-works'))?.id, 'gh-9001')
     assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 404)
     assert.equal(await statusOf('/api/orgs/acme-works/index', DANA), 200)
+  })
+
+  it('keeps a renamed account suspended', async () => {
+    await deliver('installation', created())
+    await deliver('installation', { action: 'suspend', installation: INSTALLATION })
+    await deliver('installation_target', {
+      action: 'renamed',
+      account: { ...ACCOUNT, login: 'Acme-Works' },
+      installation: { id: 501 },
+    })
+    assert.equal((await kb.tenants.store.bySlug('acme-works'))?.state, 'suspended')
   })
 
   it('gives a login that is a path of the server the slug <login>-team', async () => {

@@ -34,7 +34,7 @@ export interface Config {
   databaseUrl: string | null
   /**
    * `KB_DATABASE_LISTEN_URL`, else `DATABASE_URL_UNPOOLED` (Neon on Vercel): a direct connection
-   * for the LISTEN of the bus. Null: `DATABASE_URL`.
+   * for the LISTEN of the bus and for the lock of a move. Null: `DATABASE_URL`.
    */
   databaseListenUrl: string | null
   /** `KB_BUS=1`: the instances share the changes of the rooms and of the index (ADR-0007). */

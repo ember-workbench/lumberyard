@@ -6,7 +6,7 @@ import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { checkApiToken } from './api-tokens.ts'
 import type { ApiToken } from './api-tokens.ts'
-import { apiError, userResource, JSON_API } from './jsonapi.ts'
+import { apiError, isObject, userResource, JSON_API } from './jsonapi.ts'
 import type { Repos } from './repos.ts'
 import type { KbUser } from './types.ts'
 
@@ -46,21 +46,29 @@ export class Signer {
     signed: string | undefined,
     now = Date.now(),
   ): Record<string, unknown> | null {
+    const body = this.#signedBody(purpose, signed)
+    const record = body === null ? null : recordOf(body)
+    return typeof record?.['e'] === 'number' && record['e'] > now ? record : null
+  }
+
+  /** The body of a signed value, or null when the signature is wrong. */
+  #signedBody(purpose: string, signed: string | undefined): string | null {
     if (!signed) return null
     const [body, mac, extra] = signed.split('.')
     if (!body || !mac || extra !== undefined) return null
     const given = Buffer.from(mac, 'base64url')
     const expected = this.#mac(purpose, body)
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
-    try {
-      const value: unknown = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
-      if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-      const record = value as Record<string, unknown>
-      if (typeof record['e'] !== 'number' || record['e'] <= now) return null
-      return record
-    } catch {
-      return null
-    }
+    return given.length === expected.length && timingSafeEqual(given, expected) ? body : null
+  }
+}
+
+/** The JSON object of a base64url text, or null when it is not one. */
+function recordOf(body: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+    return isObject(value) ? value : null
+  } catch {
+    return null
   }
 }
 
@@ -153,24 +161,22 @@ export class Auth {
     return this.#o.publicUrl ? new URL(this.#o.publicUrl).origin : new URL(c.req.url).origin
   }
 
+  #isSameOrigin(c: Context): boolean {
+    const origin = c.req.header('origin')
+    if (origin === undefined) {
+      // A browser sends Origin with each POST. A client with neither header is not a browser.
+      const site = c.req.header('sec-fetch-site')
+      return site === undefined || site === 'same-origin' || site === 'none'
+    }
+    if (this.#o.publicUrl) return origin === this.#origin(c)
+    return URL.canParse(origin) && new URL(origin).host === c.req.header('host')
+  }
+
   /** Refuses a POST, PUT, PATCH or DELETE from another origin (a CSRF check). */
   sameOrigin(): MiddlewareHandler {
     return async (c, next) => {
       if (['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) return next()
-      const origin = c.req.header('origin')
-      const site = c.req.header('sec-fetch-site')
-      let ok: boolean
-      if (origin !== undefined) {
-        ok = this.#o.publicUrl
-          ? origin === this.#origin(c)
-          : origin !== 'null' &&
-            URL.canParse(origin) &&
-            new URL(origin).host === c.req.header('host')
-      } else {
-        // A browser sends Origin with each POST. A client with neither header is not a browser.
-        ok = site === undefined || site === 'same-origin' || site === 'none'
-      }
-      if (!ok)
+      if (!this.#isSameOrigin(c))
         return c.json(
           { errors: [apiError(403, 'Forbidden', 'The request is not from this origin.')] },
           403,
@@ -182,93 +188,111 @@ export class Auth {
   /** `/auth/*`: GitHub sign-in, sign-out and the dev sign-in. */
   routes(): Hono {
     const app = new Hono()
-
-    app.get('/github', c => {
-      const { clientId } = this.#o.github
-      if (!clientId) return c.json({ errors: [apiError(503, 'GitHub sign-in is not set up')] }, 503)
-      const state = b64(randomBytes(24))
-      const back = safeReturn(c.req.query('return'))
-      setCookie(
-        c,
-        OAUTH_COOKIE,
-        this.#o.signer.sign('oauth', { s: state, r: back, e: this.#now() + OAUTH_MS }),
-        {
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: this.#secure(c),
-          path: '/auth',
-          maxAge: OAUTH_MS / 1000,
-        },
-      )
-      const url = new URL('https://github.com/login/oauth/authorize')
-      url.searchParams.set('client_id', clientId)
-      url.searchParams.set('redirect_uri', `${this.#origin(c)}/auth/github/callback`)
-      url.searchParams.set('state', state)
-      url.searchParams.set('allow_signup', 'false')
-      return c.redirect(url.href, 302)
-    })
-
-    app.get('/github/callback', async c => {
-      const saved = this.#o.signer.verify('oauth', getCookie(c, OAUTH_COOKIE), this.#now())
-      deleteCookie(c, OAUTH_COOKIE, { path: '/auth' })
-      const state = c.req.query('state') ?? ''
-      const expected = typeof saved?.['s'] === 'string' ? saved['s'] : ''
-      const back = typeof saved?.['r'] === 'string' ? saved['r'] : '/'
-      if (!expected || !sameText(state, expected)) return c.redirect('/?signin=failed', 302)
-      const code = c.req.query('code')
-      if (!code) return c.redirect('/?signin=failed', 302)
-      try {
-        const { user: given, token } = await this.#githubUser(code, this.#origin(c))
-        const user = await this.#o.repos.upsertUser(given)
-        try {
-          await this.#o.onSignIn?.(user, token)
-        } catch (error) {
-          this.#o.onError?.(error)
-        }
-        this.#signIn(c, user)
-        return c.redirect(back, 302)
-      } catch {
-        return c.redirect('/?signin=failed', 302)
-      }
-    })
-
+    app.get('/github', c => this.#toGitHub(c))
+    app.get('/github/callback', c => this.#fromGitHub(c))
     app.post('/logout', c => {
       deleteCookie(c, SESSION_COOKIE, { path: '/' })
       return c.body(null, 204)
     })
-
-    app.post('/dev', async c => {
-      if (!this.#o.devLogin) return c.json({ errors: [apiError(404, 'Not found')] }, 404)
-      const body: unknown = await c.req.json().catch(() => null)
-      const login =
-        typeof body === 'object' && body !== null && 'login' in body ? body.login : undefined
-      if (typeof login !== 'string' || !LOGIN.test(login)) {
-        return c.json(
-          { errors: [apiError(422, 'Invalid login', 'Give a GitHub login.', '/login')] },
-          422,
-        )
-      }
-      // A dev user has no GitHub id, so its id names the dev sign-in.
-      const user = await this.#o.repos.upsertUser({
-        id: `gh:dev-${login.toLowerCase()}`,
-        login,
-        name: login,
-        avatarUrl: '',
-      })
-      this.#signIn(c, user)
-      return c.json({ data: userResource(user), meta: await this.#o.meta(user) }, 200, {
-        'content-type': JSON_API,
-      })
-    })
-
+    app.post('/dev', c => this.#devSignIn(c))
     return app
+  }
+
+  /** Sends the browser to the sign-in of GitHub, with a state that only this browser has. */
+  #toGitHub(c: Context): Response {
+    const { clientId } = this.#o.github
+    if (!clientId) return c.json({ errors: [apiError(503, 'GitHub sign-in is not set up')] }, 503)
+    const state = b64(randomBytes(24))
+    const back = safeReturn(c.req.query('return'))
+    setCookie(
+      c,
+      OAUTH_COOKIE,
+      this.#o.signer.sign('oauth', { s: state, r: back, e: this.#now() + OAUTH_MS }),
+      {
+        httpOnly: true,
+        sameSite: 'Lax',
+        secure: this.#secure(c),
+        path: '/auth',
+        maxAge: OAUTH_MS / 1000,
+      },
+    )
+    const url = new URL('https://github.com/login/oauth/authorize')
+    url.searchParams.set('client_id', clientId)
+    url.searchParams.set('redirect_uri', `${this.#origin(c)}/auth/github/callback`)
+    url.searchParams.set('state', state)
+    url.searchParams.set('allow_signup', 'false')
+    return c.redirect(url.href, 302)
+  }
+
+  /** The callback of GitHub: the state must be the state of the cookie of this browser. */
+  async #fromGitHub(c: Context): Promise<Response> {
+    const saved = this.#o.signer.verify('oauth', getCookie(c, OAUTH_COOKIE), this.#now())
+    deleteCookie(c, OAUTH_COOKIE, { path: '/auth' })
+    const expected = textOf(saved?.['s'])
+    const code = c.req.query('code')
+    if (!expected || !sameText(c.req.query('state') ?? '', expected) || !code)
+      return c.redirect('/?signin=failed', 302)
+    try {
+      this.#signIn(c, await this.#userOfCode(code, this.#origin(c)))
+      return c.redirect(textOf(saved?.['r']) ?? '/', 302)
+    } catch {
+      return c.redirect('/?signin=failed', 302)
+    }
+  }
+
+  /** The saved user of an OAuth code. `onSignIn` can fail: the sign-in goes on. */
+  async #userOfCode(code: string, origin: string): Promise<KbUser> {
+    const { user: given, token } = await this.#githubUser(code, origin)
+    const user = await this.#o.repos.upsertUser(given)
+    try {
+      await this.#o.onSignIn?.(user, token)
+    } catch (error) {
+      this.#o.onError?.(error)
+    }
+    return user
+  }
+
+  async #devSignIn(c: Context): Promise<Response> {
+    if (!this.#o.devLogin) return c.json({ errors: [apiError(404, 'Not found')] }, 404)
+    const body: unknown = await c.req.json().catch(() => null)
+    const login = isObject(body) ? body['login'] : undefined
+    if (typeof login !== 'string' || !LOGIN.test(login)) {
+      return c.json(
+        { errors: [apiError(422, 'Invalid login', 'Give a GitHub login.', '/login')] },
+        422,
+      )
+    }
+    // A dev user has no GitHub id, so its id names the dev sign-in.
+    const user = await this.#o.repos.upsertUser({
+      id: `gh:dev-${login.toLowerCase()}`,
+      login,
+      name: login,
+      avatarUrl: '',
+    })
+    this.#signIn(c, user)
+    return c.json({ data: userResource(user), meta: await this.#o.meta(user) }, 200, {
+      'content-type': JSON_API,
+    })
   }
 
   /** Changes an OAuth code into the GitHub user. */
   async #githubUser(code: string, origin: string): Promise<{ user: KbUser; token: string }> {
+    const token = await this.#accessToken(code, origin)
+    const response = await this.#fetch('https://api.github.com/user', {
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${token}`,
+        'user-agent': 'ember-workbench-kb',
+      },
+    })
+    if (!response.ok) throw new Error('GitHub did not give the user.')
+    return { token, user: userOf(await response.json()) }
+  }
+
+  async #accessToken(code: string, origin: string): Promise<string> {
     const { clientId, clientSecret } = this.#o.github
     if (!clientId || !clientSecret) throw new Error('GitHub sign-in is not set up.')
-    const tokenResponse = await this.#fetch('https://github.com/login/oauth/access_token', {
+    const response = await this.#fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -278,45 +302,27 @@ export class Auth {
         redirect_uri: `${origin}/auth/github/callback`,
       }),
     })
-    const tokenBody: unknown = await tokenResponse.json().catch(() => null)
-    const accessToken =
-      typeof tokenBody === 'object' && tokenBody !== null && 'access_token' in tokenBody
-        ? tokenBody.access_token
-        : null
-    if (!tokenResponse.ok || typeof accessToken !== 'string')
-      throw new Error('GitHub refused the code.')
-    const userResponse = await this.#fetch('https://api.github.com/user', {
-      headers: {
-        accept: 'application/vnd.github+json',
-        authorization: `Bearer ${accessToken}`,
-        'user-agent': 'ember-workbench-kb',
-      },
-    })
-    if (!userResponse.ok) throw new Error('GitHub did not give the user.')
-    const gh: unknown = await userResponse.json()
-    if (typeof gh !== 'object' || gh === null) throw new Error('GitHub gave no user.')
-    const field = (name: string) => (name in gh ? (gh as Record<string, unknown>)[name] : undefined)
-    const id = field('id')
-    const login = field('login')
-    if (typeof id !== 'number' || typeof login !== 'string')
-      throw new Error('GitHub gave no id or login.')
-    const name = field('name')
-    const avatar = field('avatar_url')
-    return {
-      token: accessToken,
-      user: {
-        id: `gh:${id}`,
-        login,
-        name: typeof name === 'string' && name ? name : login,
-        avatarUrl: typeof avatar === 'string' ? avatar : '',
-      },
-    }
+    const body: unknown = await response.json().catch(() => null)
+    const token = isObject(body) ? body['access_token'] : null
+    if (!response.ok || typeof token !== 'string') throw new Error('GitHub refused the code.')
+    return token
   }
+}
+
+const textOf = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
+/** The user of the answer of GitHub (`GET /user`). A person with no name gets the login. */
+function userOf(gh: unknown): KbUser {
+  if (!isObject(gh)) throw new Error('GitHub gave no user.')
+  const { id, login, name, avatar_url: avatar } = gh
+  if (typeof id !== 'number' || typeof login !== 'string')
+    throw new Error('GitHub gave no id or login.')
+  return { id: `gh:${id}`, login, name: textOf(name) || login, avatarUrl: textOf(avatar) ?? '' }
 }
 
 /** A path on this site to go back to after the sign-in, or `/`. */
 export function safeReturn(value: string | undefined): string {
-  // A browser removes tabs and new lines from a URL, so `/\t/x.com` is `//x.com`: refuse them all.
+  // A browser does not read each character of a URL as it stands: refuse the ones that it changes.
   if (
     !value ||
     !value.startsWith('/') ||
@@ -326,7 +332,9 @@ export function safeReturn(value: string | undefined): string {
     return '/'
   const base = 'http://kb.invalid'
   const url = new URL(value, base)
-  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : '/'
+  // The parse can change the path, so the check is on its result too.
+  if (url.origin !== base || url.pathname.startsWith('//')) return '/'
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 function sameText(a: string, b: string): boolean {
