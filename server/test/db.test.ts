@@ -23,6 +23,8 @@ function message(type: string, body: Buffer | string): Buffer {
 const READY = message('Z', 'I')
 const HELLO = Buffer.concat([message('R', Buffer.alloc(4)), READY])
 const DONE = Buffer.concat([message('C', 'SELECT 0\0'), READY])
+/** The answer of a query with parameters and with no rows. */
+const PREPARED = Buffer.concat([message('1', ''), message('2', ''), message('n', ''), DONE])
 const FATAL = message('E', `SFATAL\0VFATAL\0C57P01\0M${REASON}\0\0`)
 
 /** Ends a connection as Postgres does it: the reason first, then the end. */
@@ -49,8 +51,15 @@ describe('a transaction on Postgres that loses its connection', () => {
           else socket.write(HELLO)
           return
         }
+        const type = data.toString('latin1', 0, 1)
+        // A query with parameters: its text comes after the empty name of the statement.
+        if (type === 'P') {
+          queries.push(data.toString('utf8', 6, data.indexOf(0, 6)))
+          socket.write(PREPARED)
+          return
+        }
         // A query (`Q`), or the end of the client (`X`). The client waits for each answer.
-        if (data.toString('latin1', 0, 1) !== 'Q') return
+        if (type !== 'Q') return
         const sql = data.toString('utf8', 5, data.length - 1)
         queries.push(sql)
         if (sql === 'select cut') cut(socket)
@@ -136,5 +145,43 @@ describe('a transaction on Postgres that loses its connection', () => {
     })
     await assert.rejects(work, { message: 'a bad row' })
     await worksAgain()
+  })
+
+  it('works alone with a lock on a connection of its own, and frees it at the end', async () => {
+    // The pool has one connection, and the work uses it.
+    const work = async () => {
+      await db.query('select 1')
+      return 'done'
+    }
+    assert.ok(db.alone)
+    assert.equal(await db.alone('a key', work), 'done')
+    assert.deepEqual(queries, [
+      'begin',
+      'set local idle_in_transaction_session_timeout = 0',
+      'select pg_advisory_xact_lock(hashtextextended($1, 0))',
+      'select 1',
+    ])
+    const [own, pooled] = sockets
+    assert.ok(own && pooled)
+    if (!own.closed) await once(own, 'close')
+    assert.equal(pooled.closed, false)
+    await assert.rejects(
+      db.alone('a key', () => Promise.reject(new Error('a bad move'))),
+      { message: 'a bad move' },
+    )
+    const last = sockets.at(-1)
+    assert.ok(last)
+    if (!last.closed) await once(last, 'close')
+    assert.deepEqual(errors, [])
+  })
+
+  it('ends the work when the connection of the lock goes away', async () => {
+    assert.ok(db.alone)
+    const result = await db.alone('a key', async () => {
+      await cutBetween()
+      return (await db.query('select 1')).rows.length
+    })
+    assert.equal(result, 0)
+    assert.match(String(errors[0]), new RegExp(REASON))
   })
 })

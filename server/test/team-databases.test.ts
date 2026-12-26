@@ -442,6 +442,73 @@ describe('the move of a tenant', () => {
     assert.equal(await count(shared, 'doc_updates', acme.id), 1)
   })
 
+  it('does the moves of a tenant one after the other', async () => {
+    const next = await pgliteDb()
+    let second: Promise<void> | undefined
+    // The second change comes when the first one has the tables of the new database, and the
+    // first one waits for it for a time.
+    const slow = stepping(next, async sql => {
+      if (second || !sql.startsWith('insert into tenants')) return
+      second = all.unlink(acme.id)
+      await Promise.race([second, new Promise(resolve => setTimeout(resolve, 300))])
+    })
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url => (url === TEAM_URL ? kept(team) : slow),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    await all.link(acme, NEXT_URL)
+    await second
+    assert.equal(await all.info(acme.id), null, 'the last change wins')
+    assert.equal(await count(shared, 'threads', acme.id), 1)
+    assert.equal(await count(shared, 'comments', acme.id), 1)
+    assert.equal(await count(next, 'threads', acme.id), 0)
+    await next.close()
+  })
+
+  it('does the next move of a tenant after one that fails', async () => {
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url =>
+        url === TEAM_URL ? kept(team) : broken(() => Promise.reject(new Error('x'))),
+      onError: () => {},
+    })
+    const [first, second] = await Promise.allSettled([
+      all.link(acme, NEXT_URL),
+      all.link(acme, TEAM_URL),
+    ])
+    assert.deepEqual([first.status, second.status], ['rejected', 'fulfilled'])
+    assert.equal(await count(team, 'threads', acme.id), 1)
+  })
+
+  it('takes the lock of the tenant in the shared database for each move', async () => {
+    const events: string[] = []
+    const locking: Db = {
+      ...stepping(shared, async sql => {
+        if (/ tenant_databases/.test(sql) && !sql.startsWith('select')) events.push('saved')
+      }),
+      alone: async (key, work) => {
+        events.push(`lock ${key}`)
+        return work().finally(() => events.push('free'))
+      },
+    }
+    const all = new TeamDatabases({
+      db: locking,
+      key: KEY,
+      connect: () => kept(team),
+      onError: error => assert.fail(String(error)),
+    })
+    const lock = `lock team-database:${acme.id}`
+    await all.link(acme, TEAM_URL)
+    assert.deepEqual(events, [lock, 'saved', 'saved', 'free'])
+    events.length = 0
+    await all.unlink(acme.id)
+    assert.deepEqual(events, [lock, 'saved', 'saved', 'free'])
+  })
+
   it('stays on its database when a new URL of it cannot have the tables', async () => {
     const other: Db = {
       ...kept(team),

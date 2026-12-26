@@ -222,6 +222,8 @@ async function hasRows(db: Db, tenantId: string): Promise<boolean> {
 export class TeamDatabases {
   readonly #o: TeamDatabasesOptions
   readonly #pools = new Map<string, Pool>()
+  /** The last move of each tenant that has one now. */
+  readonly #moves = new Map<string, Promise<void>>()
   readonly #now: () => number
 
   constructor(options: TeamDatabasesOptions) {
@@ -318,11 +320,13 @@ export class TeamDatabases {
   /** Links a team database to a tenant and moves its rows there (FR-10, FR-11). */
   async link(tenant: Tenant, url: string, options: LinkOptions = {}): Promise<void> {
     const key = this.#checkedKey(url, tenant)
-    const old = await this.#current(tenant.id)
-    if (old && sameDatabase(old.url, url)) return this.#renew(old, tenant, url, key, options)
-    // The rows go first to the shared database, and the link takes them along from there.
-    if (old) await this.#leave(tenant.id, options.onState)
-    await this.#enter(tenant, url, key, options)
+    await this.#inTurn(tenant.id, async () => {
+      const old = await this.#current(tenant.id)
+      if (old && sameDatabase(old.url, url)) return this.#renew(old, tenant, url, key, options)
+      // The rows go first to the shared database, and the link takes them along from there.
+      if (old) await this.#leave(tenant.id, options.onState)
+      await this.#enter(tenant, url, key, options)
+    })
   }
 
   /**
@@ -330,7 +334,20 @@ export class TeamDatabases {
    * as in LinkOptions.
    */
   async unlink(tenantId: string, onState?: () => void): Promise<void> {
-    await this.#leave(tenantId, onState)
+    await this.#inTurn(tenantId, () => this.#leave(tenantId, onState))
+  }
+
+  /** Runs the moves of a tenant one after the other, also those of the other instances. */
+  async #inTurn(tenantId: string, move: () => Promise<void>): Promise<void> {
+    const { db } = this.#o
+    const turn = () => (db.alone ? db.alone(`team-database:${tenantId}`, move) : move())
+    const moved = (this.#moves.get(tenantId) ?? Promise.resolve()).then(turn, turn)
+    this.#moves.set(tenantId, moved)
+    try {
+      await moved
+    } finally {
+      if (this.#moves.get(tenantId) === moved) this.#moves.delete(tenantId)
+    }
   }
 
   /**

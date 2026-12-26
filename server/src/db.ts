@@ -17,6 +17,11 @@ export interface Db {
    * Only the plain database has it, not a transaction or a tenant database.
    */
   listen?(channel: string, onPayload: (payload: string) => void): Promise<() => Promise<void>>
+  /**
+   * Runs `work` when no other work with this key runs, in any process that uses the database.
+   * Only the plain database on Postgres has it: PGlite has one process.
+   */
+  alone?<T>(key: string, work: () => Promise<T>): Promise<T>
 }
 
 interface Queryable {
@@ -73,8 +78,30 @@ function pgListen(listenUrl: string, onError: (error: unknown) => void): NonNull
   }
 }
 
+/**
+ * A lock on one connection of its own, so the work can use the whole pool. The end of the
+ * connection frees the lock, also when the process stops. When the connection goes away before
+ * that, the work goes on with no lock.
+ */
+function pgAlone(url: string, onError: (error: unknown) => void): NonNullable<Db['alone']> {
+  return async (key, work) => {
+    const client = new pg.Client({ connectionString: url })
+    client.on('error', onError)
+    await client.connect()
+    try {
+      // The lock of a transaction, not of a session: a pooler can share a session.
+      await client.query('begin')
+      await client.query('set local idle_in_transaction_session_timeout = 0')
+      await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
+      return await work()
+    } finally {
+      await client.end().catch(onError)
+    }
+  }
+}
+
 export interface PostgresOptions {
-  /** The URL for LISTEN: a direct connection. Default: the URL of the queries. */
+  /** The URL for LISTEN and for a lock: a direct connection. Default: the URL of the queries. */
   listenUrl?: string | null
   /** The most connections of the pool. Default 10. */
   max?: number
@@ -98,8 +125,10 @@ export function postgresDb(connectionString: string, options: PostgresOptions = 
     })
   })
   options.onPool?.(pool)
+  const directUrl = options.listenUrl ?? connectionString
   return {
-    listen: pgListen(options.listenUrl ?? connectionString, onError),
+    listen: pgListen(directUrl, onError),
+    alone: pgAlone(directUrl, onError),
     query: (sql, params) => run(pool, sql, params),
     async transaction(work) {
       const client = await pool.connect()
