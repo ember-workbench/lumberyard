@@ -10,37 +10,11 @@
 // shared database moves at the next route of the tenant. A team database that a tenant leaves
 // takes no more rows of it, so no row can come late there.
 import pg from 'pg'
-import { migrate, postgresDb } from './db.ts'
+import { postgresDb } from './db.ts'
 import type { Db } from './db.ts'
 import { checkDatabaseUrl, openSealed, seal } from './seal.ts'
+import { canLeave, hasRows, hasTenant, moveRows, moveSurely, prepare } from './team-rows.ts'
 import type { Tenant } from './tenants.ts'
-
-/** The tables that move, parents first. A delete goes in the reverse order. */
-const TABLES: readonly { name: string; key: string | null }[] = [
-  { name: 'threads', key: 'id' },
-  { name: 'comments', key: 'id' },
-  { name: 'documents', key: 'id' },
-  { name: 'comment_events', key: 'id' },
-  // A serial key is global in a database, so the target gives a new one, in the same order.
-  { name: 'doc_updates', key: null },
-  { name: 'record_history', key: null },
-  { name: 'sync_cursors', key: 'tenant_id, direction' },
-]
-
-/** The serial columns that the target gives again. */
-const SERIAL = new Set(['seq'])
-
-/**
- * The users stay in the shared database, so a team database has no foreign key to them. Children
- * first, as `lockTables`.
- */
-const USER_KEYS = [
-  ['comment_events', 'comment_events_author_id_fkey'],
-  ['documents', 'documents_owner_id_fkey'],
-  ['comments', 'comments_author_id_fkey'],
-  ['threads', 'threads_author_id_fkey'],
-  ['threads', 'threads_resolved_by_id_fkey'],
-] as const
 
 /** The most connections of the pool of one team database (NFR-5). */
 export const TEAM_POOL_MAX = 2
@@ -87,6 +61,14 @@ export class LinkError extends Error {
   }
 }
 
+/** The link that a tenant asks for. */
+interface NewLink {
+  tenant: Tenant
+  url: string
+  sealed: string
+  options: LinkOptions
+}
+
 /** A link with its open URL, and the seal of it that the row has. */
 type Link = LinkInfo & { url: string; sealed: string }
 
@@ -97,11 +79,6 @@ interface Pool {
   /** The requests that use the pool now, or wait for a connection of it. */
   uses: Set<Promise<unknown>>
 }
-
-const jsonOf = (value: unknown) =>
-  value !== null && typeof value === 'object' && !(value instanceof Date) && !Buffer.isBuffer(value)
-    ? JSON.stringify(value)
-    : value
 
 /**
  * The database that the Postgres client opens for a URL. One pooler can serve many projects. The
@@ -119,88 +96,6 @@ const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** True when Postgres refused a statement: then the transaction did nothing. */
-const isRefusal = (error: unknown) =>
-  error instanceof Error && 'severity' in error && error.severity === 'ERROR'
-
-/** The tables that move, children first. */
-const CHILDREN_FIRST = [...TABLES].reverse()
-
-/**
- * Locks the tables that move, in one order for all moves, so two moves in one database do not
- * wait for each other. A lock that does not come stops the move, not the writes for ever.
- */
-async function lockTables(tx: Db, mode: 'exclusive' | 'row exclusive'): Promise<void> {
-  await tx.query("set local lock_timeout = '30s'")
-  await tx.query(`lock table ${CHILDREN_FIRST.map(t => t.name).join(', ')} in ${mode} mode`)
-}
-
-/**
- * Moves the rows of a tenant from one database to another. Nothing moves when a side fails. With
- * `leave`, the source then takes no more rows of the tenant.
- */
-async function moveRows(from: Db, to: Db, tenantId: string, leave = false): Promise<number> {
-  return from.transaction(async source => {
-    // Waits for each write that is in progress, and stops the new ones until the end of the move.
-    if (leave) await lockTables(source, 'exclusive')
-    const taken = new Map<string, Record<string, unknown>[]>()
-    for (const { name, key } of CHILDREN_FIRST) {
-      // One statement: a row that comes in between a read and a delete would go with no copy.
-      const { rows } = await source.query(
-        `with gone as (delete from ${name} where tenant_id = $1 returning *)
-         select * from gone${key === null ? ' order by seq' : ''}`,
-        [tenantId],
-      )
-      taken.set(name, rows)
-    }
-    // Each row needs the row of its tenant. So a write that waited for the lock gets an error,
-    // and does not go into a database that nobody reads.
-    if (leave) await source.query('delete from tenants where id = $1', [tenantId])
-    await to.transaction(async target => {
-      await lockTables(target, 'row exclusive')
-      for (const table of TABLES) {
-        for (const row of taken.get(table.name) ?? []) {
-          const columns = Object.keys(row).filter(c => table.key !== null || !SERIAL.has(c))
-          const values = columns.map(c => jsonOf(row[c]))
-          const marks = columns.map((_, i) => `$${i + 1}`).join(', ')
-          const update = columns.map(c => `${c} = excluded.${c}`).join(', ')
-          const conflict =
-            table.key === null ? '' : ` on conflict (${table.key}) do update set ${update}`
-          await target.query(
-            `insert into ${table.name} (${columns.join(', ')}) values (${marks})${conflict}`,
-            values,
-          )
-        }
-      }
-    })
-    return [...taken.values()].reduce((n, rows) => n + rows.length, 0)
-  })
-}
-
-/**
- * As `moveRows`, with a second try when the end of the first one is not known: a connection can go
- * away after the commit and before its answer. When the rows moved, the second try finds none.
- */
-async function moveSurely(...move: Parameters<typeof moveRows>): Promise<void> {
-  await moveRows(...move).catch((error: unknown) => {
-    if (isRefusal(error)) throw error
-    return moveRows(...move)
-  })
-}
-
-/** True when a team database has the row of a tenant. It has the row until the tenant leaves it. */
-async function hasTenant(db: Db, tenantId: string): Promise<boolean> {
-  return (await db.query('select 1 from tenants where id = $1', [tenantId])).rows.length > 0
-}
-
-/** Refuses when a database does not answer, or when it does not let the rows of a tenant go. */
-async function canLeave(db: Db): Promise<void> {
-  await db.transaction(async tx => {
-    for (const { name } of CHILDREN_FIRST) await tx.query(`delete from ${name} where false`)
-    await tx.query('delete from tenants where false')
-  })
-}
-
 /** Rejects when the work takes more than `ms`. */
 async function within(ms: number, work: Promise<void>): Promise<void> {
   let timer: NodeJS.Timeout | undefined
@@ -208,15 +103,6 @@ async function within(ms: number, work: Promise<void>): Promise<void> {
     timer = setTimeout(() => reject(new Error(`No answer in ${ms} ms.`)), ms)
   })
   await Promise.race([work, late]).finally(() => clearTimeout(timer))
-}
-
-/** True when the shared database still has a row of the tenant in a table that moves. */
-async function hasRows(db: Db, tenantId: string): Promise<boolean> {
-  const checks = TABLES.map(t => `exists (select 1 from ${t.name} where tenant_id = $1)`)
-  const { rows } = await db.query<{ found: boolean }>(`select (${checks.join(' or ')}) as found`, [
-    tenantId,
-  ])
-  return rows[0]?.found === true
 }
 
 export class TeamDatabases {
@@ -319,13 +205,13 @@ export class TeamDatabases {
 
   /** Links a team database to a tenant and moves its rows there (FR-10, FR-11). */
   async link(tenant: Tenant, url: string, options: LinkOptions = {}): Promise<void> {
-    const key = this.#checkedKey(url, tenant)
+    const next = { tenant, url, sealed: seal(this.#checkedKey(url, tenant), url), options }
     await this.#inTurn(tenant.id, async () => {
       const old = await this.#current(tenant.id)
-      if (old && sameDatabase(old.url, url)) return this.#renew(old, tenant, url, key, options)
+      if (old && sameDatabase(old.url, url)) return this.#renew(old, next)
       // The rows go first to the shared database, and the link takes them along from there.
       if (old) await this.#leave(tenant.id, options.onState)
-      await this.#enter(tenant, url, key, options)
+      await this.#enter(next)
     })
   }
 
@@ -366,20 +252,16 @@ export class TeamDatabases {
   }
 
   /** Saves the link of a tenant, and tells it. */
-  async #save(
-    state: LinkState,
-    tenantId: string,
-    sealed: string,
-    { provider = 'url', project = '', onState }: LinkOptions,
-  ): Promise<void> {
+  async #save(state: LinkState, { tenant, sealed, options }: NewLink): Promise<void> {
+    const { provider = 'url', project = '', onState } = options
     await this.#o.db.query(
       `insert into tenant_databases (tenant_id, provider, project, url_sealed, state)
        values ($1, $2, $3, $4, $5)
        on conflict (tenant_id) do update set provider = excluded.provider, project = excluded.project,
          url_sealed = excluded.url_sealed, state = excluded.state, error = '', updated_at = now()`,
-      [tenantId, provider, project, sealed, state],
+      [tenant.id, provider, project, sealed, state],
     )
-    void this.#close(tenantId)
+    void this.#close(tenant.id)
     onState?.()
   }
 
@@ -387,31 +269,26 @@ export class TeamDatabases {
    * Saves another URL of the database that the tenant is on, for example with a new password. No
    * row moves. The old link stays when the new URL cannot have the tables.
    */
-  async #renew(
-    old: Link,
-    tenant: Tenant,
-    url: string,
-    key: string,
-    options: LinkOptions,
-  ): Promise<void> {
-    const team = this.#connect(url)
+  async #renew(old: Link, next: NewLink): Promise<void> {
+    const team = this.#connect(next.url)
     try {
-      await this.#prepare(team, tenant)
+      await prepare(team, next.tenant)
     } catch (error) {
-      await this.#setState(tenant.id, old.state, messageOf(error))
+      await this.#setState(next.tenant.id, old.state, messageOf(error))
       throw error
     } finally {
       void team.close().catch(() => {})
     }
-    await this.#save('linked', tenant.id, seal(key, url), options)
+    await this.#save('linked', next)
   }
 
   /** Links a database that the tenant is not on, and moves its rows there. */
-  async #enter(tenant: Tenant, url: string, key: string, options: LinkOptions): Promise<void> {
-    await this.#save('copying', tenant.id, seal(key, url), options)
+  async #enter(next: NewLink): Promise<void> {
+    const { tenant, url } = next
+    await this.#save('copying', next)
     try {
       const team = this.#lazy(tenant.id, url)
-      await this.#prepare(team, tenant)
+      await prepare(team, tenant)
       await moveSurely(this.#o.db, team, tenant.id)
       await this.#setState(tenant.id, 'linked')
     } catch (error) {
@@ -511,30 +388,6 @@ export class TeamDatabases {
        where tenant_id = $1`,
       [tenantId, state, error],
     )
-  }
-
-  /** The tables, the tenant row, and no foreign keys to the users, in a team database. */
-  async #prepare(team: Db, tenant: Tenant): Promise<void> {
-    await migrate(team)
-    await team.transaction(async tx => {
-      for (const [table, constraint] of USER_KEYS)
-        await tx.query(`alter table ${table} drop constraint if exists ${constraint}`)
-      await tx.query(
-        `insert into tenants (id, slug, account, account_id, account_type, kind, installation_id, state)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)
-         on conflict (id) do update set slug = excluded.slug, account = excluded.account, state = excluded.state`,
-        [
-          tenant.id,
-          tenant.slug,
-          tenant.account,
-          tenant.accountId,
-          tenant.accountType,
-          tenant.kind,
-          tenant.installationId,
-          tenant.state,
-        ],
-      )
-    })
   }
 
   /** A Db for the team database that opens its pool at each use, after an idle close. */

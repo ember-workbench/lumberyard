@@ -414,6 +414,7 @@ request says so.
 | `src/auth.ts`                                                     | The GitHub sign-in, the session, the tokens and the access rules.                                                                            |
 | `src/access.ts`                                                   | The roles and the grants, and the `authorize` rule of a room.                                                                                |
 | `src/tenants.ts`, `src/tenant-hub.ts`                             | The tenants, their repos and memberships, and the context of each tenant (ADR-0001).                                                         |
+| `src/team-databases.ts`, `src/team-rows.ts`                       | The database of a team: its link, its pool, and the move of the rows of the team (ADR-0008).                                                 |
 | `src/webhook.ts`                                                  | `POST /api/github/webhook`: the installs of the Lumberyard GitHub App.                                                                       |
 | `src/github-app.ts`, `src/memberships.ts`                         | The GitHub App (its JWT and install tokens) and the roles from GitHub, checked each 10 minutes.                                              |
 | `src/tenant-index.ts`, `src/repo-index.ts`, `src/tarball.ts`      | The index of each installed tenant: the repos from their tarballs, and the tree of `skillsaw tree`.                                          |
