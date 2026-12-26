@@ -358,22 +358,240 @@
   display: none;
 }
 
-/* ---------- the home page (FR-8) ---------- */
+/* ---------- the home page: the index, and the side (FR-8) ---------- */
 
 [data-kb-workspace] .kb-page-head h1 {
   color: var(--ly-ink);
+  font-weight: 600;
+  letter-spacing: normal;
 }
 
-.kb-recent {
-  margin-top: var(--ly-space-5);
+/* The width of the main column, not of the window, says where the side goes. */
+.kb-home-v2 {
+  display: grid;
+  min-height: 100%;
+  color: var(--ly-text);
+  font-size: var(--ly-text-sm);
+  line-height: 20px;
+  container-type: inline-size;
+}
+
+.kb-home-cols {
+  display: flex;
+  min-width: 0;
+}
+
+.kb-home-main {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 36px 40px var(--ly-space-7) var(--ly-space-7);
+}
+
+.kb-home-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ly-space-4);
+}
+
+.kb-home-head h1 {
+  margin: 0;
+  color: var(--ly-ink);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+}
+
+.kb-home-head p {
+  margin: var(--ly-space-1) 0 0;
+  color: var(--ly-muted);
+}
+
+/* The text of the first filter is in line with the title. */
+.kb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ly-space-1);
+  margin: var(--ly-space-5) 0 0 -10px;
+}
+
+.kb-chip {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ly-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kb-chip:hover {
+  background: var(--ly-accent-soft);
+}
+
+.kb-chip[aria-pressed='true'] {
+  background: var(--ly-ink);
+  color: var(--ly-surface);
+}
+
+.kb-section {
+  margin-top: 28px;
+}
+
+.kb-section + .kb-section {
+  margin-top: 36px;
+}
+
+.kb-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  padding-bottom: 10px;
+}
+
+.kb-section-head h2 {
+  margin: 0;
+  color: var(--ly-ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.kb-section-about {
+  color: var(--ly-muted);
+}
+
+.kb-rows-title {
+  margin: var(--ly-space-4) 0 var(--ly-space-2);
+  color: var(--ly-muted);
+  font-size: var(--ly-text-sm);
+  font-weight: 500;
+}
+
+.kb-rows {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--ly-line);
+  list-style: none;
+}
+
+/* The board end, the text, the kind, the status and the owner. */
+.kb-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 11fr 57fr 9fr 11fr 12fr;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 73px;
+  border-top: 1px solid var(--ly-line);
+  color: var(--ly-muted);
+}
+
+.kb-row > * {
+  min-width: 0;
+}
+
+.kb-row-text {
+  padding: var(--ly-space-3) var(--ly-space-3) var(--ly-space-3) 0;
+}
+
+.kb-row-link,
+.kb-row-link:visited {
+  color: var(--ly-ink);
+  font-size: var(--ly-text-md);
+  font-weight: 500;
+  line-height: 24px;
+  text-decoration: none;
+}
+
+/* The link of the title is as big as its row. */
+.kb-row-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.kb-row:hover {
+  background: var(--ly-paper);
+}
+
+.kb-row:hover .kb-row-link {
+  color: var(--ly-accent-ink);
+}
+
+[data-kb-workspace] .kb-row-link:focus-visible {
+  box-shadow: none;
+}
+
+.kb-row-link:focus-visible::after {
+  border-radius: var(--ly-radius-sm);
+  box-shadow: var(--ly-focus-ring);
+}
+
+.kb-row-about {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.kb-row-status[data-finished='true'] {
+  color: var(--ly-ink);
+}
+
+.kb-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1.5px solid var(--ly-accent);
+  border-radius: 3px;
+  color: var(--ly-accent-ink);
+  font: 500 12px / 18px var(--ly-font-mono);
+  white-space: nowrap;
+}
+
+.kb-board-end {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+}
+
+.kb-board-end ellipse,
+.kb-board-edge {
+  fill: none;
+  stroke: var(--kb-grain);
+  stroke-width: 1.2;
+}
+
+.kb-board-edge {
+  stroke-width: 1.5;
+}
+
+/* The line of the last change is for a phone, which has no side. */
+.kb-home-last {
+  display: none;
+}
+
+.kb-home-side {
+  flex: none;
+  box-sizing: border-box;
+  width: 280px;
+  padding: 44px var(--ly-space-5) var(--ly-space-5);
+  border-inline-start: 1px solid var(--ly-line);
+}
+
+.kb-recent + .kb-recent {
+  margin-top: var(--ly-space-6);
 }
 
 .kb-recent-title {
-  margin: 0 0 var(--ly-space-2);
-  color: var(--ly-muted);
-  font-size: var(--ly-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 0 0 var(--ly-space-1);
+  color: var(--ly-ink);
+  font-size: var(--ly-text-sm);
+  font-weight: 600;
 }
 
 .kb-recent-list {
@@ -382,18 +600,234 @@
   list-style: none;
 }
 
-.kb-recent-item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ly-space-2);
-  padding: var(--ly-space-2) 0;
+.kb-recent-item a {
+  display: block;
+  padding: var(--ly-space-3) 0;
   border-bottom: 1px solid var(--ly-line);
-  font-size: var(--ly-text-sm);
+  color: var(--ly-text);
+  text-decoration: none;
 }
 
-.kb-recent-item a {
+.kb-recent-item a:hover {
   color: var(--ly-accent-ink);
-  font-weight: 600;
+}
+
+.kb-recent-item span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.kb-recent-item .kb-recent-by {
+  color: var(--ly-muted);
+  font-size: 13px;
+}
+
+.kb-recent-none {
+  padding-top: 2px;
+  color: var(--ly-muted);
+}
+
+.kb-recent-more,
+.kb-recent-more:visited {
+  display: inline-block;
+  padding: var(--ly-space-3) 0;
+  color: var(--ly-accent-ink);
+}
+
+/* A main column with no room for the side: the side goes under the index. */
+@container (max-width: 860px) {
+  .kb-home-cols {
+    flex-direction: column;
+  }
+
+  .kb-home-main {
+    flex: none;
+    padding-inline: var(--ly-space-5);
+  }
+
+  .kb-home-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--ly-space-6);
+    width: auto;
+    padding-top: var(--ly-space-5);
+    border-inline-start: 0;
+    border-top: 1px solid var(--ly-line);
+  }
+
+  .kb-recent + .kb-recent {
+    margin-top: 0;
+  }
+}
+
+/* A narrow row: the kind and the status under the title, and the board end beside the two lines. */
+@container (max-width: 640px) {
+  .kb-row {
+    grid-template-columns: 52px auto minmax(0, 1fr);
+    column-gap: 14px;
+    padding-block: var(--ly-space-3);
+  }
+
+  .kb-row .kb-board-end {
+    grid-row: 1 / span 2;
+  }
+
+  .kb-row-text {
+    grid-column: 2 / -1;
+    padding: 0;
+  }
+
+  .kb-row-link,
+  .kb-row-link:visited {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .kb-row-kind {
+    margin-top: var(--ly-space-1);
+  }
+
+  .kb-row-status,
+  .kb-row-status[data-finished='true'] {
+    margin: var(--ly-space-1) 0 0 -6px;
+    color: var(--ly-muted);
+  }
+
+  .kb-row :is(.kb-row-about, .kb-row-owner) {
+    display: none;
+  }
+}
+
+/* A phone: the rows go from edge to edge, each control is 44px, and the last change is a line at
+   the end in place of the side. */
+.kb-shell[data-narrow] .kb-home-v2 {
+  min-height: calc(100% - var(--kb-menu-height));
+}
+
+.kb-shell[data-narrow] .kb-home-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 22px 0 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.kb-shell[data-narrow] :is(.kb-home-head, .kb-section-head, .kb-row) {
+  padding-inline: var(--ly-space-4);
+}
+
+.kb-shell[data-narrow] .kb-home-head {
+  align-items: center;
+}
+
+.kb-shell[data-narrow] .kb-home-head h1 {
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.kb-shell[data-narrow] .kb-home-head p {
+  margin-top: 2px;
+}
+
+.kb-shell[data-narrow] .kb-home-head .kb-button-link {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.kb-shell[data-narrow] .kb-chips {
+  gap: 6px;
+  margin: 18px var(--ly-space-4) 0;
+}
+
+.kb-shell[data-narrow] .kb-chip {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--ly-radius-md);
+}
+
+/* The filters by kind have no room, unless one of them is on. */
+.kb-shell[data-narrow] .kb-chip[data-by-kind='true'][aria-pressed='false'] {
+  display: none;
+}
+
+.kb-shell[data-narrow] .kb-section {
+  margin-top: 22px;
+}
+
+.kb-shell[data-narrow] .kb-section + .kb-section {
+  margin-top: 26px;
+}
+
+.kb-shell[data-narrow] .kb-section-head h2 {
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.kb-shell[data-narrow] :is(.kb-section-about, .kb-home-side) {
+  display: none;
+}
+
+.kb-shell[data-narrow] :is(.kb-rows-title, .kb-home-main > .kb-empty) {
+  padding-inline: var(--ly-space-4);
+}
+
+.kb-shell[data-narrow] .kb-rows {
+  border-bottom: 0;
+}
+
+.kb-shell[data-narrow] .kb-row {
+  font-size: var(--ly-text-sm);
+  line-height: 20px;
+}
+
+.kb-shell[data-narrow] .kb-home-last {
+  display: block;
+  margin: auto 0 0;
+  padding: 14px var(--ly-space-4) var(--ly-space-5);
+  border-top: 1px solid var(--ly-line);
+  color: var(--ly-muted);
+}
+
+/* ---------- an empty list ---------- */
+
+.kb-empty {
+  padding: var(--ly-space-5) 0;
+}
+
+.kb-empty-title {
+  margin: 0;
+  color: var(--ly-ink);
+  font-size: var(--ly-text-md);
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.kb-empty-text {
+  margin: var(--ly-space-1) 0 0;
+  color: var(--ly-muted);
+  font-size: var(--ly-text-sm);
+  line-height: 20px;
+}
+
+.kb-empty > :is(a, button) {
+  min-height: 36px;
+  margin-top: var(--ly-space-4);
+  padding-inline: var(--ly-space-4);
+}
+
+/* A team with no note has New note in the message, so the head does not have it too. */
+.kb-page:has(.kb-notes-none) .kb-page-head .kb-button-link {
+  display: none;
+}
+
+.kb-shell[data-narrow] :is(.kb-page-head, .kb-empty) :is(a, button) {
+  min-height: 44px;
+}
+
+.kb-shell[data-narrow] .kb-filters :is(input, select, button) {
+  min-height: 44px;
 }
 
 /* ---------- the page toolbar (FR-5) ---------- */
@@ -573,14 +1007,20 @@
 .kb-shell[data-narrow] .kb-menu-bar {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  box-sizing: border-box;
+  height: var(--kb-menu-height);
   padding: 0 var(--ly-space-2);
   border-bottom: 1px solid var(--ly-line);
   background: var(--ly-paper);
 }
 
+.kb-shell {
+  /* the bar of a phone, with its line */
+  --kb-menu-height: 41px;
+}
+
 [data-kb-workspace] .kb-shell[data-narrow] .kb-reader {
-  height: calc(100dvh - 41px - var(--kb-demo-height, 0px));
+  height: calc(100dvh - var(--kb-menu-height) - var(--kb-demo-height, 0px));
 }
 
 [data-kb-workspace] .kb-shell[data-narrow] > :is(.kb-sidebar, .kb-aside) {

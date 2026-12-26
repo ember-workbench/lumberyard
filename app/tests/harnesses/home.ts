@@ -1,6 +1,8 @@
-// The home page: the tree of the index and the search.
-import { ComponentHarness, testId, text } from '@harnessed-ts/core'
+// The home page: the index of the pages, the tree of the sidebar, the recent changes and the search.
+import { ComponentHarness, role, testId, text } from '@harnessed-ts/core'
 import { host } from './host.ts'
+
+const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** The tree: projects, groups and pages nested by parent (`components/page-tree.gts`). */
 export class PageTreeHarness extends ComponentHarness {
@@ -73,9 +75,87 @@ export class PageTreeHarness extends ComponentHarness {
 }
 host(PageTreeHarness, testId('tree'))
 
+/** The home page of the workspace: the index of the pages (`components/pages-home.gts`). */
+export class PagesIndexHarness extends ComponentHarness {
+  async #texts(id: string): Promise<string[]> {
+    return (await this.elementBy(testId(id)).texts()).map(clean)
+  }
+
+  async title(): Promise<string> {
+    return clean(await this.elementBy(testId('home-title')).text())
+  }
+
+  /** `3 pages in 2 projects`. */
+  async summary(): Promise<string> {
+    return clean(await this.elementBy(testId('home-summary')).text())
+  }
+
+  /** The head of each project, as `Millwork Codegen, 2 pages`. */
+  async sections(): Promise<string[]> {
+    return this.#texts('page-section-head')
+  }
+
+  /** The title of the page of each row. */
+  async pages(): Promise<string[]> {
+    return this.#texts('page-row-title')
+  }
+
+  /** The text of a row: the title, what the page is about, the kind, the status, the owner. */
+  async row(index: number): Promise<string> {
+    return clean(await this.elementBy(testId('page-row')).nth(index).text())
+  }
+
+  /** Opens the page of a row. */
+  async open(index: number): Promise<void> {
+    await this.elementBy(testId('page-row-title')).nth(index).click()
+  }
+
+  /** Each filter with its count, as `Drafts 2`. */
+  async filters(): Promise<string[]> {
+    return this.#texts('page-filter')
+  }
+
+  /** The filter that is on. */
+  async activeFilter(): Promise<string | null> {
+    const pressed = await this.elementBy(testId('page-filter')).map(f =>
+      f.attribute('aria-pressed'),
+    )
+    return (await this.filters())[pressed.indexOf('true')] ?? null
+  }
+
+  async setFilter(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  async newNote(): Promise<void> {
+    await this.elementBy(testId('home-new-note')).click()
+  }
+
+  /** The line at the end of the page on a phone. */
+  async lastChange(): Promise<string> {
+    return clean(await this.elementBy(testId('last-change')).text())
+  }
+
+  /** The text of the open comments at the side, with no heading. */
+  async openComments(): Promise<string> {
+    return (await this.#texts('home-open-comments')).join('; ')
+  }
+
+  /** Opens an open thread of the side in its page. */
+  async openThread(index: number): Promise<void> {
+    await this.elementBy(testId('home-thread')).nth(index).click()
+  }
+
+  /** The title of the message of a team with no pages. */
+  async emptyTitle(): Promise<string> {
+    return clean(await this.elementBy(testId('empty-title')).text())
+  }
+}
+host(PagesIndexHarness, testId('home'))
+
 /** The recent changes of the home page in the workspace (FR-8). */
 export class RecentChangesHarness extends ComponentHarness {
-  /** Each change, as `Page title: change`. */
+  /** Each change, as `Page title change, author, date`. */
   async changes(): Promise<string[]> {
     return (await this.elementBy(testId('recent-change')).texts()).map(t =>
       t.replace(/\s+/g, ' ').trim(),

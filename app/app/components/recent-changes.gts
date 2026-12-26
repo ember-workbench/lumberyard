@@ -1,6 +1,7 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
+import { oneLine } from 'kb/lib/page-list'
 import type KbService from 'kb/services/kb'
 
 /** A change of a page, for the recent changes of the workspace home page. */
@@ -14,7 +15,7 @@ interface RecentChange {
 
 const RECENT = 10
 
-/** The last changes of the pages of the team, the newest first (FR-8). */
+/** The last changes of the pages of the team, the newest first (FR-8), at the side of the home page. */
 export default class RecentChanges extends Component {
   @service declare kb: KbService
 
@@ -31,12 +32,15 @@ export default class RecentChanges extends Component {
       <ul class='kb-recent-list'>
         {{#each this.recent as |item|}}
           <li class='kb-recent-item' data-test-recent-change>
-            <LinkTo @route='page' @model={{item.id}}>{{item.title}}</LinkTo>
-            <span>{{item.change}}</span>
-            <span class='kb-muted'>{{item.author}}, {{item.date}}</span>
+            <LinkTo @route='page' @model={{item.id}}>
+              <span>{{item.title}}</span>
+              <span class='kb-recent-by'>{{oneLine item.change}},
+                {{item.author}},
+                {{item.date}}</span>
+            </LinkTo>
           </li>
         {{else}}
-          <li class='kb-muted'>No change yet.</li>
+          <li class='kb-recent-none'>No change yet.</li>
         {{/each}}
       </ul>
     </section>

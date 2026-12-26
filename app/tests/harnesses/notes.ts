@@ -26,6 +26,25 @@ export class NotesListHarness extends ComponentHarness {
     return (await this.elementBy(testId('notes-empty')).count()) > 0
   }
 
+  /** The message of the empty list, as `No notes yet`, or ''. */
+  async emptyTitle(): Promise<string> {
+    const title = this.elementBy(testId('empty-title'))
+    return (await title.count()) ? clean(await title.text()) : ''
+  }
+
+  /** Clicks New note in the message of a team with no note. */
+  async writeFirst(): Promise<void> {
+    await this.elementBy(testId('notes-first')).click()
+  }
+
+  async clearFilter(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Clear the filter' })).click()
+  }
+
+  async hasFilters(): Promise<boolean> {
+    return (await this.elementBy(testId('notes-query')).count()) > 0
+  }
+
   /** The id of each note, in the order of the grid (or of the board, lane by lane). */
   async noteIds(): Promise<(string | null)[]> {
     return this.elementBy(testId('notes-open')).map(link => link.attribute('data-test-notes-open'))
