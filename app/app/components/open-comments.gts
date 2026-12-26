@@ -7,8 +7,9 @@ import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
 import { array, hash } from '@ember/helper'
+import { on } from '@ember/modifier'
 import type RouterService from '@ember/routing/router-service'
-import { Badge, Empty, Input, Label, NativeSelect } from '@ember-joinery/ember'
+import { Badge, Button, Input, Label, NativeSelect } from '@ember-joinery/ember'
 import { LatticeGrid } from '@ember-lattice/ember'
 import type { GridRow } from '@ember-lattice/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
@@ -22,6 +23,8 @@ import { dateLabel } from 'kb/lib/time'
 import type ApiService from 'kb/services/api'
 import type CommentsService from 'kb/services/comments'
 import type KbService from 'kb/services/kb'
+import type LayoutService from 'kb/services/layout'
+import EmptyMessage from './empty-message.gts'
 
 /** One row of the grid: one thread. */
 export interface CommentRow {
@@ -60,6 +63,7 @@ export default class OpenComments extends Component {
   @service declare comments: CommentsService
   @service declare dovetail: DovetailService
   @service declare kb: KbService
+  @service declare layout: LayoutService
   @service declare router: RouterService
   @service declare store: StoreService
 
@@ -89,7 +93,7 @@ export default class OpenComments extends Component {
 
   /** Each thread of the store (a thread of a page, not a stub), as a row. */
   get allRows(): CommentRow[] {
-    return this.comments.allThreads.flatMap(thread => {
+    const rows = this.comments.allThreads.flatMap(thread => {
       if (!thread.page) return []
       return [
         {
@@ -104,6 +108,8 @@ export default class OpenComments extends Component {
         },
       ]
     })
+    // A phone has no column for the age, so the rows come in the order of the time.
+    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
   /** The rows of the filters. */
@@ -132,6 +138,25 @@ export default class OpenComments extends Component {
     this.query = value
   }
 
+  /** Shows each thread. */
+  clear = (): void => {
+    this.stateFilter = 'all'
+    this.query = ''
+  }
+
+  /** True when the team has no thread at all. A filter has nothing to do then. */
+  get isNew(): boolean {
+    return !this.loading && !this.error && !this.allRows.length
+  }
+
+  /** What the filters do not find. */
+  get noMatch(): string {
+    const query = this.query.trim()
+    const filter = STATE_FILTERS.find(f => f.value === this.stateFilter)
+    const text = query ? `No threads match “${query}”` : 'No threads'
+    return filter && filter.value !== 'all' ? `${text} with the state ${filter.label}` : text
+  }
+
   rowId = (row: CommentRow): string => row.id
 
   /** Enter or a double click on a row opens the thread in its page. */
@@ -145,36 +170,38 @@ export default class OpenComments extends Component {
 
   <template>
     <section class='kb-open-comments' data-test-open-comments>
-      <div class='kb-filters' role='search'>
-        <div class='kb-filter'>
-          <Label for='kb-comments-state'>State</Label>
-          <NativeSelect
-            id='kb-comments-state'
-            @size='sm'
-            @name='state'
-            @value={{this.stateFilter}}
-            @onValueChange={{this.setState}}
-            data-test-comments-state
-            as |s|
-          >
-            {{#each STATE_FILTERS as |filter|}}
-              <s.Option @value={{filter.value}}>{{filter.label}}</s.Option>
-            {{/each}}
-          </NativeSelect>
+      {{#unless this.isNew}}
+        <div class='kb-filters' role='search'>
+          <div class='kb-filter'>
+            <Label for='kb-comments-state'>State</Label>
+            <NativeSelect
+              id='kb-comments-state'
+              @size='sm'
+              @name='state'
+              @value={{this.stateFilter}}
+              @onValueChange={{this.setState}}
+              data-test-comments-state
+              as |s|
+            >
+              {{#each STATE_FILTERS as |filter|}}
+                <s.Option @value={{filter.value}}>{{filter.label}}</s.Option>
+              {{/each}}
+            </NativeSelect>
+          </div>
+          <div class='kb-filter kb-filter--grow'>
+            <Label for='kb-comments-query'>Filter</Label>
+            <Input
+              id='kb-comments-query'
+              type='search'
+              placeholder='Page, section, quote or author'
+              @value={{this.query}}
+              @onValueChange={{this.setQuery}}
+              data-test-comments-query
+            />
+          </div>
+          <p class='kb-muted kb-filter-count' data-test-comments-count>{{this.count}}</p>
         </div>
-        <div class='kb-filter kb-filter--grow'>
-          <Label for='kb-comments-query'>Filter</Label>
-          <Input
-            id='kb-comments-query'
-            type='search'
-            placeholder='Page, section, quote or author'
-            @value={{this.query}}
-            @onValueChange={{this.setQuery}}
-            data-test-comments-query
-          />
-        </div>
-        <p class='kb-muted kb-filter-count' data-test-comments-count>{{this.count}}</p>
-      </div>
+      {{/unless}}
 
       {{#if this.error}}
         <p class='kb-error' role='alert' data-test-comments-error>The comments did not load:
@@ -185,6 +212,7 @@ export default class OpenComments extends Component {
             @data={{this.rows}}
             @label='Comments'
             @getRowId={{this.rowId}}
+            @rowHeight={{if this.layout.narrow 44}}
             @initialState={{hash sorting=(array (hash id='createdAt' desc=true))}}
             @onCellActivate={{this.open}}
             as |g|
@@ -199,12 +227,14 @@ export default class OpenComments extends Component {
                 >{{c.data.page}}</LinkTo>
               </:cell>
             </g.Column>
-            <g.Column @id='section' @label='Section' @sortable={{true}} @flex={{1}} />
-            <g.Column @id='quote' @label='Quote' @flex={{2}} />
-            <g.Column @id='author' @label='Author' @sortable={{true}} @flex={{1}} />
-            <g.Column @id='createdAt' @label='Age' @sortable={{true}} @size={{110}}>
-              <:cell as |c|>{{dateLabel c.data.createdAt}}</:cell>
-            </g.Column>
+            {{#unless this.layout.narrow}}
+              <g.Column @id='section' @label='Section' @sortable={{true}} @flex={{1}} />
+              <g.Column @id='quote' @label='Quote' @flex={{2}} />
+              <g.Column @id='author' @label='Author' @sortable={{true}} @flex={{1}} />
+              <g.Column @id='createdAt' @label='Age' @sortable={{true}} @size={{110}}>
+                <:cell as |c|>{{dateLabel c.data.createdAt}}</:cell>
+              </g.Column>
+            {{/unless}}
             <g.Column @id='state' @label='State' @size={{120}}>
               <:cell as |c|>
                 <Badge
@@ -217,13 +247,18 @@ export default class OpenComments extends Component {
         </div>
       {{else if this.loading}}
         <p class='kb-muted' data-test-comments-loading>Loading the comments…</p>
+      {{else if this.isNew}}
+        <EmptyMessage
+          @title='No comments yet'
+          @text='Select text in any page to start one.'
+          data-test-comments-empty='none'
+        />
       {{else}}
-        <Empty data-test-comments-empty as |e|>
-          <e.Header>
-            <e.Title>No thread</e.Title>
-            <e.Description>No comment thread matches the filters.</e.Description>
-          </e.Header>
-        </Empty>
+        <EmptyMessage @title={{this.noMatch}} data-test-comments-empty='no-match'>
+          <Button @variant='outline' data-test-comments-clear {{on 'click' this.clear}}>
+            Clear the filter
+          </Button>
+        </EmptyMessage>
       {{/if}}
     </section>
   </template>

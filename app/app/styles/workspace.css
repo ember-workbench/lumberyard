@@ -498,10 +498,35 @@
 
 /* ---------- the home page: the index, and the side (FR-8) ---------- */
 
+/* The other screens have the edges and the title of the home page. */
+[data-kb-workspace] .kb-page {
+  max-width: none;
+  margin: 0;
+  padding: 36px 40px var(--ly-space-7) var(--ly-space-7);
+}
+
 [data-kb-workspace] .kb-page-head h1 {
+  margin: 0;
   color: var(--ly-ink);
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: normal;
+  line-height: 36px;
+}
+
+[data-kb-workspace] .kb-page-head p {
+  margin: var(--ly-space-1) 0 0;
+  font-size: var(--ly-text-sm);
+  line-height: 20px;
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-page {
+  padding: 22px var(--ly-space-4) var(--ly-space-6);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-page-head h1 {
+  font-size: 26px;
+  line-height: 32px;
 }
 
 /* The width of the main column, not of the window, says where the side goes. */
@@ -929,6 +954,15 @@
   color: var(--ly-muted);
 }
 
+/* ---------- the grids of the notes and of the comments ---------- */
+
+.kb-grid-box a,
+.kb-grid-box a:visited {
+  color: var(--ly-accent-ink);
+  font-weight: 500;
+  text-underline-offset: 2px;
+}
+
 /* ---------- an empty list ---------- */
 
 .kb-empty {
@@ -976,7 +1010,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ly-space-2) var(--ly-space-3);
-  min-height: 48px;
+  box-sizing: border-box;
+  min-height: 57px;
   padding: var(--ly-space-1) var(--ly-space-4);
   border-bottom: 1px solid var(--ly-line);
   background: var(--ly-surface);
@@ -1032,9 +1067,14 @@
   display: none;
 }
 
-.kb-inspector-tabs {
+/* As high as the toolbar of the page, so the two lines are one. */
+.kb-inspector .kb-inspector-tabs {
+  align-items: stretch;
+  box-sizing: border-box;
   width: 100%;
-  padding: var(--ly-space-2) var(--ly-space-3) 0;
+  height: 57px;
+  padding: 0 var(--ly-space-3);
+  border-radius: 0;
   border-bottom: 1px solid var(--ly-line);
 }
 
@@ -1256,7 +1296,35 @@
   background: color-mix(in oklab, var(--ly-ink) 40%, transparent);
 }
 
-/* A narrow toolbar: the breadcrumb on its own line. */
+/* On a phone, each control of a page, of a form and of the side panel is 44px. */
+.kb-shell[data-narrow] .kb-toolbar-tools :is(a, button),
+.kb-shell[data-narrow] .kb-note-form :is(input, select, button),
+.kb-shell[data-narrow] .kb-inspector :is(button, .jn-button) {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.kb-shell[data-narrow] .kb-toolbar-link {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* A narrow toolbar: the breadcrumb on its own line, and the rest on one line. */
+.kb-shell[data-narrow] .kb-toolbar {
+  gap: 0 var(--ly-space-2);
+  padding-block: var(--ly-space-2) 0;
+}
+
+.kb-shell[data-narrow] .kb-toolbar-tools {
+  gap: 0;
+}
+
+.kb-shell[data-narrow] .kb-toolbar-link {
+  gap: var(--ly-space-1);
+  padding-inline: var(--ly-space-1);
+}
+
 .kb-shell[data-narrow] .kb-toolbar-crumbs {
   flex-basis: 100%;
 }

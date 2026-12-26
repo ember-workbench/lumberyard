@@ -499,7 +499,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
 <section id="current-state">
   <h2 data-state="current">Current state</h2>
-  <p>The application template puts the bar and the content in Joinery's <code>AppShell</code> with no sidebar region (<code class="path">app/app/templates/application.gts:5</code>). The bar has the near-black <code>--kb-bar</code> colour in both themes (<code class="path">app/app/styles/app.css:45</code>). The page tree shows only on the home page (<code class="path">app/app/templates/org/index.gts:47</code>), from <code>PageTree</code> (<code class="path">app/app/components/page-tree.gts:39</code>). The page view writes its own head with the title and the meta above the frame (<code class="path">app/app/components/page-view.gts:39</code>). The reader body is a grid with a fixed 22rem comment column (<code class="path">app/app/styles/app.css:212</code>). The fixture pages of the demo have one short style block (<code class="path">app/fake/fixtures.ts:232</code>), so the demo frame looks unstyled.</p>
+  <p>The application template puts the bar and the content in Joinery's <code>AppShell</code> with no sidebar region (<code class="path">app/app/templates/application.gts:5</code>). The bar has the near-black <code>--kb-bar</code> colour in both themes (<code class="path">app/app/styles/app.css:1</code>). The page tree shows only on the home page (<code class="path">app/app/templates/org/index.gts:47</code>), from <code>PageTree</code> (<code class="path">app/app/components/page-tree.gts:39</code>). The page view writes its own head with the title and the meta above the frame (<code class="path">app/app/components/page-view.gts:39</code>). The reader body is a grid with a fixed 22rem comment column (<code class="path">app/app/styles/app.css:111</code>). The fixture pages of the demo have one short style block (<code class="path">app/fake/fixtures.ts:232</code>), so the demo frame looks unstyled.</p>
   <figure class="uml" id="fig-current-layout" data-title="The layout today">
     <script type="text/x-mermaid">
       flowchart TB
@@ -511,11 +511,11 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     </script>
     <script type="application/json" class="uml-details">
       {"Shell": {"title": "AppShell", "summary": "Joinery's app frame.", "body": "Fullscreen, with a header and a main region. It has a sidebar region that the app does not use.", "paths": ["app/app/templates/application.gts:5"]},
-       "Bar": {"title": "AppHeader", "summary": "The near-black bar.", "body": "Brand, team menu, links, search, sync state, inbox and user, on --kb-bar.", "paths": ["app/app/components/workspace-sidebar.gts:1", "app/app/styles/app.css:45"]},
+       "Bar": {"title": "AppHeader", "summary": "The near-black bar.", "body": "Brand, team menu, links, search, sync state, inbox and user, on --kb-bar.", "paths": ["app/app/components/workspace-sidebar.gts:1", "app/app/styles/app.css:1"]},
        "Main": {"title": "Main", "summary": "The route outlet.", "body": "Each route draws its own layout in it."},
        "Home": {"title": "Home", "summary": "The only place with the tree.", "body": "The search field and the full page tree.", "paths": ["app/app/templates/org/index.gts:47"]},
        "View": {"title": "PageView", "summary": "Repeats the page head.", "body": "Breadcrumb, title, kind, status, owner and date above the frame.", "paths": ["app/app/components/page-view.gts:39"]},
-       "Reader": {"title": "PageReader", "summary": "Frame and a 22rem comment column.", "body": "The frame of the page and the comment margin in a two-column grid.", "paths": ["app/app/components/page-reader.gts:58", "app/app/styles/app.css:212"]}}
+       "Reader": {"title": "PageReader", "summary": "Frame and a 22rem comment column.", "body": "The frame of the page and the comment margin in a two-column grid.", "paths": ["app/app/components/page-reader.gts:58", "app/app/styles/app.css:111"]}}
     </script>
   </figure>
 </section>

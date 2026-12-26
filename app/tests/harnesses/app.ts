@@ -171,6 +171,16 @@ export class OpenCommentsHarness extends ComponentHarness {
     return (await this.elementBy(testId('comments-empty')).count()) > 0
   }
 
+  /** The message of the empty list, as `No comments yet`, or ''. */
+  async emptyTitle(): Promise<string> {
+    const title = this.elementBy(testId('empty-title'))
+    return (await title.count()) ? clean(await title.text()) : ''
+  }
+
+  async clearFilter(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Clear the filter' })).click()
+  }
+
   /** The thread id of each row, in the order of the grid. */
   async threadIds(): Promise<(string | null)[]> {
     return this.elementBy(testId('comments-open')).map(link =>

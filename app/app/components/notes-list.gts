@@ -64,7 +64,7 @@ export default class NotesList extends Component {
   }
 
   get allRows(): NoteRow[] {
-    return this.notes.all.map(note => ({
+    const rows = this.notes.all.map(note => ({
       id: note.id,
       title: note.title,
       project: this.kb.project(note.project)?.name ?? note.project,
@@ -73,6 +73,8 @@ export default class NotesList extends Component {
       updatedAt: note.updatedAt ?? '',
       publish: note.publish?.state ?? PublishState.None,
     }))
+    // A phone has no column for the time, so the rows come in the order of the time.
+    return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
   get rows(): NoteRow[] {

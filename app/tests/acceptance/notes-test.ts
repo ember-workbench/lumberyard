@@ -2,11 +2,12 @@
 // the same time, and the comment threads of its text with their comment events.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, visit } from '@ember/test-helpers'
+import { currentURL, find, findAll, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import type { Resource } from '@dovetail-ts/protocol'
 import { BoardHarness, GridHarness } from '@ember-lattice/test-support'
 import { eventually, setupKb } from '../helpers/kb.ts'
+import { appWidth, boxOf, resetAppWidth } from '../helpers/workspace.ts'
 import { selectInEditor } from '../helpers/editor.ts'
 import { NewNoteHarness, NoteHarness, NotesListHarness } from '../harnesses/notes.ts'
 import { ANA, BEN, CODEGEN } from '../../fake/fixtures.ts'
@@ -57,6 +58,25 @@ module('Acceptance | notes', function (hooks) {
     await list.filterText('')
     await list.open(1)
     assert.strictEqual(currentURL(), `/ember-workbench/notes/${checklist}`)
+  })
+
+  test('on a phone, the grid has the title and the status in the window, the last changed first', async function (assert) {
+    const first = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
+    const last = kb.backend.seedDocument({ title: 'Sync questions', owner: BEN })
+    await visit('/ember-workbench/notes')
+    await appWidth('390px')
+    const list = new NotesListHarness(ember())
+    await list.noteIds.should.deep.equal([last, first])
+    const box = boxOf('.kb-grid-box')
+    const cells = findAll('.kb-grid-box [role="columnheader"], .kb-grid-box [role="gridcell"]')
+    assert.deepEqual(
+      findAll('.kb-grid-box [role="columnheader"]').map(h => h.textContent?.trim()),
+      ['Title', 'Status'],
+    )
+    for (const cell of cells) assert.true(boxOf(cell).right <= box.right + 1, 'the cell is whole')
+    const link = find('[data-test-notes-open]') as HTMLElement
+    assert.true(link.scrollWidth <= boxOf(link).width * 2 + 1, 'the title is whole')
+    await resetAppWidth()
   })
 
   test('the board shows the notes by status, and a move changes the status', async function (assert) {

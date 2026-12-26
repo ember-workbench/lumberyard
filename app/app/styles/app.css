@@ -201,3 +201,9 @@ body {
   align-items: center;
   gap: 0.5rem;
 }
+
+@media (max-width: 767px) {
+  .kb-demo-people button {
+    min-height: 44px;
+  }
+}

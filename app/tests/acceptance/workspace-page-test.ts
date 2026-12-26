@@ -2,9 +2,10 @@
 // not repeat the title and the meta that the page shows.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { findAll, visit } from '@ember/test-helpers'
+import { findAll, settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
+import { appWidth, boxOf, resetAppWidth } from '../helpers/workspace.ts'
 import { PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
 import { CODEGEN } from '../../fake/fixtures.ts'
 
@@ -31,6 +32,32 @@ module('Acceptance | workspace page', function (hooks) {
       text: 'Open the published page',
       href: 'https://example.com/millwork/docs/prd/2026-11-20-codegen/index.html',
     })
+  })
+
+  test('the toolbar of the page and the tabs of the side panel have one line under them', async function (assert) {
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+    await appWidth('1440px')
+    const toolbar = boxOf('[data-test-page-toolbar]')
+    const tabs = boxOf('.kb-inspector-tabs')
+    assert.strictEqual(Math.round(tabs.top), Math.round(toolbar.top))
+    assert.strictEqual(Math.round(tabs.bottom), Math.round(toolbar.bottom))
+    await resetAppWidth()
+  })
+
+  test('on a phone, each control of the toolbar, of the side panel and of a new note is 44px', async function (assert) {
+    const small = (selector: string) =>
+      (findAll(selector) as HTMLElement[])
+        .filter(element => element.offsetHeight > 0 && element.offsetHeight < 44)
+        .map(element => `${element.textContent?.trim()}: ${element.offsetHeight}`)
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+    await appWidth('390px')
+    assert.deepEqual(small('.kb-toolbar a, .kb-toolbar button'), [], 'the toolbar')
+    await new PageToolbarHarness(ember()).toggleInspector()
+    await settled()
+    assert.deepEqual(small('.kb-inspector [role="tab"], .kb-inspector button'), [], 'the panel')
+    await visit('/ember-workbench/notes/new')
+    assert.deepEqual(small('.kb-page input, .kb-page select, .kb-page button'), [], 'the form')
+    await resetAppWidth()
   })
 
   test('the inspector button closes and opens the side panel', async function () {
