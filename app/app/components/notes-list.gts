@@ -6,11 +6,10 @@ import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
-import { Button, Empty } from '@ember-joinery/ember'
+import { Button } from '@ember-joinery/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import { DocumentStatus, PublishState } from 'kb/lib/enums'
 import { kbRoom, nameOf, noteFields } from 'kb/lib/records'
-import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
 import type NotesService from 'kb/services/notes'
 import EmptyMessage from './empty-message.gts'
@@ -35,7 +34,6 @@ export type NotesView = 'table' | 'board'
 
 export default class NotesList extends Component {
   @service declare dovetail: DovetailService
-  @service declare flags: FlagsService
   @service declare kb: KbService
   @service declare notes: NotesService
 
@@ -66,7 +64,7 @@ export default class NotesList extends Component {
   }
 
   get allRows(): NoteRow[] {
-    return this.notes.all.map(note => ({
+    const rows = this.notes.all.map(note => ({
       id: note.id,
       title: note.title,
       project: this.kb.project(note.project)?.name ?? note.project,
@@ -75,6 +73,8 @@ export default class NotesList extends Component {
       updatedAt: note.updatedAt ?? '',
       publish: note.publish?.state ?? PublishState.None,
     }))
+    // A phone has no column for the time, so the rows come in the order of the time.
+    return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
   get rows(): NoteRow[] {
@@ -112,14 +112,14 @@ export default class NotesList extends Component {
     this.query = ''
   }
 
-  /** True when the team has no note at all, in the workspace. A filter has nothing to do then. */
+  /** True when the team has no note at all, and a filter has nothing to do then. */
   get isNew(): boolean {
-    return this.flags.viewerV2 && !this.loading && !this.error && !this.allRows.length
+    return !this.loading && !this.error && !this.allRows.length
   }
 
-  /** What the filters do not find, in the workspace, or null when they find a note. */
+  /** What the filters do not find, or null when they find a note. */
   get noMatch(): string | null {
-    if (!this.flags.viewerV2 || this.loading || this.rows.length) return null
+    if (this.loading || this.rows.length) return null
     const query = this.query.trim()
     const status = DocumentStatus.valueFor(this.statusFilter)?.label
     const text = query ? `No notes match “${query}”` : 'No notes'
@@ -170,13 +170,6 @@ export default class NotesList extends Component {
         <NotesGrid @rows={{this.rows}} />
       {{else if this.loading}}
         <p class='kb-muted' data-test-notes-loading>Loading the notes…</p>
-      {{else}}
-        <Empty data-test-notes-empty as |e|>
-          <e.Header>
-            <e.Title>No note</e.Title>
-            <e.Description>No note matches the filters. Write a new one.</e.Description>
-          </e.Header>
-        </Empty>
       {{/if}}
     </section>
   </template>

@@ -1,4 +1,4 @@
-/* The livery tokens of the workspace (the flag `kb.viewer-v2`). They come from the Skillsaw livery
+/* The livery tokens of the workspace. They come from the Skillsaw livery
    of the PRD and ADR pages (the PRD of the re-skin, ui/tokens.css), so the app and its pages look
    like one product. Each name starts with `--ly-`: Joinery has an `--accent` and a `--muted` with
    another meaning. This file is the only place for colour values: the other workspace styles use

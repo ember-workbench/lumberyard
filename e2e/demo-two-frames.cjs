@@ -48,10 +48,19 @@ async function demoFrame(page, login) {
   throw new Error(`the frame of ${login} did not load`)
 }
 
-/** The unread count of the inbox in a frame of the demo. */
+/**
+ * The unread count of the inbox in a frame of the demo. A frame is as narrow as a phone, so the
+ * inbox is in the closed drawer: the text comes from the DOM and not from the screen.
+ */
 async function unread(frame) {
-  const text = await frame.locator('[data-test-inbox-button]').first().innerText()
+  const text = await frame.locator('[data-test-inbox-button]').first().textContent()
   return Number(text.replace(/\D+/g, '') || 0)
+}
+
+/** Opens the side panel of a page, which has the comments. In a narrow frame, it is a drawer. */
+async function openComments(frame) {
+  await frame.locator('[data-test-inspector-toggle]').click({ timeout: WAIT })
+  await frame.locator('[data-test-margin]').waitFor({ timeout: WAIT })
 }
 
 /** Reads `read` until `ok` holds, or the time runs out. */
@@ -104,6 +113,8 @@ async function twoFrames(browser, url) {
     .waitFor({ timeout: WAIT })
   step('Ana comments on', JSON.stringify(picked))
 
+  await openComments(ben)
+
   await ben
     .locator('[data-test-thread] [data-test-comment-body]', { hasText: COMMENT })
     .waitFor({ timeout: WAIT })
@@ -139,6 +150,7 @@ async function narrow(browser, url) {
   const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click()])
   watch(tab, 'tab')
   await pageFrame(tab.mainFrame())
+  await openComments(tab.mainFrame())
   const people = await until(
     () => tab.locator('[data-test-margin] [data-test-dovetail-avatar-label]').allInnerTexts(),
     names => names.some(name => name.includes('Ana Lima')),

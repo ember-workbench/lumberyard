@@ -9,13 +9,11 @@ import { appWidth, audit, resetAppWidth } from '../helpers/workspace.ts'
 import { NotesListHarness } from '../harnesses/notes.ts'
 import { ANA } from '../../fake/fixtures.ts'
 
-const V2 = { 'kb.viewer-v2': true }
-
 module('Acceptance | notes, empty', function (hooks) {
   setupApplicationTest(hooks)
 
   module('an editor', function (hooks) {
-    const kb = setupKb(hooks, { flags: V2 })
+    const kb = setupKb(hooks)
 
     test('with no note, the list says so and offers New note, and no filter is there', async function (assert) {
       await visit('/ember-workbench/notes')
@@ -62,7 +60,7 @@ module('Acceptance | notes, empty', function (hooks) {
   })
 
   module('a member', function (hooks) {
-    setupKb(hooks, { flags: V2, editors: [], members: ['ana'] })
+    setupKb(hooks, { editors: [], members: ['ana'] })
 
     test('a person who cannot write gets no New note', async function (assert) {
       await visit('/ember-workbench/notes')

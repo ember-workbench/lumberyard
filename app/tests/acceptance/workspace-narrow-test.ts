@@ -31,7 +31,7 @@ function sideScroll(): string[] {
 
 module('Acceptance | workspace, narrow', function (hooks) {
   setupApplicationTest(hooks)
-  const kb = setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+  const kb = setupKb(hooks)
   hooks.afterEach(resetAppWidth)
 
   test('the bar of a phone has the name, the search and the menu, each 44px or more', async function (assert) {

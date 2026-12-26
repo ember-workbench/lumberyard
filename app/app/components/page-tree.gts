@@ -1,6 +1,6 @@
-// The tree of the index: each project, its groups, and the pages of each group nested by
-// `parent`. With `@sidebar` (the workspace), each project has a disclosure button, the project
-// and group headers are sticky, and the page of `@activeId` has `aria-current="page"`.
+// The tree of the index in the sidebar: each project, its groups, and the pages of each group nested
+// by `parent`. Each project has a disclosure button, the project and group headers are sticky, and
+// the page of `@activeId` has `aria-current="page"`.
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import { tracked } from '@glimmer/tracking'
@@ -9,7 +9,7 @@ import { on } from '@ember/modifier'
 import { array, fn } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import { modifier } from 'ember-modifier'
-import { Badge, Icon } from '@ember-joinery/ember'
+import { Icon } from '@ember-joinery/ember'
 import { CHEVRON } from 'kb/lib/icons'
 import type KbService from 'kb/services/kb'
 import { currentOrg } from 'kb/lib/org'
@@ -17,7 +17,6 @@ import type { TreeGroup, TreePage, TreeProject } from 'kb/lib/kb-index'
 import { kindLabel } from 'kb/lib/enums'
 
 const deeper = (depth: number | undefined) => (depth ?? 0) + 1
-const pageCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
 /** The one group of a project needs no title in the sidebar. */
 const isOnly = (groups: TreeGroup[]) => groups.length === 1
 const isActive = (id: string, activeId: string | null | undefined) => id === activeId
@@ -46,10 +45,7 @@ const TreeNode: TOC<{
         data-test-tree-page-title
         data-depth='{{if @depth @depth 0}}'
       >{{@node.page.title}}</span>
-      <Badge @variant='outline' class='kb-kind'>{{kindLabel @node.page.kind}}</Badge>
-      {{#if @node.page.status}}<span
-          class='kb-muted kb-tree-status'
-        >{{@node.page.status}}</span>{{/if}}
+      <span class='kb-kind'>{{kindLabel @node.page.kind}}</span>
     </LinkTo>
     {{#if @node.children.length}}
       <ul class='kb-tree-children'>
@@ -116,34 +112,8 @@ const SideProject: TOC<{
   </section>
 </template>
 
-/** One project of the home page: its name, its problem and its groups. */
-const ProjectTree: TOC<{ Args: { entry: TreeProject } }> = <template>
-  <section
-    class='kb-tree-project'
-    aria-labelledby='project-{{@entry.project.slug}}'
-    data-test-tree-project={{@entry.project.slug}}
-  >
-    <h2
-      id='project-{{@entry.project.slug}}'
-      class='kb-tree-project-name'
-      data-test-tree-project-name
-    >
-      {{@entry.project.name}}
-      <span class='kb-muted'>{{pageCount @entry.count}}</span>
-    </h2>
-    {{#if @entry.project.problem}}
-      <p class='kb-muted'>{{@entry.project.problem}}</p>
-    {{/if}}
-    {{#each @entry.groups key='id' as |group|}}
-      <TreeGroupList @group={{group}} />
-    {{/each}}
-  </section>
-</template>
-
 export interface PageTreeSignature {
   Args: {
-    /** The tree of the sidebar: disclosures, sticky headers and the active page. */
-    sidebar?: boolean
     /** The id of the page in view. */
     activeId?: string | null
   }
@@ -164,23 +134,15 @@ export default class PageTree extends Component<PageTreeSignature> {
   }
 
   <template>
-    {{#if @sidebar}}
-      <div class='kb-tree kb-tree--side' data-test-tree>
-        {{#each this.kb.tree key='project.slug' as |entry|}}
-          <SideProject
-            @entry={{entry}}
-            @open={{this.isOpen entry.project.slug}}
-            @onToggle={{this.toggle}}
-            @activeId={{@activeId}}
-          />
-        {{/each}}
-      </div>
-    {{else}}
-      <div class='kb-tree' data-test-tree>
-        {{#each this.kb.tree key='project.slug' as |entry|}}
-          <ProjectTree @entry={{entry}} />
-        {{/each}}
-      </div>
-    {{/if}}
+    <div class='kb-tree' data-test-tree>
+      {{#each this.kb.tree key='project.slug' as |entry|}}
+        <SideProject
+          @entry={{entry}}
+          @open={{this.isOpen entry.project.slug}}
+          @onToggle={{this.toggle}}
+          @activeId={{@activeId}}
+        />
+      {{/each}}
+    </div>
   </template>
 }

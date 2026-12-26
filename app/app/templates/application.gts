@@ -6,26 +6,23 @@ import type RouterService from '@ember/routing/router-service'
 import { on } from '@ember/modifier'
 import { AppShell } from '@ember-joinery/ember'
 import { NARROW } from 'kb/services/layout'
-import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
 import Palette from 'kb/components/palette'
 import WorkspaceSidebar from 'kb/components/workspace-sidebar'
 import WorkspaceMarks from 'kb/components/workspace-marks'
 import WorkspaceMenuBar from 'kb/components/workspace-menu-bar'
 import DemoNotice from 'kb/components/demo-notice'
-import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
 import type LiveryService from 'kb/services/livery'
 
 export default class ApplicationTemplate extends Component {
-  @service declare flags: FlagsService
   @service declare layout: LayoutService
   @service declare livery: LiveryService
   @service declare router: RouterService
 
   /** The data attributes of the shell in the workspace: narrow, and the open drawer. */
   get narrow(): '' | undefined {
-    return this.flags.viewerV2 && this.layout.narrow ? '' : undefined
+    return this.layout.narrow ? '' : undefined
   }
 
   get drawer(): string | undefined {
@@ -67,17 +64,12 @@ export default class ApplicationTemplate extends Component {
 
   /** The page route of the workspace has the inspector in the Aside region. */
   get hasInspector(): boolean {
-    return this.flags.viewerV2 && this.router.currentRouteName === 'page'
+    return this.router.currentRouteName === 'page'
   }
 
   /** `data-state` of the Aside region. */
   get inspectorState(): 'open' | 'closed' {
     return this.layout.inspectorShown ? 'open' : 'closed'
-  }
-
-  /** `data-test-workspace` of the shell, for the tests. */
-  get workspaceMark(): 'true' | undefined {
-    return this.flags.viewerV2 ? 'true' : undefined
   }
 
   /**
@@ -95,11 +87,9 @@ export default class ApplicationTemplate extends Component {
 
   <template>
     <DemoNotice />
-    {{#if this.flags.viewerV2}}
-      <WorkspaceMarks />
-      {{! Out of the sidebar: on a phone, the sidebar is a hidden drawer. }}
-      <Palette @workspace={{true}} />
-    {{/if}}
+    <WorkspaceMarks />
+    {{! Out of the sidebar: on a phone, the sidebar is a hidden drawer. }}
+    <Palette />
     {{#if this.livery.css}}
       {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}
       <style data-kb-livery>{{this.livery.css}}</style>
@@ -111,24 +101,18 @@ export default class ApplicationTemplate extends Component {
       class='kb-shell'
       data-narrow={{this.narrow}}
       data-drawer={{this.drawer}}
-      data-test-workspace={{this.workspaceMark}}
+      data-test-workspace
       as |shell|
     >
-      {{#if this.flags.viewerV2}}
-        <span hidden {{this.watchWidth}}></span>
-        <shell.Sidebar @label='Team' id='kb-sidebar' class='kb-sidebar'>
-          <WorkspaceSidebar />
-        </shell.Sidebar>
-      {{else}}
-        <shell.Header class='kb-bar'>
-          <AppHeader />
-        </shell.Header>
-      {{/if}}
+
+      <span hidden {{this.watchWidth}}></span>
+      <shell.Sidebar @label='Team' id='kb-sidebar' class='kb-sidebar'>
+        <WorkspaceSidebar />
+      </shell.Sidebar>
+
       <shell.Main class='kb-main'>
-        {{#if this.flags.viewerV2}}
-          {{! Less than 768px wide, the sidebar is a drawer: the menu button of the bar opens it. }}
-          <WorkspaceMenuBar />
-        {{/if}}
+        {{! Less than 768px wide, the sidebar is a drawer: the menu button of the bar opens it. }}
+        <WorkspaceMenuBar />
         {{outlet}}
       </shell.Main>
       {{#if this.hasInspector}}
@@ -140,6 +124,7 @@ export default class ApplicationTemplate extends Component {
           {{this.inspectorHost}}
         />
       {{/if}}
+
       {{! It is fixed, out of the grid of the shell. }}
       {{#if this.drawer}}
         {{! A click out of the drawer closes it. Esc closes it too (LayoutService). }}

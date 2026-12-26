@@ -1,5 +1,5 @@
 // The team livery in the workspace and in the pages of the frame (PRD Re-skin and Team Livery,
-// FR-16, FR-17, FR-18), behind the flag `kb.team-livery`, which needs `kb.viewer-v2`.
+// FR-16, FR-17, FR-18), behind the flag `kb.team-livery`.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { settled, visit } from '@ember/test-helpers'
@@ -19,7 +19,7 @@ import type { FakeBackend } from '../../fake/backend.ts'
 const root = () => document.documentElement
 const token = (element: Element, name: string) =>
   getComputedStyle(element).getPropertyValue(name).trim()
-const ON = { 'kb.viewer-v2': true, 'kb.team-livery': true }
+const ON = { 'kb.team-livery': true }
 const liveryRequests = (requests: string[]) => requests.filter(r => r.includes('/livery'))
 const liveryStyle = () => document.querySelector('style[data-kb-livery]')
 
@@ -65,18 +65,8 @@ const seedThread = (backend: FakeBackend) =>
 module('Acceptance | team livery', function (hooks) {
   setupApplicationTest(hooks)
 
-  module('the livery flag without the workspace', function (hooks) {
-    const kb = setupKb(hooks, { flags: { 'kb.team-livery': true }, livery: ACME_LIVERY })
-
-    test('the app does not read the livery, and keeps its colours', async function (assert) {
-      await visit('/ember-workbench')
-      assert.deepEqual(liveryRequests(kb.backend.requests), [])
-      assert.strictEqual(liveryStyle(), null, 'no livery style')
-    })
-  })
-
   module('the workspace without the livery flag', function (hooks) {
-    const kb = setupKb(hooks, { flags: { 'kb.viewer-v2': true }, livery: ACME_LIVERY })
+    const kb = setupKb(hooks, { flags: {}, livery: ACME_LIVERY })
 
     test('the sidebar shows Lumberyard, and the app does not read the livery', async function (assert) {
       await visit('/ember-workbench')
@@ -107,7 +97,7 @@ module('Acceptance | team livery', function (hooks) {
     test('in the dark theme, the active tree row uses the dark accent #8fb0ff (FR-16)', async function (assert) {
       localStorage.setItem(LAYOUT_KEYS.theme, 'dark')
       await visit(`/ember-workbench/p/${CODEGEN}`)
-      const row = document.querySelector('.kb-tree--side [aria-current="page"]')
+      const row = document.querySelector('.kb-tree [aria-current="page"]')
       assert.ok(row, 'the active row')
       assert.strictEqual(token(row as Element, '--ly-accent'), '#8fb0ff')
       assert.strictEqual(token(root(), '--ly-paper'), '#141416', 'the dark paper stays')
