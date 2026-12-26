@@ -858,6 +858,38 @@ describe('the move of a tenant', () => {
     assert.equal(await count(team, 'threads', acme.id), 1, 'the pool opens again')
   })
 
+  it('does not close a pool that a request waits for, also after 5 minutes', async () => {
+    let now = 0
+    let closed = 0
+    let go = () => {}
+    const waits = new Promise<void>(resolve => (go = resolve))
+    const slow: Db = {
+      ...kept(team),
+      query: async (sql, params) => {
+        if (sql === 'select 7 as n') await waits
+        return team.query(sql, params)
+      },
+      close: async () => void closed++,
+    }
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => slow,
+      now: () => now,
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, TEAM_URL)
+    const { db } = await all.route(acme.id)
+    const answer = db.query('select 7 as n')
+    now = 10 * 60_000
+    await all.closeIdle()
+    assert.equal(closed, 0)
+    go()
+    assert.deepEqual((await answer).rows, [{ n: 7 }])
+    await all.closeIdle()
+    assert.equal(closed, 1)
+  })
+
   it('closes the pool of an old link after its last request', async () => {
     let closed = 0
     let go = () => {}

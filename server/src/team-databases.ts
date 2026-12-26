@@ -462,7 +462,7 @@ export class TeamDatabases {
   async closeIdle(): Promise<void> {
     const now = this.#now()
     for (const pool of this.#pools.values())
-      if (pool.db && now - pool.usedAt > TEAM_IDLE_MS) {
+      if (pool.db && pool.uses.size === 0 && now - pool.usedAt > TEAM_IDLE_MS) {
         const db = pool.db
         pool.db = null
         await db.close().catch(this.#o.onError)
