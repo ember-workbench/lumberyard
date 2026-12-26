@@ -22,7 +22,6 @@ docs-app/tmp/
 # The parts of the site that `pnpm site:build` and the guide build write.
 docs/site/guide/
 docs/site/stories/
-docs/site/joinery/
 docs/site/docs/
 docs/site/demo/
 docs/site/404.html
@@ -30,7 +29,10 @@ docs/site/404.html
 # files that it writes from workbench-footer.json (node scripts/workbench-footer/footer.mjs).
 scripts/workbench-footer/
 docs/site/workbench-footer.css
+docs/site/workbench-landing.css
 docs-app/app/components/workbench-footer.gts
 docs-app/app/styles/workbench-footer.css
+docs-app/app/components/workbench-header.gts
+docs-app/app/styles/workbench-guide.css
 # The test fixtures: the tests check their bytes and hashes.
 server/test/fixtures/
