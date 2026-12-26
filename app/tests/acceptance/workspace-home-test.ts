@@ -12,8 +12,6 @@ import { BEN, CODEGEN, ONE_CONTRACT, fixtureIndex } from '../../fake/fixtures.ts
 import { dateLabel } from 'kb/lib/time'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
-const V2 = { 'kb.viewer-v2': true }
-
 // `Nov 20`, or `Nov 20, 2026` when the test runs in a later year.
 const DAY = dateLabel('2026-11-20')
 
@@ -28,7 +26,7 @@ module('Acceptance | workspace home', function (hooks) {
   hooks.afterEach(resetAppWidth)
 
   module('signed in', function (hooks) {
-    const kb = setupKb(hooks, { flags: V2 })
+    const kb = setupKb(hooks)
 
     test('the index is the page: each page has a row in the main column, in view', async function (assert) {
       await visit('/ember-workbench')
@@ -156,7 +154,7 @@ module('Acceptance | workspace home', function (hooks) {
       assert.strictEqual(computed('[data-test-home-side]', 'display'), 'none', 'no side')
       const home = find('[data-test-home]') as HTMLElement
       assert.true(home.scrollWidth <= 390, `the page is ${home.scrollWidth}px wide`)
-      const shown = findAll('.kb-home-v2 a, .kb-home-v2 button').filter(
+      const shown = findAll('.kb-home a, .kb-home button').filter(
         element => element.getClientRects().length > 0,
       ) as HTMLElement[]
       // The link of a row is as big as the row: a tap on the corner of the row hits it.
@@ -192,7 +190,7 @@ module('Acceptance | workspace home', function (hooks) {
   })
 
   module('signed out', function (hooks) {
-    setupKb(hooks, { me: null, flags: V2 })
+    setupKb(hooks, { me: null })
 
     test('the index shows, with no New note and no comments', async function (assert) {
       await visit('/ember-workbench')
@@ -203,7 +201,7 @@ module('Acceptance | workspace home', function (hooks) {
   })
 
   module('a team with no pages', function (hooks) {
-    setupKb(hooks, { flags: V2, index: { ...fixtureIndex(), projects: [], pages: [] } })
+    setupKb(hooks, { index: { ...fixtureIndex(), projects: [], pages: [] } })
 
     test('the page says that there are no pages yet, and shows no filter', async function (assert) {
       await visit('/ember-workbench')

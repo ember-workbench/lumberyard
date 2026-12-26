@@ -1,15 +1,12 @@
-// A page of the index: its head (title, kind, status, owner), then the page in a frame with its
-// comments (`PageReader`). In the workspace (the flag `kb.viewer-v2`), a toolbar takes the place
-// of the head: the page shows its own title and meta, so the app does not repeat them (FR-5).
+// A page of the index: a toolbar, then the page in a frame with its comments (`PageReader`). The page
+// shows its own title and meta, so the app does not repeat them (FR-5).
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
 import { Empty } from '@ember-joinery/ember'
 import type { IndexPage } from 'kb/lib/kb-index'
-import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
-import PageHead from './page-head.gts'
 import PageToolbar from './page-toolbar.gts'
 import PageReader from './page-reader.gts'
 
@@ -46,7 +43,6 @@ export interface PageViewSignature {
 }
 
 export default class PageView extends Component<PageViewSignature> {
-  @service declare flags: FlagsService
   @service declare kb: KbService
 
   get projectName(): string {
@@ -57,11 +53,7 @@ export default class PageView extends Component<PageViewSignature> {
   <template>
     {{#if @page}}
       <article class='kb-reader' data-test-page-view={{@page.id}}>
-        {{#if this.flags.viewerV2}}
-          <PageToolbar @page={{@page}} @project={{this.projectName}} />
-        {{else}}
-          <PageHead @page={{@page}} @project={{this.projectName}} />
-        {{/if}}
+        <PageToolbar @page={{@page}} @project={{this.projectName}} />
         {{#each (keyed @page) key='id' as |page|}}
           <PageReader
             @page={{page}}

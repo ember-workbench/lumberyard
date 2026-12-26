@@ -14,7 +14,7 @@ import type { Dovetail, Thread, ThreadComment } from '@dovetail-ts/tiptap'
 import { machine } from '@switchyard-ts/ember'
 import { ThreadChart, ThreadMode } from 'kb/lib/charts'
 import { ThreadState } from 'kb/lib/enums'
-import when from 'kb/helpers/when'
+import { dateLabel } from 'kb/lib/time'
 import type { CommentEventKind } from 'kb/services/notes'
 import CommentComposer from './comment-composer.gts'
 
@@ -100,7 +100,7 @@ export class NoteThreadCard extends Component<NoteThreadCardSignature> {
           <li class='kb-comment' data-test-note-comment={{comment.id}}>
             <p class='kb-comment-head'>
               <strong data-test-note-comment-author>{{this.author comment}}</strong>
-              <span class='kb-muted'>{{when comment.createdAt}}</span>
+              <span class='kb-muted'>{{dateLabel comment.createdAt}}</span>
             </p>
             <p class='kb-comment-body' data-test-note-comment-body>{{comment.body}}</p>
           </li>

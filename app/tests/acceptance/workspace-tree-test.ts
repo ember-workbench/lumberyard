@@ -3,10 +3,11 @@
 // home page with no tree of its own.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { find, findAll, visit } from '@ember/test-helpers'
+import { currentURL, find, findAll, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { PageTreeHarness } from '../harnesses/home.ts'
+import { PageViewHarness } from '../harnesses/page.ts'
 import { CODEGEN, ONE_CONTRACT, fixtureIndex } from '../../fake/fixtures.ts'
 import type { KbIndex } from 'kb/lib/kb-index'
 
@@ -30,7 +31,7 @@ function twoGroups(): KbIndex {
 
 module('Acceptance | workspace tree', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, () => ({ flags: { 'kb.viewer-v2': true }, index: twoGroups() }))
+  setupKb(hooks, () => ({ index: twoGroups() }))
 
   test('the active page has aria-current="page" and is in view (FR-4)', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
@@ -39,6 +40,14 @@ module('Acceptance | workspace tree', function (hooks) {
     const row = box(find('[data-test-tree-link][aria-current="page"]'))
     const pane = box(find('.kb-side-body'))
     assert.true(row.top >= pane.top && row.bottom <= pane.bottom, 'the row is in view')
+  })
+
+  test('a page of the tree opens in the page view', async function (assert) {
+    await visit('/ember-workbench')
+    await new PageTreeHarness(ember()).open('One contract for the client and the server')
+    const view = new PageViewHarness(ember())
+    await view.title.should.equal('One contract for the client and the server')
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${ONE_CONTRACT}`)
   })
 
   test('the disclosure button of a project hides its pages (FR-4)', async function () {

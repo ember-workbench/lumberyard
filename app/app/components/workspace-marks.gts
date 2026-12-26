@@ -7,7 +7,7 @@ import { restyle } from 'kb/lib/highlights'
 
 /**
  * The livery marks on `<html>`, the shortcuts of the workspace, and the colours of the highlights.
- * It shows nothing. Only with the flag `kb.viewer-v2`.
+ * It shows nothing.
  */
 export default class WorkspaceMarks extends Component {
   @service declare layout: LayoutService

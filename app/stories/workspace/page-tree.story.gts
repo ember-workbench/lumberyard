@@ -14,7 +14,7 @@ export const template = <template>
   <Pane>
     <div class='kb-side'>
       <div class='kb-side-body'>
-        <PageTree @sidebar={{true}} @activeId={{CODEGEN}} />
+        <PageTree @activeId={{CODEGEN}} />
       </div>
     </div>
   </Pane>

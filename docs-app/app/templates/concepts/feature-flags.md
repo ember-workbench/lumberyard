@@ -8,12 +8,11 @@ JSON. The groups `editors` and `signed-in` are available.
 `GET /api/flags` gives the flags of the current user, for example
 `{ "kb.comments": true, "kb.editing": false }`.
 
-| Flag             | When it is off                                                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `kb.comments`    | The pages have no comments, the top bar has no Comments link, and `/comments` says that the comments are off.              |
-| `kb.editing`     | The top bar has no Notes link, and `/notes` says that the notes are off.                                                   |
-| `kb.viewer-v2`   | The app has the top bar and the old reader in place of the workspace. See [Workspace and livery](workspace-and-livery.md). |
-| `kb.team-livery` | The app and the pages have the Lumberyard livery, and the team menu has no Team livery item. It needs `kb.viewer-v2`.      |
+| Flag             | When it is off                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `kb.comments`    | The pages have no comments, the sidebar has no Comments link, and `/comments` says that the comments are off. |
+| `kb.editing`     | The sidebar has no Notes link, and `/notes` says that the notes are off.                                      |
+| `kb.team-livery` | The app and the pages have the Lumberyard livery, and the team menu has no Team livery item.                  |
 
 ## The flag of the installs
 

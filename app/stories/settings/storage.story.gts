@@ -9,7 +9,7 @@ export const story = {
   parameters: { order: 20 },
   setup: [
     ...liveSetup(undefined, {
-      flags: { 'kb.viewer-v2': true, 'lumberyard.storage-modes': true },
+      flags: { 'lumberyard.storage-modes': true },
       owners: ['ana'],
       moveAfter: 3000,
     }),

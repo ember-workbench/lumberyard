@@ -1,5 +1,5 @@
 // The livery of the current team (PRD Re-skin and Team Livery, FR-16, FR-17, FR-18), with the
-// flag `kb.team-livery` (it needs `kb.viewer-v2`). The `org` route loads it with the team, and the
+// flag `kb.team-livery`. The `org` route loads it with the team, and the
 // `page` route reads it again on each page that the user opens, so a member gets a new livery on
 // the next page load. The application template puts `css` in a `<style>`; `applyTo` writes the
 // livery into the document of a page in the frame, next to the highlight styles.

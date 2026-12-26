@@ -8,7 +8,7 @@ import { Badge, Button } from '@ember-joinery/ember'
 import { DocumentStatus, PublishState } from 'kb/lib/enums'
 import { nameOf } from 'kb/lib/records'
 import type { Document } from 'kb/lib/records'
-import when from 'kb/helpers/when'
+import { dateLabel } from 'kb/lib/time'
 import type KbService from 'kb/services/kb'
 
 /** The project, the group and the page above the note. */
@@ -94,7 +94,7 @@ export default class NoteHead extends Component<NoteHeadSignature> {
         <span class='kb-muted'>
           <span data-test-note-owner>{{this.owner}}</span>
           · changed
-          {{when @note.updatedAt}}
+          {{dateLabel @note.updatedAt}}
         </span>
         {{#if @readOnly}}
           <span class='kb-muted' data-test-note-read-only>You can read this note. Only an owner or

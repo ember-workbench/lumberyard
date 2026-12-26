@@ -5,10 +5,10 @@ import { pageRoom } from 'kb/lib/records'
 import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { ConnectionBadgeHarness } from '@dovetail-ts/test-support'
 import { eventually, setupKb } from '../helpers/kb.ts'
 import { clickInPage, painted, selectInPage } from '../helpers/frame.ts'
 import type CommentsService from 'kb/services/comments'
+import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
 import { ANA, BEN, CODEGEN, PAGE_TEXT } from '../../fake/fixtures.ts'
 import { waitFor } from '../../fake/client.ts'
@@ -301,16 +301,16 @@ module('Acceptance | comments', function (hooks) {
       comments: [{ author: BEN, body: 'Is this one or two?' }],
     })
     const view = await openPage()
-    const badge = new ConnectionBadgeHarness(ember())
-    await badge.state.should.equal('online')
+    const side = new WorkspaceSidebarHarness(ember())
+    await side.sync.should.equal('Saved')
 
     kb.backend.network.set(false)
-    await badge.state.should.equal('offline')
+    await side.sync.should.equal('Offline')
     await view.margin.thread(0).reply('Written on the train')
     await view.margin
       .thread(0)
       .comments.should.deep.equal(['Is this one or two?', 'Written on the train'])
-    await badge.queued.should.equal(1)
+    await side.sync.should.equal('Offline, 1 to send')
     assert.strictEqual(
       kb.backend.all('comment').length,
       1,
@@ -318,8 +318,7 @@ module('Acceptance | comments', function (hooks) {
     )
 
     kb.backend.network.set(true)
-    await badge.state.should.equal('online')
-    await badge.queued.should.equal(0)
+    await side.sync.should.equal('Saved')
     const sent = await waitFor(() =>
       ben.all('comment').find(c => c.attributes?.['body'] === 'Written on the train'),
     )

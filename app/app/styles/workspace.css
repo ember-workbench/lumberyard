@@ -1,7 +1,6 @@
-/* The styles of the workspace (the flag `kb.viewer-v2`). A rule for a part of the old layout is
-   under `[data-kb-workspace]`, so the app with the flag off is as before. The other rules are for
-   the classes of the workspace parts (`.kb-side`, `.kb-tree--side`, `.kb-toolbar`, `.kb-inspector`
-   and the rest), which only the workspace renders. Use only the tokens of livery.css: no colour
+/* The styles of the workspace: the sidebar, the home page, the toolbar and the inspector of a page, the
+   bar and the drawers of a phone, and the settings. A rule under `[data-kb-workspace]` is for a
+   part that a library or app.css also has a rule for. Use only the tokens of livery.css: no colour
    value (scripts/livery-colours.test.mjs checks it). */
 
 [data-kb-workspace] body {
@@ -26,11 +25,6 @@
   overflow: hidden;
   border-inline-end: 1px solid var(--ly-line);
   background: var(--ly-paper);
-}
-
-/* Without the bar, the page uses the full height. */
-[data-kb-workspace] .kb-reader {
-  height: calc(100dvh - var(--kb-demo-height, 0px));
 }
 
 .kb-side {
@@ -377,16 +371,17 @@
   padding: 10px var(--ly-space-3) var(--ly-space-4);
 }
 
-.kb-tree--side {
-  display: block;
+:is(.kb-tree-pages, .kb-tree-children) {
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.kb-tree--side .kb-tree-project + .kb-tree-project {
+.kb-tree .kb-tree-project + .kb-tree-project {
   margin-top: 6px;
 }
 
-.kb-tree--side .kb-tree-project-name {
+.kb-tree .kb-tree-project-name {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -441,7 +436,7 @@
   transform: rotate(-90deg);
 }
 
-.kb-tree--side .kb-tree-group-title {
+.kb-tree .kb-tree-group-title {
   position: sticky;
   top: var(--kb-tree-project-height);
   z-index: 1;
@@ -453,19 +448,11 @@
   color: var(--ly-muted);
   font-size: var(--ly-text-xs);
   font-weight: 500;
-  letter-spacing: normal;
   line-height: 20px;
-  text-transform: none;
 }
 
-.kb-tree--side .kb-tree-children {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.kb-tree--side .kb-tree-link {
-  flex-wrap: nowrap;
+.kb-tree .kb-tree-link {
+  display: flex;
   align-items: flex-start;
   gap: var(--ly-space-2);
   margin-top: 2px;
@@ -474,29 +461,30 @@
   color: var(--ly-text);
   font-size: var(--ly-text-sm);
   line-height: 20px;
+  text-decoration: none;
 }
 
 /* A page under a page is 16px in, and the row is as wide as the others. */
-.kb-tree--side .kb-tree-children .kb-tree-link {
+.kb-tree .kb-tree-children .kb-tree-link {
   padding-inline-start: 26px;
 }
 
-.kb-tree--side .kb-tree-children .kb-tree-children .kb-tree-link {
+.kb-tree .kb-tree-children .kb-tree-children .kb-tree-link {
   padding-inline-start: 42px;
 }
 
-.kb-tree--side .kb-tree-link:hover {
+.kb-tree .kb-tree-link:hover {
   background: var(--ly-accent-soft);
 }
 
-.kb-tree--side .kb-tree-link[aria-current='page'] {
+.kb-tree .kb-tree-link[aria-current='page'] {
   background: var(--ly-accent-soft);
   color: var(--ly-accent-ink);
   font-weight: 500;
 }
 
 /* The kind first, in one column. A long kind takes the room that it needs. */
-.kb-tree--side .kb-kind {
+.kb-tree .kb-kind {
   display: block;
   flex: none;
   order: -1;
@@ -508,20 +496,41 @@
   font: 12px / 20px var(--ly-font-mono);
 }
 
-.kb-tree--side .kb-tree-status {
-  display: none;
-}
-
 /* ---------- the home page: the index, and the side (FR-8) ---------- */
 
+/* The other screens have the edges and the title of the home page. */
+[data-kb-workspace] .kb-page {
+  max-width: none;
+  margin: 0;
+  padding: 36px 40px var(--ly-space-7) var(--ly-space-7);
+}
+
 [data-kb-workspace] .kb-page-head h1 {
+  margin: 0;
   color: var(--ly-ink);
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: normal;
+  line-height: 36px;
+}
+
+[data-kb-workspace] .kb-page-head p {
+  margin: var(--ly-space-1) 0 0;
+  font-size: var(--ly-text-sm);
+  line-height: 20px;
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-page {
+  padding: 22px var(--ly-space-4) var(--ly-space-6);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-page-head h1 {
+  font-size: 26px;
+  line-height: 32px;
 }
 
 /* The width of the main column, not of the window, says where the side goes. */
-.kb-home-v2 {
+.kb-home {
   display: grid;
   min-height: 100%;
   color: var(--ly-text);
@@ -855,7 +864,7 @@
 
 /* A phone: the rows go from edge to edge, each control is 44px, and the last change is a line at
    the end in place of the side. */
-.kb-shell[data-narrow] .kb-home-v2 {
+.kb-shell[data-narrow] .kb-home {
   min-height: calc(100% - var(--kb-menu-height));
 }
 
@@ -945,10 +954,36 @@
   color: var(--ly-muted);
 }
 
+/* ---------- the grids of the notes and of the comments ---------- */
+
+.kb-grid-box a,
+.kb-grid-box a:visited {
+  color: var(--ly-accent-ink);
+  font-weight: 500;
+  text-underline-offset: 2px;
+}
+
 /* ---------- an empty list ---------- */
 
 .kb-empty {
   padding: var(--ly-space-5) 0;
+}
+
+.kb-empty:has(> .kb-empty-icon) {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+}
+
+.kb-empty-icon {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  height: 48px;
+  border-radius: var(--ly-radius-md);
+  background: var(--ly-accent-soft);
+  color: var(--ly-accent-ink);
 }
 
 .kb-empty-title {
@@ -992,7 +1027,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ly-space-2) var(--ly-space-3);
-  min-height: 48px;
+  box-sizing: border-box;
+  min-height: 57px;
   padding: var(--ly-space-1) var(--ly-space-4);
   border-bottom: 1px solid var(--ly-line);
   background: var(--ly-surface);
@@ -1048,9 +1084,14 @@
   display: none;
 }
 
-.kb-inspector-tabs {
+/* As high as the toolbar of the page, so the two lines are one. */
+.kb-inspector .kb-inspector-tabs {
+  align-items: stretch;
+  box-sizing: border-box;
   width: 100%;
-  padding: var(--ly-space-2) var(--ly-space-3) 0;
+  height: 57px;
+  padding: 0 var(--ly-space-3);
+  border-radius: 0;
   border-bottom: 1px solid var(--ly-line);
 }
 
@@ -1272,7 +1313,35 @@
   background: color-mix(in oklab, var(--ly-ink) 40%, transparent);
 }
 
-/* A narrow toolbar: the breadcrumb on its own line. */
+/* On a phone, each control of a page, of a form and of the side panel is 44px. */
+.kb-shell[data-narrow] .kb-toolbar-tools :is(a, button),
+.kb-shell[data-narrow] .kb-note-form :is(input, select, button),
+.kb-shell[data-narrow] .kb-inspector :is(button, .jn-button) {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.kb-shell[data-narrow] .kb-toolbar-link {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* A narrow toolbar: the breadcrumb on its own line, and the rest on one line. */
+.kb-shell[data-narrow] .kb-toolbar {
+  gap: 0 var(--ly-space-2);
+  padding-block: var(--ly-space-2) 0;
+}
+
+.kb-shell[data-narrow] .kb-toolbar-tools {
+  gap: 0;
+}
+
+.kb-shell[data-narrow] .kb-toolbar-link {
+  gap: var(--ly-space-1);
+  padding-inline: var(--ly-space-1);
+}
+
 .kb-shell[data-narrow] .kb-toolbar-crumbs {
   flex-basis: 100%;
 }

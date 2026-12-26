@@ -18,7 +18,7 @@ const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Editor', member:
 
 export interface TeamMenuSignature {
   Element: HTMLButtonElement | HTMLAnchorElement
-  /** The content of the button, with the name of the team. The default is the name. */
+  /** The content of the button. It gets the name of the team. */
   Blocks: { default: [team: string] }
 }
 
@@ -79,17 +79,12 @@ export default class TeamMenu extends Component<TeamMenuSignature> {
       <Button
         @variant='ghost'
         @size='sm'
-        class={{if (has-block) 'kb-side-brand' 'kb-team'}}
+        class='kb-side-brand'
         data-test-team-menu
         {{m.trigger}}
         ...attributes
       >
-        {{#if (has-block)}}
-          {{yield this.name}}
-        {{else}}
-          <span data-test-team-name>{{this.name}}</span>
-          <span aria-hidden='true'>▾</span>
-        {{/if}}
+        {{yield this.name}}
       </Button>
       <m.Content class='kb-team-list' data-test-team-list>
         <m.Label>Your teams</m.Label>

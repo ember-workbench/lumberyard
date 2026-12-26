@@ -1,7 +1,6 @@
-// The sidebar of the workspace (the flag `kb.viewer-v2`). It has each part of the bar
-// (`AppHeader`): the brand, which is the team menu, the search, the links, the inbox, the user with
-// the sync state, the sign-in. It adds the page tree and the theme button. The collapse button
-// and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state. With the flag
+// The sidebar of the workspace: the brand, which is the team menu, the search, the links with the
+// inbox, the page tree, the user with the sync state or the sign-in, and the theme button. The
+// collapse button and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state. With the flag
 // `kb.team-livery`, the brand is the logo or the mark of the team, and its name.
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
@@ -113,7 +112,7 @@ export default class WorkspaceSidebar extends Component {
         @openThreads={{this.openThreads}}
       />
       <div class='kb-side-body'>
-        <PageTree @sidebar={{true}} @activeId={{this.activeId}} />
+        <PageTree @activeId={{this.activeId}} />
       </div>
       {{#if this.dovetail.deadLetters.length}}
         <div class='kb-dead-letters'>

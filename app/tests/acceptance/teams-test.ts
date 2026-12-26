@@ -77,7 +77,7 @@ module('Acceptance | teams', function (hooks) {
     test('a team reads its own index and flags', async function (assert) {
       await visit('/acme-labs')
       await new TeamMenuHarness(ember()).name.should.equal('Acme Labs')
-      assert.strictEqual(find('[data-test-home] h1')?.textContent?.trim(), 'Acme Labs')
+      assert.strictEqual(find('[data-test-empty-title]')?.textContent, 'No pages yet')
       assert.true(kb.backend.requests.includes('GET /api/orgs/acme-labs/index'), 'the index')
       assert.true(kb.backend.requests.includes('GET /api/orgs/acme-labs/flags'), 'the flags')
       assert.false(

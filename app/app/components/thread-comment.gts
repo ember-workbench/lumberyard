@@ -6,7 +6,7 @@ import { fn } from '@ember/helper'
 import { Button } from '@ember-joinery/ember'
 import { nameOf } from 'kb/lib/records'
 import type { Comment } from 'kb/lib/records'
-import when from 'kb/helpers/when'
+import { dateLabel } from 'kb/lib/time'
 import CommentComposer from './comment-composer.gts'
 
 const author = (comment: Comment): string => nameOf(comment.author)
@@ -62,7 +62,7 @@ const ThreadComment: TOC<ThreadCommentSignature> = <template>
   <li class='kb-comment' data-test-comment={{@comment.id}}>
     <p class='kb-comment-head'>
       <strong data-test-comment-author>{{author @comment}}</strong>
-      <span class='kb-muted'>{{when @comment.createdAt}}</span>
+      <span class='kb-muted'>{{dateLabel @comment.createdAt}}</span>
       {{#if @comment.editedAt}}<span
           class='kb-muted'
           data-test-comment-edited

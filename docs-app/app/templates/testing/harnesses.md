@@ -15,9 +15,9 @@ the in-page server are async, so the tests need this.
 
 | File          | Harnesses                                                                   |
 | ------------- | --------------------------------------------------------------------------- |
-| `app.ts`      | The top bar, the inbox popover, a route that a flag turns off, `/comments`. |
+| `app.ts`      | The sidebar, the inbox popover, a route that a flag turns off, `/comments`. |
 | `comments.ts` | The margin of a page, a thread, and one comment of a thread.                |
-| `home.ts`     | The tree of the pages and the search.                                       |
+| `home.ts`     | The home page and the page tree.                                            |
 | `notes.ts`    | The notes: the list, the form, the editor and the publish panel.            |
 | `page.ts`     | A page in the frame, with its margin.                                       |
 | `host.ts`     | `host()` sets the host element of a harness class.                          |
