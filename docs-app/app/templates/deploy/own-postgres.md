@@ -63,6 +63,6 @@ The tenant, its members, its repos, the cache of its pages, its tokens, the noti
 users stay in the shared database. The server keeps the URL sealed with `KB_DATABASE_KEY`, and never
 sends it to a browser.
 
-When the deploy gets a new `KB_DATABASE_KEY`, the server cannot read the URL any more, and the pages
-of the team stop. An owner must save the same URL again. Do this before you change to a different
-database, because the server cannot move the rows without the old URL.
+When the deploy gets a new `KB_DATABASE_KEY`, the server cannot read the URL any more, and the
+comments and the notes of the team stop. An owner must save the same URL again. Do this before you
+change to a different database, because the server cannot move the rows without the old URL.
