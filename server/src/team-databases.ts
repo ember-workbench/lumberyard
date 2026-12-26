@@ -9,6 +9,7 @@
 // row is lost. While the rows move, the tenant can only read. A row that comes late to the
 // shared database moves at the next route of the tenant. A team database that a tenant leaves
 // takes no more rows of it, so no row can come late there.
+import pg from 'pg'
 import { migrate, postgresDb } from './db.ts'
 import type { Db } from './db.ts'
 import { checkDatabaseUrl, openSealed, seal } from './seal.ts'
@@ -99,12 +100,18 @@ const jsonOf = (value: unknown) =>
     ? JSON.stringify(value)
     : value
 
-const placeOf = (url: string) => {
-  const { hostname, port, pathname } = new URL(url)
-  return `${hostname.toLowerCase()}:${port || '5432'}${pathname}`
+/**
+ * The database that the Postgres client opens for a URL. One pooler can serve many projects. The
+ * part of the user name after its first dot (as in Supabase), or `options`, then names the project.
+ */
+function placeOf(url: string): string {
+  const { host, port, database, user = '' } = new pg.Client({ connectionString: url })
+  const project = user.split('.').slice(1).join('.')
+  const options = new URL(url).searchParams.get('options')
+  return JSON.stringify([host.toLowerCase(), port, database, project, options])
 }
 
-/** True when two URLs name the same database: the host, the port and the name. */
+/** True when two URLs name the same database. When it is not sure, the answer is false. */
 const sameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b)
 
 /** The tables that move, children first. */

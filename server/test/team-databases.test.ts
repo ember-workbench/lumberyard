@@ -324,6 +324,41 @@ describe('the move of a tenant', () => {
     assert.equal(await count(team, 'threads', acme.id), 1)
   })
 
+  it('takes the rows along to another project behind the same pooler', async () => {
+    const at = (user: string, rest = '') =>
+      `postgres://${user}@pooler.example.com:6543/postgres${rest}`
+    const next = await pgliteDb()
+    const all = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: url => kept(url.includes('two') ? next : team),
+      onError: error => assert.fail(String(error)),
+    })
+    await all.link(acme, at('postgres.one:pw'))
+    for (const same of [
+      at('postgres.one:new'),
+      at('writer.one:pw'),
+      at('postgres%2Eone:pw'),
+      at('postgres.one:pw', '?sslmode=require'),
+    ]) {
+      await all.link(acme, same)
+      assert.equal(await count(team, 'threads', acme.id), 1, `${same} is the same database`)
+    }
+    for (const other of [
+      at('postgres.two:pw'),
+      at('postgres%2Etwo:pw'),
+      at('x:pw', '?user=postgres.two'),
+      at('postgres.one:pw', '?options=reference%3Dtwo'),
+    ]) {
+      await all.link(acme, other)
+      assert.equal(await count(team, 'threads', acme.id), 0, `${other} is another database`)
+      assert.equal(await count(next, 'threads', acme.id), 1)
+      await all.link(acme, at('postgres.one:pw'))
+      assert.equal(await count(team, 'threads', acme.id), 1)
+    }
+    await next.close()
+  })
+
   it('moves a row that comes in after the read of its table', async () => {
     let late = 0
     // Another request saves an update directly after the statement that takes the updates.
