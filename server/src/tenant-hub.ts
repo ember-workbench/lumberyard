@@ -23,6 +23,7 @@ import { Publisher } from './publish.ts'
 import { Reanchor } from './reanchor.ts'
 import { Repos } from './repos.ts'
 import { SqlDocPersistence } from './stores.ts'
+import { LinkError } from './team-databases.ts'
 import type { TeamDatabases } from './team-databases.ts'
 import { SLUG, TenantStore } from './tenants.ts'
 import type { Tenant } from './tenants.ts'
@@ -37,6 +38,8 @@ export interface TenantContext {
   tenant: Tenant
   /** The database of the tenant only. */
   db: Db
+  /** False when the server cannot open the link to the database: each query then gives the reason. */
+  opens: boolean
   repos: Repos
   index: IndexSource
   docs: SqlDocPersistence
@@ -116,7 +119,8 @@ export class TenantHub {
     const drop = () => {
       if (this.#contexts.get(slug) === made) this.#contexts.delete(slug)
     }
-    made.then(context => context ?? drop(), drop)
+    // A context with no database is for one request: the owner can link the database again.
+    made.then(context => (context?.opens ? undefined : drop()), drop)
     return made
   }
 
@@ -146,7 +150,7 @@ export class TenantHub {
   async #make(tenant: Tenant): Promise<TenantContext> {
     const { onError } = this.#o
     const configured = tenant.id === CONFIGURED_TENANT ? this.#o.configured : null
-    const route = (await this.#o.databases?.route(tenant.id)) ?? { db: this.#o.db, readOnly: false }
+    const { opens, ...route } = await this.#databaseOf(tenant)
     const db = tenantDb(route.db, tenant.id, { readOnly: route.readOnly })
     const repos = new Repos(db, tenantDb(this.#o.db, tenant.id))
     const index = await this.#indexOf(tenant)
@@ -162,7 +166,25 @@ export class TenantHub {
     const stores = { repos, docs, index, feed }
     const publisher = new Publisher({ ...stores, github, workbenchRepo, workbenchDir, onError })
     const grant = (user: KbUser | null) => this.#grant(tenant, user)
-    return { tenant, db, repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+    const parts = { repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+    return { tenant, db, opens, ...parts }
+  }
+
+  /**
+   * The database of a tenant. When the server cannot open its link (KB_DATABASE_KEY changed), each
+   * query gives the reason. The routes of the storage do not need this database, so the owner can
+   * still link it again.
+   */
+  async #databaseOf(tenant: Tenant): Promise<{ db: Db; readOnly: boolean; opens: boolean }> {
+    try {
+      const route = await this.#o.databases?.route(tenant.id)
+      return { db: this.#o.db, readOnly: false, ...route, opens: true }
+    } catch (error) {
+      if (!(error instanceof LinkError)) throw error
+      const refuse = () => Promise.reject(error)
+      const db = { query: refuse, transaction: refuse, close: async () => {} }
+      return { db, readOnly: false, opens: false }
+    }
   }
 
   /** Where the notes of an installed tenant go: its own repos, and no Workbench repo. */

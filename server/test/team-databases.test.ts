@@ -1316,6 +1316,43 @@ describe('the storage routes of an owner', () => {
     }
   })
 
+  it('lets the owner link the database again after a change of KB_DATABASE_KEY', async () => {
+    const context = await kb.tenants.get('acme-labs')
+    assert.ok(context)
+    const thread = threadRow(CY.id)
+    await context.repos.insertThread(thread)
+    await context.repos.insertComment({
+      id: randomUUID(),
+      threadId: thread.id,
+      body: 'In Acme',
+      deleted: false,
+      authorId: CY.id,
+      createdAt: thread.createdAt,
+      editedAt: null,
+    })
+    assert.equal((await put(CY, { provider: 'url', url: TEAM_URL })).status, 202)
+    await until('linked')
+    await db.query('update tenant_databases set url_sealed = $1', [
+      seal('another-key-with-more-than-32-characters!!', TEAM_URL),
+    ])
+    kb.tenants.forget('acme-labs')
+    const threads = () => call('/api/orgs/acme-labs/threads', CY)
+    assert.equal((await threads()).status, 500, 'the server cannot read the data')
+    assert.equal((await state()).database?.state, 'linked')
+    const loaded = (await kb.tenants.loaded()).map(c => c.tenant.slug)
+    assert.ok(!loaded.includes('acme-labs'), 'a job for all tenants does not stop at this one')
+    const back = await put(CY, { provider: 'hosted' })
+    assert.equal(back.status, 409)
+    assert.match(await back.text(), /KB_DATABASE_KEY changed.* Link it again/)
+    assert.equal((await put(CY, { provider: 'url', url: TEAM_URL })).status, 202)
+    let text = ''
+    for (let i = 0; i < 200 && !text.includes(thread.id); i++) {
+      await new Promise(r => setTimeout(r, 10))
+      text = await (await threads()).text()
+    }
+    assert.ok(text.includes(thread.id), 'the team has its data again')
+  })
+
   it('makes no context that writes to a database that the tenant leaves', async () => {
     const seen: string[] = []
     const insert = `insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'NEW')`
