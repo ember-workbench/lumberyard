@@ -75,9 +75,9 @@ export default class PageFrame extends Component<PageFrameSignature> {
   /** The theme of the last `theme` message. */
   #sentTheme: Theme | undefined
 
-  /** The theme of the page: the theme of the workspace, or light with the old layout. */
+  /** The theme of the page: the theme of the workspace. */
   get theme(): Theme {
-    return this.flags.viewerV2 ? this.layout.theme : 'light'
+    return this.layout.theme
   }
 
   get src(): string {

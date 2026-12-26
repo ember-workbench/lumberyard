@@ -12,7 +12,7 @@ export const HIGHLIGHT = {
   draft: 'kb-draft',
 } as const
 
-/** The colours of the highlights with the flag `kb.viewer-v2` off. */
+/** The colours of the highlights out of the workspace (a page with no `data-kb-workspace`). */
 const COLOURS = {
   thread: 'rgb(251 146 60 / 0.28)',
   active: 'rgb(251 146 60 / 0.6)',

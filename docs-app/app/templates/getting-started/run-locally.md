@@ -31,7 +31,7 @@ pnpm --filter kb start
 ```
 
 Vite serves the app, and sends `/api`, `/auth` and `/dovetail` (with the WebSocket) to the
-server. Open the URL that Vite prints. Use **Dev sign-in** in the top bar, and sign in as `ana`.
+server. Open the URL that Vite prints. Use **Dev sign-in** in the sidebar, and sign in as `ana`.
 The stories of the app are at `/jig/` on the same server.
 
 To use another server, set `KB_SERVER`, for example `KB_SERVER=http://localhost:5000`.

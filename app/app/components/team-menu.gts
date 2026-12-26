@@ -16,7 +16,13 @@ import StorageDialog from './storage-dialog.gts'
 
 const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Editor', member: 'Member' }
 
-export default class TeamMenu extends Component {
+export interface TeamMenuSignature {
+  Element: HTMLButtonElement | HTMLAnchorElement
+  /** The content of the button. It gets the name of the team. */
+  Blocks: { default: [team: string] }
+}
+
+export default class TeamMenu extends Component<TeamMenuSignature> {
   @service declare api: ApiService
   @service declare flags: FlagsService
   @service declare router: RouterService
@@ -70,9 +76,15 @@ export default class TeamMenu extends Component {
 
   <template>
     <DropdownMenu @name='team' as |m|>
-      <Button @variant='ghost' @size='sm' class='kb-team' data-test-team-menu {{m.trigger}}>
-        <span data-test-team-name>{{this.name}}</span>
-        <span aria-hidden='true'>▾</span>
+      <Button
+        @variant='ghost'
+        @size='sm'
+        class='kb-side-brand'
+        data-test-team-menu
+        {{m.trigger}}
+        ...attributes
+      >
+        {{yield this.name}}
       </Button>
       <m.Content class='kb-team-list' data-test-team-list>
         <m.Label>Your teams</m.Label>

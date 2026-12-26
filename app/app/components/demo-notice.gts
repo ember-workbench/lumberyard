@@ -14,11 +14,18 @@ export default class DemoNotice extends Component {
   // The page of a page is as high as the window under the bars: it subtracts the notice too.
   measure = modifier((element: HTMLElement) => {
     const root = document.documentElement
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty('--kb-demo-height', `${element.offsetHeight}px`),
-    )
+    let frame = 0
+    // The change waits for the next frame: a change of layout in the callback of the observer
+    // makes the browser report a loop (the workspace is as high as the window under the notice).
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() =>
+        root.style.setProperty('--kb-demo-height', `${element.offsetHeight}px`),
+      )
+    })
     observer.observe(element)
     return () => {
+      cancelAnimationFrame(frame)
       observer.disconnect()
       root.style.removeProperty('--kb-demo-height')
     }

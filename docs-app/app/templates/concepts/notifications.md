@@ -1,7 +1,7 @@
 # Notifications
 
 The server sends a notification to the `user:<user id>` room of a person, with Dovetail. The app
-shows the notifications in the inbox: a bell in the top bar with the unread count, and a panel.
+shows the notifications in the inbox: the Inbox link of the sidebar with the unread count, and a panel.
 A new notification also shows as a toast.
 
 | Event                       | Verb        | To                                               |

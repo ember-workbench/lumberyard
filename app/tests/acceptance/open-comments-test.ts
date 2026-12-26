@@ -3,10 +3,11 @@
 import { module, test } from 'qunit'
 import { pageRoom } from 'kb/lib/records'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, visit } from '@ember/test-helpers'
+import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { GridHarness } from '@ember-lattice/test-support'
 import { setupKb } from '../helpers/kb.ts'
+import { appWidth, audit, boxOf, resetAppWidth } from '../helpers/workspace.ts'
 import { OpenCommentsHarness } from '../harnesses/app.ts'
 import { ANA, BEN, CODEGEN, OFFLINE } from '../../fake/fixtures.ts'
 
@@ -69,6 +70,35 @@ module('Acceptance | open comments', function (hooks) {
     await list.threadIds.should.deep.equal([outdated])
     await list.filterText('nothing like this')
     await list.isEmpty.should.equal(true)
+    await list.emptyTitle.should.equal('No threads match “nothing like this”')
+    await list.clearFilter()
+    await grid.rowCount.should.equal(3)
+  })
+
+  test('with no thread, the list says how to start one, and no filter is there', async function (assert) {
+    const { list } = await openList()
+    await list.emptyTitle.should.equal('No comments yet')
+    assert.strictEqual(find('[data-test-comments-query]'), null)
+    for (const width of ['1440px', '390px']) {
+      await appWidth(width)
+      const icon = boxOf('[data-test-empty-icon]')
+      const [title, text] = [boxOf('[data-test-empty-title]'), boxOf('[data-test-empty-text]')]
+      assert.true(icon.right <= title.left && icon.right <= text.left, 'the icon is at the left')
+      assert.true(icon.top < title.bottom && icon.bottom > text.top, 'it spans the two lines')
+      assert.deepEqual(await audit(), [], width)
+    }
+    await resetAppWidth()
+  })
+
+  test('with resolved threads only, the list names its filter, and Clear the filter shows them', async function () {
+    const { open, outdated } = seed()
+    const ben = await kb.client(BEN)
+    await ben.setState(open, 'resolved')
+    await ben.setState(outdated, 'resolved')
+    const { list, grid } = await openList()
+    await list.emptyTitle.should.equal('No threads with the state Not resolved')
+    await list.clearFilter()
+    await grid.rowCount.should.equal(3)
   })
 
   test('a header sorts its column', async function () {

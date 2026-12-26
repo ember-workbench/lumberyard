@@ -1,7 +1,7 @@
-// The layout of the workspace (the flag `kb.viewer-v2`): the open sidebar and inspector, the tab
+// The layout of the workspace: the open sidebar and inspector, the tab
 // of the inspector and the theme. The state stays in localStorage for the next visit. `start`
 // marks the root element for the livery styles and listens for the shortcuts Cmd+B (Ctrl+B) and
-// Cmd+period (Ctrl+period). With the flag off, nothing calls `start`, so the app is as before.
+// Cmd+period (Ctrl+period). The application template calls `start`.
 import Service from '@ember/service'
 import { getOwner } from '@ember/owner'
 import type ApplicationInstance from '@ember/application/instance'
@@ -151,6 +151,19 @@ export default class LayoutService extends Service {
     if (narrow === this.narrow) return
     this.narrow = narrow
     if (!narrow) this.closeDrawer()
+  }
+
+  /** Opens the palette. The palette of the workspace gives it. */
+  openPalette: (() => void) | null = null
+
+  /** The search of the sidebar and of the bar of a phone. An open drawer closes first. */
+  search = (): void => {
+    const opener = this.#opener
+    this.#opener = null
+    this.closeDrawer()
+    // The palette gives the focus back to the element that has it now.
+    opener?.focus()
+    this.openPalette?.()
   }
 
   closeDrawer = (): void => {

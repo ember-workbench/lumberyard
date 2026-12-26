@@ -1,18 +1,19 @@
-// The bar of the app, the routes that a flag turns off, and the open comments.
+// The sidebar of the app, the team menu, the routes that a flag turns off, and the open comments.
 import { ComponentHarness, role, testId } from '@harnessed-ts/core'
 import { InboxButtonHarness, InboxHarness } from '@dovetail-ts/test-support'
 import { harnessOf, host } from './host.ts'
 
 const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
 
-/** The bar of the app (`components/app-header.gts`). */
-export class AppHeaderHarness extends ComponentHarness {
-  /** The links of the bar, as `Pages`, `Comments`, `Notes`. */
+/** The sidebar of the workspace (`components/workspace-sidebar.gts`). */
+export class WorkspaceSidebarHarness extends ComponentHarness {
+  /** The links of the sidebar, as `Pages`, `Comments`, `Notes`, with no count. */
   async links(): Promise<string[]> {
-    return (await this.elementBy(testId('nav')).texts()).map(clean)
+    const texts = await this.elementBy(testId('nav')).texts()
+    return texts.map(text => clean(text).replace(/ \d+( open)?$/, ''))
   }
 
-  /** True when a button of the bar has this accessible name. */
+  /** True when a button of the sidebar has this accessible name. */
   async hasNamedButton(name: string | RegExp): Promise<boolean> {
     return (await this.elementBy(role('button', { name })).count()) > 0
   }
@@ -30,18 +31,11 @@ export class AppHeaderHarness extends ComponentHarness {
     return (await this.elementBy(testId('inbox-button')).count()) > 0
   }
 
-  /** Opens the inbox, and gives its panel (in a popover, out of the bar). */
+  /** Opens the inbox, and gives its panel (in a popover, out of the sidebar). */
   async openInbox(): Promise<void> {
     await this.inboxButton.click()
   }
-}
-host(AppHeaderHarness, testId('app-header'))
 
-/**
- * The sidebar of the workspace (`components/workspace-sidebar.gts`, the flag `kb.viewer-v2`). It
- * has each part of the bar, so it has the API of `AppHeaderHarness`, and the parts of a pane.
- */
-export class WorkspaceSidebarHarness extends AppHeaderHarness {
   /** The count of open threads on the Comments link, or '' when it shows none. */
   async commentsCount(): Promise<string> {
     const count = this.elementBy(testId('comments-count'))
@@ -82,6 +76,16 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
     return (await user.count()) ? clean(await user.text()) : ''
   }
 
+  /** The sync state of the live client, as `Saved`. */
+  async sync(): Promise<string> {
+    return clean(await this.elementBy(testId('sync')).text())
+  }
+
+  /** The count of the pages on the Pages link. */
+  async pagesCount(): Promise<string> {
+    return clean(await this.elementBy(testId('pages-count')).text())
+  }
+
   /** True when the sync state of the live client shows. */
   async hasSync(): Promise<boolean> {
     return (await this.elementBy(testId('sync')).count()) > 0
@@ -104,12 +108,17 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
     return (await logo.count()) ? logo.attribute('alt') : null
   }
 
-  /** True when the brand link has exactly the accessible name `name`. */
-  async hasBrandLink(name: string): Promise<boolean> {
-    return (await this.elementBy(role('link', { name, exact: true })).count()) > 0
+  /** The line under the name: the team, or `Lumberyard` when the name is the team. */
+  async brandTeam(): Promise<string> {
+    return clean(await this.elementBy(testId('brand-team')).text())
   }
 
-  /** Presses a key on the brand link, the first control of the sidebar. */
+  /** True when the brand, which is the team menu, has exactly the accessible name `name`. */
+  async hasBrandButton(name: string): Promise<boolean> {
+    return (await this.elementBy(role('button', { name, exact: true })).count()) > 0
+  }
+
+  /** Presses a key on the brand, the first control of the sidebar. */
   async pressOnFirst(key: string): Promise<void> {
     await this.elementBy(testId('brand')).press(key)
   }
@@ -162,6 +171,16 @@ export class OpenCommentsHarness extends ComponentHarness {
     return (await this.elementBy(testId('comments-empty')).count()) > 0
   }
 
+  /** The message of the empty list, as `No comments yet`, or ''. */
+  async emptyTitle(): Promise<string> {
+    const title = this.elementBy(testId('empty-title'))
+    return (await title.count()) ? clean(await title.text()) : ''
+  }
+
+  async clearFilter(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Clear the filter' })).click()
+  }
+
   /** The thread id of each row, in the order of the grid. */
   async threadIds(): Promise<(string | null)[]> {
     return this.elementBy(testId('comments-open')).map(link =>
@@ -176,11 +195,11 @@ export class OpenCommentsHarness extends ComponentHarness {
 }
 host(OpenCommentsHarness, testId('open-comments'))
 
-/** The team button of the bar (`components/team-menu.gts`). It opens the team list. */
+/** The team button (`components/team-menu.gts`), the brand of the sidebar. It opens the team list. */
 export class TeamMenuHarness extends ComponentHarness {
   /** The name of the current team. */
   async name(): Promise<string> {
-    return clean(await this.elementBy(testId('team-name')).text())
+    return clean(await this.elementBy(testId('brand-team')).text())
   }
 
   async open(): Promise<void> {
@@ -249,6 +268,16 @@ export class WorkspaceHarness extends ComponentHarness {
   /** The open drawer: `sidebar`, `inspector`, or null. */
   async drawer(): Promise<string | null> {
     return this.self.attribute('data-drawer')
+  }
+
+  /** Opens the search with the button of the bar of a phone. */
+  async openSearch(): Promise<void> {
+    await this.elementBy(testId('menu-search')).click()
+  }
+
+  /** What the bar of a phone says about the connection: `Offline`, or ''. */
+  async barOffline(): Promise<string> {
+    return clean(await this.elementBy(testId('offline')).text())
   }
 
   /** Opens the sidebar drawer with the menu button. */

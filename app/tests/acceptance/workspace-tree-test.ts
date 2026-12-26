@@ -3,20 +3,35 @@
 // home page with no tree of its own.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { find, findAll, visit } from '@ember/test-helpers'
+import { currentURL, find, findAll, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
-import { PageSearchHarness, PageTreeHarness, RecentChangesHarness } from '../harnesses/home.ts'
-import { CODEGEN } from '../../fake/fixtures.ts'
+import { PageTreeHarness } from '../harnesses/home.ts'
+import { PageViewHarness } from '../harnesses/page.ts'
+import { CODEGEN, ONE_CONTRACT, fixtureIndex } from '../../fake/fixtures.ts'
+import type { KbIndex } from 'kb/lib/kb-index'
 
 const box = (element: Element | null) => {
   if (!element) throw new Error('No element.')
   return element.getBoundingClientRect()
 }
 
+/** The fixture index with the ADR in a second group of Millwork. */
+function twoGroups(): KbIndex {
+  const index = fixtureIndex()
+  const [millwork] = index.projects
+  const adr = index.pages.find(page => page.id === ONE_CONTRACT)
+  if (!millwork || !adr) throw new Error('The fixture has no ADR.')
+  adr.parent = null
+  const codegen = millwork.groups[0]
+  if (codegen) codegen.pages = [CODEGEN]
+  millwork.groups.push({ id: 'rules', title: 'Rules', summary: '', pages: [ONE_CONTRACT] })
+  return index
+}
+
 module('Acceptance | workspace tree', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+  setupKb(hooks, () => ({ index: twoGroups() }))
 
   test('the active page has aria-current="page" and is in view (FR-4)', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
@@ -25,6 +40,14 @@ module('Acceptance | workspace tree', function (hooks) {
     const row = box(find('[data-test-tree-link][aria-current="page"]'))
     const pane = box(find('.kb-side-body'))
     assert.true(row.top >= pane.top && row.bottom <= pane.bottom, 'the row is in view')
+  })
+
+  test('a page of the tree opens in the page view', async function (assert) {
+    await visit('/ember-workbench')
+    await new PageTreeHarness(ember()).open('One contract for the client and the server')
+    const view = new PageViewHarness(ember())
+    await view.title.should.equal('One contract for the client and the server')
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${ONE_CONTRACT}`)
   })
 
   test('the disclosure button of a project hides its pages (FR-4)', async function () {
@@ -37,6 +60,13 @@ module('Acceptance | workspace tree', function (hooks) {
     await tree.shows('Offline writes that always arrive').should.equal(true)
     await tree.toggle('millwork')
     await tree.shows('Codegen from one contract').should.equal(true)
+  })
+
+  test('a project with one group shows no title of the group, and one with more shows each', async function () {
+    await visit('/ember-workbench')
+    const tree = new PageTreeHarness(ember())
+    await tree.projects.should.deep.equal(['Millwork', 'Dovetail'])
+    await tree.groups.should.deep.equal(['Codegen', 'Rules'])
   })
 
   test('the project and group headers are sticky, and do not cover a focused row (FR-3)', async function (assert) {
@@ -61,16 +91,9 @@ module('Acceptance | workspace tree', function (hooks) {
     )
   })
 
-  test('the home page shows the tree one time, in the sidebar, and the recent changes (FR-8)', async function (assert) {
+  test('the home page has no tree of its own (FR-8)', async function (assert) {
     await visit('/ember-workbench')
     assert.strictEqual(findAll('[data-test-tree]').length, 1, 'one tree')
     assert.ok(find('.kb-sidebar [data-test-tree]'), 'in the sidebar')
-    await new PageSearchHarness(ember()).search('write queue')
-    await new PageSearchHarness(ember()).titles.should.include('The write queue')
-    await new RecentChangesHarness(ember()).changes.should.deep.equal([
-      'Codegen from one contract First version Ben Okafor, 2026-11-20',
-      'Offline writes that always arrive First version Ben Okafor, 2026-11-20',
-      'One contract for the client and the server First version Ben Okafor, 2026-11-20',
-    ])
   })
 })

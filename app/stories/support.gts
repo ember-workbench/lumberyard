@@ -144,7 +144,7 @@ export const Margin: TOC<{ Element: HTMLDivElement; Blocks: { default: [] } }> =
 </template>
 
 /**
- * The setup of a workspace story (the flag `kb.viewer-v2`): the router, for the links, and the
+ * The setup of a workspace story: the router, for the links, and the
  * mark of the workspace on `<html>`, for the livery styles. The Jig theme tool sets the theme.
  */
 export const workspaceSetup: StorySetup = ({ owner }) => {

@@ -17,7 +17,7 @@ import { LiverySettingsHarness } from '../harnesses/livery.ts'
 import { ACME_LIVERY, PNG_LOGO } from '../../fake/fixtures.ts'
 import type LayoutService from 'kb/services/layout'
 
-const ON = { 'kb.viewer-v2': true, 'kb.team-livery': true }
+const ON = { 'kb.team-livery': true }
 const REPO = { repo: 'acme/handbook', name: 'Acme Labs', accent: '#2f5bd3', accentDark: '#8fb0ff' }
 const URL = '/ember-workbench/settings/livery'
 
@@ -272,7 +272,7 @@ module('Acceptance | livery settings', function (hooks) {
   })
 
   module('the livery flag off', function (hooks) {
-    setupKb(hooks, { flags: { 'kb.viewer-v2': true }, owners: ['ana'] })
+    setupKb(hooks, { flags: {}, owners: ['ana'] })
 
     test('the team menu has no settings item, and the route says that the livery is off', async function () {
       await visit('/ember-workbench')

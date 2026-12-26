@@ -1,6 +1,6 @@
 // FR-1 of the re-skin: the workspace styles take each colour from a livery token. `pnpm test` runs
-// it with `node --test scripts/*.test.mjs`. The styles of the old layout (app.css, comments.css,
-// notes.css) are not in the check: WI-7 removes them.
+// it with `node --test scripts/*.test.mjs`. app.css, comments.css and notes.css use the variables of
+// Joinery, and are not in the check.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'

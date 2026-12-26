@@ -1,4 +1,4 @@
-// The inspector of a page in the workspace (the flag `kb.viewer-v2`): the tabs Comments, Outline
+// The inspector of a page in the workspace: the tabs Comments, Outline
 // and Details (Joinery `Tabs`, the WAI-ARIA tabs pattern, with the arrow keys). The page renders
 // it in the AppShell Aside region. The Comments tab holds the block (the comment margin), and
 // stays rendered while another tab shows, so a comment that is not sent stays.

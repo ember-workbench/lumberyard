@@ -2,18 +2,24 @@
 // over the page, Esc closes them, and the app has no horizontal scroll at 320px.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, find, findAll, settled, visit } from '@ember/test-helpers'
+import {
+  click,
+  currentURL,
+  find,
+  findAll,
+  settled,
+  triggerKeyEvent,
+  visit,
+} from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
-import { audit } from '../helpers/workspace.ts'
+import { appWidth, audit, boxOf, resetAppWidth } from '../helpers/workspace.ts'
 import { WorkspaceHarness, WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
 import { CODEGEN } from '../../fake/fixtures.ts'
 import { selectInPage } from '../helpers/frame.ts'
 import { InspectorHarness } from '../harnesses/page.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
-
-const app = () => document.querySelector('#ember-testing') as HTMLElement
 
 /** The elements of the app (not the frame) that scroll to the side. */
 function sideScroll(): string[] {
@@ -23,24 +29,84 @@ function sideScroll(): string[] {
   })
 }
 
-/** The width of the window of the app. The shell watches its own width. */
-async function width(px: string): Promise<void> {
-  app().style.width = px
-  // A ResizeObserver tells the change after the next frame.
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  await settled()
-}
-
 module('Acceptance | workspace, narrow', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
-  hooks.afterEach(() => {
-    app().style.width = ''
+  const kb = setupKb(hooks)
+  hooks.afterEach(resetAppWidth)
+
+  test('the bar of a phone has the name, the search and the menu, each 44px or more', async function (assert) {
+    await visit('/ember-workbench')
+    await appWidth('390px')
+    const bar = find('[data-test-menu-bar]') as HTMLElement
+    assert.strictEqual(bar.offsetHeight, 56)
+    const controls = [...bar.querySelectorAll<HTMLElement>('a, button')]
+    assert.deepEqual(
+      controls.map(control => control.getAttribute('aria-label') ?? control.textContent?.trim()),
+      ['Lumberyard', 'Search', 'Menu'],
+    )
+    const window = boxOf(bar)
+    for (const control of controls) {
+      const box = boxOf(control)
+      assert.true(control.offsetWidth >= 44 && control.offsetHeight >= 44, 'the size')
+      assert.true(box.left >= window.left && box.right <= window.right, 'in the window')
+    }
+  })
+
+  test('the search of the bar opens the palette in the window, and so does the search of the drawer', async function (assert) {
+    await visit('/ember-workbench')
+    await appWidth('390px')
+    const shell = new WorkspaceHarness(ember())
+    const palette = '[data-test-scribe-palette]'
+    // The palette is on the screen when a click on its field hits it.
+    const shows = () => {
+      const field = find(`${palette} input`)
+      const box = boxOf(field)
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === field
+    }
+    await shell.openSearch()
+    assert.true(shows(), 'from the bar')
+    assert.true(document.activeElement?.matches(`${palette} input`), 'the focus is in it')
+    await triggerKeyEvent(`${palette} input`, 'keydown', 'Escape')
+    assert.strictEqual(find(palette), null, 'Esc closes it')
+    await shell.openMenu()
+    await shell.drawer.should.equal('sidebar')
+    await settled()
+    await click('[data-test-palette-open]')
+    await shell.drawer.should.equal(null)
+    await settled()
+    assert.true(shows(), 'from the drawer')
+    assert.true(document.activeElement?.matches(`${palette} input`), 'the focus stays in it')
+    assert.strictEqual(find('[inert]'), null, 'nothing is inert')
+  })
+
+  test('the bar says when the app is offline, and nothing when it is not', async function () {
+    await visit('/ember-workbench')
+    await appWidth('390px')
+    const shell = new WorkspaceHarness(ember())
+    await shell.barOffline.should.equal('')
+    kb.backend.network.set(false)
+    await shell.barOffline.should.equal('Offline')
+    kb.backend.network.set(true)
+    await shell.barOffline.should.equal('')
+  })
+
+  test('each row of the drawer is 44px or more', async function (assert) {
+    await visit('/ember-workbench')
+    await appWidth('390px')
+    await new WorkspaceHarness(ember()).openMenu()
+    await settled()
+    const controls = findAll('.kb-sidebar a, .kb-sidebar button') as HTMLElement[]
+    assert.true(controls.length > 10, `${controls.length} controls`)
+    for (const control of controls)
+      assert.true(
+        control.offsetHeight >= 44,
+        `${control.textContent?.trim()}: ${control.offsetHeight}`,
+      )
   })
 
   test('the sidebar opens as a drawer over the page, and Esc closes it (FR-2)', async function () {
     await visit('/ember-workbench')
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.isNarrow.should.equal(true)
     await shell.drawer.should.equal(null)
@@ -53,7 +119,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('the focus goes into the drawer, the page under it is inert, and Esc gives the focus back', async function (assert) {
     await visit('/ember-workbench')
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.openMenu()
     await shell.drawer.should.equal('sidebar')
@@ -69,7 +135,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('the open drawer is a modal dialog: the rest of the app is inert, and Shift+Tab stays in it', async function (assert) {
     await visit('/ember-workbench')
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.openMenu()
     await shell.drawer.should.equal('sidebar')
@@ -93,7 +159,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('Ctrl+period does nothing where no inspector is', async function (assert) {
     await visit('/ember-workbench')
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.press('Control+.')
     await shell.drawer.should.equal(null)
@@ -102,7 +168,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('Add comment opens the inspector drawer on the Comments tab', async function () {
     await visit(`/ember-workbench/p/${CODEGEN}`)
-    await width('320px')
+    await appWidth('320px')
     const view = new PageViewHarness(ember())
     await view.isReady.should.equal(true)
     await selectInPage('the same contract', { section: 'summary' })
@@ -115,7 +181,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('the inspector drawer puts the focus on the selected tab', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
-    await width('320px')
+    await appWidth('320px')
     await new PageToolbarHarness(ember()).toggleInspector()
     await new WorkspaceHarness(ember()).drawer.should.equal('inspector')
     await settled()
@@ -127,7 +193,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('the drawer of the inspector closes when the user leaves the page', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await new PageToolbarHarness(ember()).toggleInspector()
     await shell.drawer.should.equal('inspector')
@@ -141,7 +207,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('a link of the drawer closes it, and the backdrop closes it', async function (assert) {
     await visit('/ember-workbench')
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.openMenu()
     await new WorkspaceSidebarHarness(ember()).go('Comments')
@@ -154,7 +220,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('the inspector opens as a drawer, and the stored state does not change', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
-    await width('320px')
+    await appWidth('320px')
     await new PageViewHarness(ember()).isReady.should.equal(true)
     const shell = new WorkspaceHarness(ember())
     await shell.drawer.should.equal(null)
@@ -167,7 +233,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('at 320px, the home page and a page have no horizontal scroll (NFR-3)', async function (assert) {
     await visit('/ember-workbench')
-    await width('320px')
+    await appWidth('320px')
     assert.deepEqual(sideScroll(), [], 'the home page')
     await visit(`/ember-workbench/p/${CODEGEN}`)
     await new PageViewHarness(ember()).isReady.should.equal(true)
@@ -176,7 +242,7 @@ module('Acceptance | workspace, narrow', function (hooks) {
 
   test('axe finds no violation with a drawer open (NFR-1)', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
-    await width('320px')
+    await appWidth('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.openMenu()
     await shell.drawer.should.equal('sidebar')
