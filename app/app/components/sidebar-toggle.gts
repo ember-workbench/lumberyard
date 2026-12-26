@@ -1,4 +1,5 @@
-// The collapse button of the sidebar. In a drawer, it takes the focus when the drawer opens.
+// The collapse button of the sidebar, in its foot. In a drawer it is at the top, where it closes the
+// drawer, and it takes the focus when the drawer opens.
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'

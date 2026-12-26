@@ -7,16 +7,30 @@ import { find, findAll, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { PageTreeHarness } from '../harnesses/home.ts'
-import { CODEGEN } from '../../fake/fixtures.ts'
+import { CODEGEN, ONE_CONTRACT, fixtureIndex } from '../../fake/fixtures.ts'
+import type { KbIndex } from 'kb/lib/kb-index'
 
 const box = (element: Element | null) => {
   if (!element) throw new Error('No element.')
   return element.getBoundingClientRect()
 }
 
+/** The fixture index with the ADR in a second group of Millwork. */
+function twoGroups(): KbIndex {
+  const index = fixtureIndex()
+  const [millwork] = index.projects
+  const adr = index.pages.find(page => page.id === ONE_CONTRACT)
+  if (!millwork || !adr) throw new Error('The fixture has no ADR.')
+  adr.parent = null
+  const codegen = millwork.groups[0]
+  if (codegen) codegen.pages = [CODEGEN]
+  millwork.groups.push({ id: 'rules', title: 'Rules', summary: '', pages: [ONE_CONTRACT] })
+  return index
+}
+
 module('Acceptance | workspace tree', function (hooks) {
   setupApplicationTest(hooks)
-  setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+  setupKb(hooks, () => ({ flags: { 'kb.viewer-v2': true }, index: twoGroups() }))
 
   test('the active page has aria-current="page" and is in view (FR-4)', async function (assert) {
     await visit(`/ember-workbench/p/${CODEGEN}`)
@@ -37,6 +51,13 @@ module('Acceptance | workspace tree', function (hooks) {
     await tree.shows('Offline writes that always arrive').should.equal(true)
     await tree.toggle('millwork')
     await tree.shows('Codegen from one contract').should.equal(true)
+  })
+
+  test('a project with one group shows no title of the group, and one with more shows each', async function () {
+    await visit('/ember-workbench')
+    const tree = new PageTreeHarness(ember())
+    await tree.projects.should.deep.equal(['Millwork', 'Dovetail'])
+    await tree.groups.should.deep.equal(['Codegen', 'Rules'])
   })
 
   test('the project and group headers are sticky, and do not cover a focused row (FR-3)', async function (assert) {

@@ -3,6 +3,7 @@ import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
+import { dateLabel } from 'kb/lib/time'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type KbService from 'kb/services/kb'
 
@@ -50,8 +51,12 @@ export default class PageDetails extends Component<{ Args: { page: IndexPage } }
         <div data-test-detail><dt data-test-detail-term>Status</dt><dd>{{@page.status}}</dd></div>
       {{/if}}
       {{#if @page.date}}
-        <div data-test-detail><dt data-test-detail-term>Created</dt><dd>{{@page.date}}</dd></div>
-        <div data-test-detail><dt data-test-detail-term>Updated</dt><dd>{{this.updated}}</dd></div>
+        <div data-test-detail><dt data-test-detail-term>Created</dt><dd>{{dateLabel
+              @page.date
+            }}</dd></div>
+        <div data-test-detail><dt data-test-detail-term>Updated</dt><dd>{{dateLabel
+              this.updated
+            }}</dd></div>
       {{/if}}
       <RelatedPages @pages={{this.related}} />
     </dl>

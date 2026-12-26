@@ -91,16 +91,18 @@ The server gives four flags (`GET /api/flags`, with Benchdog):
 - `kb.editing`: with it off, the top bar has no Notes link, and `/notes` says that the notes are
   off.
 - `kb.viewer-v2`: the workspace of the re-skin (off by default). With it on, a sidebar
-  (`WorkspaceSidebar`) takes the place of the top bar: the team, the search, the links, the
-  inbox, the page tree, the user with the sync state, and a theme button. It collapses to an
-  icon rail. The home page is the index of the pages: one filter, a section for each project and
+  (`WorkspaceSidebar`) takes the place of the top bar: the name of the app with the team (the
+  team menu), the search, the links with the inbox, the page tree, the user with the sync state,
+  a collapse button and a theme button. The sync state is one word, `Saved`, and it speaks up
+  when the app is offline. The sidebar collapses to an icon rail. The home page is the index of the pages: one filter, a section for each project and
   a row for each page. The recent changes and the open comments are at its side. The one search
   and the tree are in the sidebar. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
   head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
   margin), Outline and Details. A click on a passage opens the Comments tab at its thread.
   When the app is less than 768px wide, the sidebar and the inspector are drawers over the page
-  (a menu button opens the sidebar; Esc, a link or a click out of the drawer closes it), and the
-  app has no horizontal scroll at 320px. The app
+  (Esc, a link or a click out of the drawer closes it). A bar at the top has the name, the search
+  and the menu, which opens the sidebar. The app has no horizontal scroll at 320px. A date is
+  relative up to a week, then it is as `Nov 20` (`app/lib/time.ts`). The app
   uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
   panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
   opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when

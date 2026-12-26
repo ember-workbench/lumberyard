@@ -8,7 +8,7 @@ import { Badge, Button } from '@ember-joinery/ember'
 import { DocumentStatus, PublishState } from 'kb/lib/enums'
 import { nameOf } from 'kb/lib/records'
 import type { Document } from 'kb/lib/records'
-import { timeAgo } from 'kb/lib/time'
+import when from 'kb/helpers/when'
 import type KbService from 'kb/services/kb'
 
 /** The project, the group and the page above the note. */
@@ -76,10 +76,6 @@ export default class NoteHead extends Component<NoteHeadSignature> {
     return nameOf(this.args.note.owner)
   }
 
-  get changed(): string {
-    return timeAgo(this.args.note.updatedAt)
-  }
-
   <template>
     <header class='kb-note-head'>
       <NoteWhere @note={{@note}} />
@@ -98,7 +94,7 @@ export default class NoteHead extends Component<NoteHeadSignature> {
         <span class='kb-muted'>
           <span data-test-note-owner>{{this.owner}}</span>
           · changed
-          {{this.changed}}
+          {{when @note.updatedAt}}
         </span>
         {{#if @readOnly}}
           <span class='kb-muted' data-test-note-read-only>You can read this note. Only an owner or

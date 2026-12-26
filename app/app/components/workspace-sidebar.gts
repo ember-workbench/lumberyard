@@ -1,6 +1,6 @@
 // The sidebar of the workspace (the flag `kb.viewer-v2`). It has each part of the bar
-// (`AppHeader`): the brand, the team, the search, the links, the inbox, the user with the sync
-// state, the sign-in. It adds the page tree and the theme button. The collapse button
+// (`AppHeader`): the brand, which is the team menu, the search, the links, the inbox, the user with
+// the sync state, the sign-in. It adds the page tree and the theme button. The collapse button
 // and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state. With the flag
 // `kb.team-livery`, the brand is the logo or the mark of the team, and its name.
 import Component from '@glimmer/component'
@@ -8,15 +8,18 @@ import type Owner from '@ember/owner'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
+import { Icon } from '@ember-joinery/ember'
 import { DeadLetters } from '@dovetail-ts/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import type CommentsService from 'kb/services/comments'
 import type FlagsService from 'kb/services/flags'
+import type KbService from 'kb/services/kb'
 import type LayoutService from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
+import { CHEVRON } from 'kb/lib/icons'
 import { currentOrg } from 'kb/lib/org'
 import { kbRoom } from 'kb/lib/records'
-import Palette from './palette.gts'
+import SearchButton from './search-button.gts'
 import SidebarBrand from './sidebar-brand.gts'
 import SidebarFoot from './sidebar-foot.gts'
 import SidebarNav from './sidebar-nav.gts'
@@ -29,6 +32,7 @@ export default class WorkspaceSidebar extends Component {
   @service declare comments: CommentsService
   @service declare dovetail: DovetailService
   @service declare flags: FlagsService
+  @service declare kb: KbService
   @service declare layout: LayoutService
   @service declare router: RouterService
   @service declare session: SessionService
@@ -90,16 +94,24 @@ export default class WorkspaceSidebar extends Component {
       {{on 'click' this.closeOnLink}}
     >
       <div class='kb-side-top'>
-        <LinkTo @route='org.index' @model={{this.org}} class='kb-side-brand' data-test-brand>
-          <SidebarBrand />
-        </LinkTo>
-        <SidebarToggle />
+        {{#if this.session.signedIn}}
+          <TeamMenu data-test-brand as |team|>
+            <SidebarBrand @team={{team}} />
+            <Icon @icon={{CHEVRON}} @size={{16}} class='kb-side-chevron' />
+          </TeamMenu>
+        {{else}}
+          <LinkTo @route='org.index' @model={{this.org}} class='kb-side-brand' data-test-brand>
+            <SidebarBrand @team={{this.kb.name}} />
+          </LinkTo>
+        {{/if}}
+        {{#if this.layout.narrow}}<SidebarToggle />{{/if}}
       </div>
-      {{#if this.session.signedIn}}
-        <div class='kb-side-team'><TeamMenu /></div>
-      {{/if}}
-      <div class='kb-side-search'><Palette @workspace={{true}} /></div>
-      <SidebarNav @org={{this.org}} @openThreads={{this.openThreads}} />
+      <SearchButton />
+      <SidebarNav
+        @org={{this.org}}
+        @pages={{this.kb.pages.length}}
+        @openThreads={{this.openThreads}}
+      />
       <div class='kb-side-body'>
         <PageTree @sidebar={{true}} @activeId={{this.activeId}} />
       </div>
@@ -108,7 +120,7 @@ export default class WorkspaceSidebar extends Component {
           <DeadLetters />
         </div>
       {{/if}}
-      <SidebarFoot />
+      <SidebarFoot @expanded={{this.expanded}} />
     </div>
   </template>
 }

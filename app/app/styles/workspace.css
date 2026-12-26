@@ -58,55 +58,96 @@
   display: flex;
   align-items: center;
   gap: var(--ly-space-1);
-  padding: var(--ly-space-3) var(--ly-space-3) var(--ly-space-2);
+  padding: var(--ly-space-3) var(--ly-space-3) 0;
 }
 
-.kb-side-brand,
-.kb-side-brand:visited {
+/* The brand is the team menu, or the link to the pages when no person is signed in. */
+.kb-side .kb-side-brand,
+.kb-side .kb-side-brand:visited {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--ly-space-2);
+  justify-content: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
   min-width: 0;
-  min-height: 32px;
+  height: 44px;
+  padding: 0 var(--ly-space-2);
+  border-radius: var(--ly-radius-md);
   color: var(--ly-ink);
-  font-weight: 700;
+  font-size: var(--ly-text-sm);
+  font-weight: 400;
+  text-align: start;
   text-decoration: none;
 }
 
-.kb-side-team,
-.kb-side-search {
-  padding: 0 var(--ly-space-3) var(--ly-space-2);
+.kb-side .kb-side-brand:hover {
+  background: var(--ly-accent-soft);
 }
 
-.kb-side .kb-team {
-  justify-content: space-between;
-  width: 100%;
-  max-width: none;
-  color: var(--ly-ink);
+.kb-side-names {
+  flex: 1;
+  min-width: 0;
 }
 
-.kb-side .kb-team span:first-child {
+.kb-side-names > span {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.kb-side .kb-palette-button {
-  justify-content: flex-start;
-  width: 100%;
-  border: 1px solid var(--ly-line-strong);
-  background: var(--ly-surface);
-  color: var(--ly-muted);
+.kb-side-product {
+  color: var(--ly-ink);
+  font-weight: 600;
+  line-height: 18px;
 }
 
-.kb-side .kb-palette-button .jn-kbd {
+.kb-side-under {
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  line-height: 16px;
+}
+
+.kb-side-chevron {
+  flex: none;
+}
+
+.kb-side .kb-side-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ly-space-2);
+  height: 36px;
+  margin: 10px var(--ly-space-3) var(--ly-space-3);
+  padding: 0 10px;
+  border: 1px solid var(--ly-line-strong);
+  border-radius: var(--ly-radius-md);
+  background: var(--ly-surface);
+  color: var(--ly-muted);
+  font-size: var(--ly-text-sm);
+  font-weight: 400;
+}
+
+.kb-side .kb-side-search .jn-kbd {
+  box-sizing: border-box;
+  height: 20px;
   margin-inline-start: auto;
+  padding: 0 5px;
+  border: 1px solid var(--ly-line-strong);
+  border-radius: var(--ly-radius-sm);
+  background: none;
+  color: var(--ly-muted);
+  font: 12px / 18px var(--ly-font-mono);
 }
 
 .kb-side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  padding: 0 var(--ly-space-3) var(--ly-space-2);
+  padding: 0 var(--ly-space-3) var(--ly-space-4);
   border-bottom: 1px solid var(--ly-line);
   list-style: none;
 }
@@ -117,14 +158,16 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: var(--ly-space-2);
+  gap: 10px;
+  box-sizing: border-box;
   width: 100%;
-  min-height: 32px;
-  padding: 0 var(--ly-space-2);
+  height: 32px;
+  padding: 0 10px;
   border-radius: var(--ly-radius-md);
   color: var(--ly-text);
   font-size: var(--ly-text-sm);
   font-weight: 400;
+  line-height: 20px;
   text-decoration: none;
 }
 
@@ -136,18 +179,38 @@
 .kb-side-item.active {
   background: var(--ly-accent-soft);
   color: var(--ly-accent-ink);
-  font-weight: 600;
+  font-weight: 500;
+}
+
+/* The button of the inbox is from Dovetail: its icon is over the start of the row. */
+.kb-side-inbox {
+  position: relative;
+}
+
+.kb-side-inbox > svg {
+  position: absolute;
+  inset-block-start: calc(50% - 8px);
+  inset-inline-start: 10px;
+  z-index: 1;
+  color: var(--ly-text);
+  pointer-events: none;
+}
+
+.kb-side-inbox [data-test-dovetail-inbox-button] {
+  padding-inline-start: 36px;
+  border: 0;
 }
 
 .kb-side-inbox [data-test-dovetail-unread-count] {
   margin-inline-start: auto;
 }
 
-/* The count of the open threads on the Comments link. */
+/* The count of the pages, and of the open threads. */
 .kb-side-count {
   margin-inline-start: auto;
   color: var(--ly-muted);
-  font-size: var(--ly-text-xs);
+  font-size: 13px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
@@ -160,9 +223,29 @@
 .kb-side-foot {
   display: flex;
   align-items: center;
-  gap: var(--ly-space-2);
-  padding: var(--ly-space-2) var(--ly-space-3);
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: var(--ly-space-2) 14px var(--ly-space-2) 20px;
   border-top: 1px solid var(--ly-line);
+}
+
+.kb-side-foot .kb-user {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ly-radius-pill);
+}
+
+.kb-side-foot .jn-avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.kb-side-foot .jn-avatar-fallback {
+  background: var(--ly-accent-soft);
+  color: var(--ly-accent-ink);
+  font-size: var(--ly-text-xs);
+  font-weight: 500;
 }
 
 .kb-side-who {
@@ -174,13 +257,36 @@
   display: block;
   overflow: hidden;
   color: var(--ly-ink);
-  font-weight: 600;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.kb-side .kb-sync {
+/* The sync state: one quiet word, and a clear one when the app is offline. */
+.kb-side-sync {
+  display: block;
+  overflow: hidden;
+  color: var(--ly-muted);
   font-size: var(--ly-text-xs);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-offline,
+.kb-side-sync[data-state='offline'] {
+  color: var(--ly-warn);
+  font-size: var(--ly-text-xs);
+  font-weight: 500;
+}
+
+.kb-side-foot > button:not(.kb-user) {
+  flex: none;
+  color: var(--ly-muted);
+}
+
+.kb-side-foot > button + button:last-child {
+  margin-inline-start: -6px;
 }
 
 .kb-side .kb-sign-in {
@@ -189,9 +295,7 @@
 }
 
 /* collapsed: an icon rail. The labels stay for assistive technology. */
-.kb-side[data-state='closed'] .kb-side-label,
-.kb-side[data-state='closed'] .kb-side-count,
-.kb-side[data-state='closed'] .kb-palette-label {
+.kb-side[data-state='closed'] :is(.kb-side-label, .kb-side-count) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -200,14 +304,14 @@
   white-space: nowrap;
 }
 
-.kb-side[data-state='closed'] :is(.kb-side-team, .kb-side-who, .kb-side-body) {
+.kb-side[data-state='closed'] :is(.kb-side-who, .kb-side-body, .kb-side-chevron, .jn-kbd) {
   display: none;
 }
 
 .kb-side-logo {
   flex: none;
   object-fit: contain;
-  border-radius: var(--ly-radius-sm);
+  border-radius: 6px;
 }
 
 /* The mark of a team livery. The accent passes 4.5:1 on the surface in each theme (FR-13). */
@@ -215,27 +319,42 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--ly-radius-sm);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
   background: var(--ly-accent);
   color: var(--ly-surface);
   font-size: var(--ly-text-xs);
   font-weight: 700;
 }
 
-.kb-side[data-state='closed'] .kb-side-top {
-  flex-direction: column;
+.kb-side[data-state='closed'] :is(.kb-side-top, .kb-side-nav) {
   padding-inline: var(--ly-space-2);
 }
 
-.kb-side[data-state='closed'] :is(.kb-side-search, .kb-side-nav) {
-  padding-inline: var(--ly-space-2);
+.kb-side[data-state='closed'] .kb-side-search {
+  margin-inline: var(--ly-space-2);
 }
 
-.kb-side[data-state='closed'] .kb-side-item {
+.kb-side[data-state='closed']
+  :is(.kb-side-brand, .kb-side-search, .kb-side-item, [data-test-dovetail-inbox-button]) {
   justify-content: center;
   padding: 0;
+}
+
+/* The text of the button of Dovetail stays for assistive technology. */
+.kb-side[data-state='closed'] [data-test-dovetail-inbox-button] {
+  font-size: 0;
+}
+
+.kb-side[data-state='closed'] .kb-side-inbox > svg {
+  inset-inline-start: calc(50% - 8px);
+}
+
+.kb-side[data-state='closed'] [data-test-dovetail-unread-count] {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: 0;
 }
 
 .kb-side[data-state='closed'] .kb-side-foot {
@@ -244,19 +363,27 @@
   padding-inline: var(--ly-space-2);
 }
 
+.kb-side[data-state='closed'] .kb-side-foot > button + button:last-child {
+  margin-inline-start: 0;
+}
+
 /* ---------- the page tree of the sidebar (FR-3, FR-4) ---------- */
 
 .kb-side-body {
-  --kb-tree-project-height: 36px;
+  --kb-tree-project-height: 32px;
   --kb-tree-group-height: 28px;
   /* A row that gets the focus stops under the two sticky headers (WCAG 2.4.11). */
   scroll-padding-top: calc(var(--kb-tree-project-height) + var(--kb-tree-group-height));
-  padding: 0 var(--ly-space-3) var(--ly-space-4);
+  padding: 10px var(--ly-space-3) var(--ly-space-4);
 }
 
 .kb-tree--side {
   display: block;
   margin: 0;
+}
+
+.kb-tree--side .kb-tree-project + .kb-tree-project {
+  margin-top: 6px;
 }
 
 .kb-tree--side .kb-tree-project-name {
@@ -271,16 +398,18 @@
 .kb-tree-toggle {
   display: flex;
   align-items: center;
-  gap: var(--ly-space-2);
+  justify-content: space-between;
+  box-sizing: border-box;
   width: 100%;
   min-height: var(--kb-tree-project-height);
-  padding: var(--ly-space-2) var(--ly-space-2) var(--ly-space-1);
+  padding: var(--ly-space-1) 10px;
   border: 0;
   border-radius: var(--ly-radius-md);
   background: none;
   color: var(--ly-ink);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 20px;
   text-align: start;
   cursor: pointer;
 }
@@ -289,21 +418,27 @@
   background: var(--ly-accent-soft);
 }
 
+/* The chevron shows when the pointer or the focus is on the row, on a touch screen, and on a closed
+   project: a closed project must show that it has more. */
 .kb-tree-chev {
   flex: none;
   color: var(--ly-muted);
+  opacity: 0;
   transition: transform var(--ly-duration) var(--ly-ease);
+}
+
+.kb-tree-toggle:is(:hover, :focus-visible, [aria-expanded='false']) .kb-tree-chev {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .kb-tree-chev {
+    opacity: 1;
+  }
 }
 
 .kb-tree-toggle[aria-expanded='false'] .kb-tree-chev {
   transform: rotate(-90deg);
-}
-
-.kb-tree-count {
-  margin-inline-start: auto;
-  color: var(--ly-muted);
-  font-size: var(--ly-text-xs);
-  font-weight: 400;
 }
 
 .kb-tree--side .kb-tree-group-title {
@@ -313,31 +448,41 @@
   box-sizing: border-box;
   min-height: var(--kb-tree-group-height);
   margin: 0;
-  padding: var(--ly-space-2) var(--ly-space-2) var(--ly-space-1) var(--ly-space-5);
+  padding: var(--ly-space-1) 10px;
   background: var(--ly-paper);
   color: var(--ly-muted);
   font-size: var(--ly-text-xs);
-  letter-spacing: 0.06em;
-}
-
-.kb-tree--side .kb-tree-pages {
-  padding-inline-start: var(--ly-space-4);
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 20px;
+  text-transform: none;
 }
 
 .kb-tree--side .kb-tree-children {
-  margin-inline-start: var(--ly-space-3);
-  border-inline-start-color: var(--ly-line-strong);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .kb-tree--side .kb-tree-link {
   flex-wrap: nowrap;
-  align-items: baseline;
-  min-height: 28px;
-  padding: var(--ly-space-1) var(--ly-space-2);
+  align-items: flex-start;
+  gap: var(--ly-space-2);
+  margin-top: 2px;
+  padding: 6px 10px;
   border-radius: var(--ly-radius-md);
   color: var(--ly-text);
   font-size: var(--ly-text-sm);
-  line-height: var(--ly-leading-tight);
+  line-height: 20px;
+}
+
+/* A page under a page is 16px in, and the row is as wide as the others. */
+.kb-tree--side .kb-tree-children .kb-tree-link {
+  padding-inline-start: 26px;
+}
+
+.kb-tree--side .kb-tree-children .kb-tree-children .kb-tree-link {
+  padding-inline-start: 42px;
 }
 
 .kb-tree--side .kb-tree-link:hover {
@@ -347,17 +492,20 @@
 .kb-tree--side .kb-tree-link[aria-current='page'] {
   background: var(--ly-accent-soft);
   color: var(--ly-accent-ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
-/* The kind first, in small capitals, as in the Skillsaw pages. */
+/* The kind first, in one column. A long kind takes the room that it needs. */
 .kb-tree--side .kb-kind {
+  display: block;
+  flex: none;
   order: -1;
+  min-width: 26px;
+  height: auto;
   padding: 0;
   border: 0;
   color: var(--ly-muted);
-  font-family: var(--ly-font-mono);
-  font-size: 10px;
+  font: 12px / 20px var(--ly-font-mono);
 }
 
 .kb-tree--side .kb-tree-status {
@@ -1011,19 +1159,76 @@
   display: none;
 }
 
+/* The bar of a phone: the name, the search and the menu. */
 .kb-shell[data-narrow] .kb-menu-bar {
   display: flex;
   align-items: center;
   box-sizing: border-box;
   height: var(--kb-menu-height);
-  padding: 0 var(--ly-space-2);
+  padding: 0 6px 0 var(--ly-space-4);
   border-bottom: 1px solid var(--ly-line);
   background: var(--ly-paper);
 }
 
+.kb-menu-bar button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: 10px;
+  color: var(--ly-text);
+}
+
+.kb-menu-bar button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.kb-menu-brand,
+.kb-menu-brand:visited {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  text-decoration: none;
+}
+
+.kb-menu-brand .kb-side-product {
+  font-size: var(--ly-text-md);
+}
+
 .kb-shell {
   /* the bar of a phone, with its line */
-  --kb-menu-height: 41px;
+  --kb-menu-height: 56px;
+}
+
+/* A finger needs 44px for each row of the drawer. */
+.kb-shell[data-narrow]
+  .kb-side
+  :is(
+    .kb-side-search,
+    .kb-side-item,
+    [data-test-dovetail-inbox-button],
+    .kb-tree-toggle,
+    .kb-tree-link
+  ) {
+  height: auto;
+  min-height: 44px;
+}
+
+.kb-shell[data-narrow] .kb-side .kb-tree-link {
+  box-sizing: border-box;
+  padding-block: var(--ly-space-3);
+}
+
+.kb-shell[data-narrow] .kb-side-body {
+  --kb-tree-project-height: 44px;
+}
+
+.kb-shell[data-narrow] .kb-side :is(.kb-side-toggle, .kb-side-theme, .kb-user) {
+  width: 44px;
+  height: 44px;
 }
 
 [data-kb-workspace] .kb-shell[data-narrow] .kb-reader {
