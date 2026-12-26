@@ -18,7 +18,7 @@ import { orgApi } from 'kb/lib/org'
 import { kbRoom, nameOf } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
 import { cut } from 'kb/lib/text'
-import { timeAgo } from 'kb/lib/time'
+import when from 'kb/helpers/when'
 import type ApiService from 'kb/services/api'
 import type CommentsService from 'kb/services/comments'
 import type KbService from 'kb/services/kb'
@@ -143,8 +143,6 @@ export default class OpenComments extends Component {
     })
   }
 
-  ago = (iso: unknown): string => timeAgo(typeof iso === 'string' ? iso : undefined)
-
   <template>
     <section class='kb-open-comments' data-test-open-comments>
       <div class='kb-filters' role='search'>
@@ -205,7 +203,7 @@ export default class OpenComments extends Component {
             <g.Column @id='quote' @label='Quote' @flex={{2}} />
             <g.Column @id='author' @label='Author' @sortable={{true}} @flex={{1}} />
             <g.Column @id='createdAt' @label='Age' @sortable={{true}} @size={{110}}>
-              <:cell as |c|>{{this.ago c.value}}</:cell>
+              <:cell as |c|>{{when c.value}}</:cell>
             </g.Column>
             <g.Column @id='state' @label='State' @size={{120}}>
               <:cell as |c|>

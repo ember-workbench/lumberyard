@@ -1,5 +1,5 @@
-// The links of the sidebar: the pages, the comments with the count of the open threads, the notes,
-// and the inbox.
+// The links of the sidebar: the pages with their count, the comments with the count of the open
+// threads, the notes, and the inbox.
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import { service } from '@ember/service'
@@ -8,7 +8,7 @@ import { Flag } from '@benchdog-ts/ember'
 import { Icon } from '@ember-joinery/ember'
 import type { IconNode } from '@ember-joinery/ember/components/icon'
 import type SessionService from 'kb/services/session'
-import { COMMENTS, NOTES, PAGES } from 'kb/lib/icons'
+import { COMMENTS, INBOX, NOTES, PAGES } from 'kb/lib/icons'
 import InboxMenu from './inbox-menu.gts'
 
 /** One link. Its block is the count after the label. */
@@ -29,6 +29,8 @@ export interface SidebarNavSignature {
   Args: {
     /** The current team: the links go to its routes. */
     org: string
+    /** The count of the pages. */
+    pages: number
     /** The count of the open threads; 0 shows no count. */
     openThreads: number
   }
@@ -39,7 +41,9 @@ export default class SidebarNav extends Component<SidebarNavSignature> {
 
   <template>
     <ul class='kb-side-nav'>
-      <NavItem @route='org.index' @org={{@org}} @name='pages' @icon={{PAGES}} @label='Pages' />
+      <NavItem @route='org.index' @org={{@org}} @name='pages' @icon={{PAGES}} @label='Pages'>
+        <span class='kb-side-count' data-test-pages-count>{{@pages}}</span>
+      </NavItem>
       <Flag @key='kb.comments'>
         <NavItem
           @route='comments'
@@ -59,7 +63,11 @@ export default class SidebarNav extends Component<SidebarNavSignature> {
         <NavItem @route='notes' @org={{@org}} @name='notes' @icon={{NOTES}} @label='Notes' />
       </Flag>
       {{#if this.session.inbox}}
-        <li class='kb-side-inbox'><InboxMenu @inbox={{this.session.inbox}} /></li>
+        <li class='kb-side-inbox'>
+          {{! The button of Dovetail has no place for an icon, so the icon is over its start. }}
+          <Icon @icon={{INBOX}} @size={{16}} />
+          <InboxMenu @inbox={{this.session.inbox}} />
+        </li>
       {{/if}}
     </ul>
   </template>

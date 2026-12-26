@@ -28,6 +28,7 @@ export default class UserMenu extends Component<UserMenuSignature> {
       <Button
         @variant='ghost'
         @size='icon'
+        class='kb-user'
         aria-label={{if @workspace null this.label}}
         data-test-user-menu
         {{m.trigger}}

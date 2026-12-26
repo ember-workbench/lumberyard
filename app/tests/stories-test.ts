@@ -88,7 +88,7 @@ const CHECKS: Record<string, () => Promise<void>> = {
   },
   'Workspace/Page tree': async () => {
     const tree = new PageTreeHarness(ember())
-    await tree.projects.should.deep.equal(['Millwork 2 pages', 'Dovetail 1 page'])
+    await tree.projects.should.deep.equal(['Millwork', 'Dovetail'])
     await tree.active.should.equal('Codegen from one contract')
     await tree.expanded('millwork').should.equal('true')
   },

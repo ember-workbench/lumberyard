@@ -18,6 +18,8 @@ import { kindLabel } from 'kb/lib/enums'
 
 const deeper = (depth: number | undefined) => (depth ?? 0) + 1
 const pageCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
+/** The one group of a project needs no title in the sidebar. */
+const isOnly = (groups: TreeGroup[]) => groups.length === 1
 const isActive = (id: string, activeId: string | null | undefined) => id === activeId
 const current = (id: string, activeId: string | null | undefined) =>
   isActive(id, activeId) ? 'page' : undefined
@@ -60,9 +62,13 @@ const TreeNode: TOC<{
 </template>
 
 /** One group of a project: its title and its pages. */
-const TreeGroupList: TOC<{ Args: { group: TreeGroup; activeId?: string | null } }> = <template>
+const TreeGroupList: TOC<{
+  Args: { group: TreeGroup; noTitle?: boolean; activeId?: string | null }
+}> = <template>
   <div class='kb-tree-group' data-test-tree-group={{@group.id}}>
-    <h3 class='kb-tree-group-title' data-test-tree-group-title>{{@group.title}}</h3>
+    {{#unless @noTitle}}
+      <h3 class='kb-tree-group-title' data-test-tree-group-title>{{@group.title}}</h3>
+    {{/unless}}
     <ul class='kb-tree-pages'>
       {{#each @group.pages key='page.id' as |node|}}
         <TreeNode @node={{node}} @activeId={{@activeId}} />
@@ -71,7 +77,7 @@ const TreeGroupList: TOC<{ Args: { group: TreeGroup; activeId?: string | null } 
   </div>
 </template>
 
-/** One project of the sidebar: a disclosure button, then its groups. */
+/** One project of the sidebar: a disclosure button, then its groups, with a title for two or more. */
 const SideProject: TOC<{
   Args: {
     entry: TreeProject
@@ -98,14 +104,13 @@ const SideProject: TOC<{
         data-test-tree-toggle={{@entry.project.slug}}
         {{on 'click' (fn @onToggle @entry.project.slug)}}
       >
-        <Icon @icon={{CHEVRON}} @size={{12}} class='kb-tree-chev' />
         {{@entry.project.name}}
-        <span class='kb-tree-count'>{{pageCount @entry.count}}</span>
+        <Icon @icon={{CHEVRON}} @size={{16}} class='kb-tree-chev' />
       </button>
     </h2>
     <div id='side-pages-{{@entry.project.slug}}' hidden={{if @open false true}}>
       {{#each @entry.groups key='id' as |group|}}
-        <TreeGroupList @group={{group}} @activeId={{@activeId}} />
+        <TreeGroupList @group={{group}} @noTitle={{isOnly @entry.groups}} @activeId={{@activeId}} />
       {{/each}}
     </div>
   </section>

@@ -9,6 +9,7 @@ import { clickInPage, pageDocument, painted, selectInPage } from '../helpers/fra
 import { InspectorHarness, PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
 import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
+import { dateLabel } from 'kb/lib/time'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
 const V2 = { 'kb.viewer-v2': true }
@@ -58,8 +59,8 @@ module('Acceptance | workspace inspector', function (hooks) {
       await inspector.details.should.deep.equal([
         'Owner Ben Okafor',
         'Status Draft',
-        'Created 2026-11-20',
-        'Updated 2026-11-20',
+        `Created ${dateLabel('2026-11-20')}`,
+        `Updated ${dateLabel('2026-11-20')}`,
         'Related One contract for the client and the server',
       ])
     })

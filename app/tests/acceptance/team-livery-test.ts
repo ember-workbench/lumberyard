@@ -101,7 +101,7 @@ module('Acceptance | team livery', function (hooks) {
       await sidebar.brandName.should.equal('Acme Labs')
       await sidebar.brandMark.should.equal('AL')
       await sidebar.brandLogo.should.equal(null)
-      await sidebar.hasBrandLink('Acme Labs').should.equal(true)
+      await sidebar.hasBrandButton('Acme Labs Ember Workbench').should.equal(true)
     })
 
     test('in the dark theme, the active tree row uses the dark accent #8fb0ff (FR-16)', async function (assert) {
@@ -170,7 +170,7 @@ module('Acceptance | team livery', function (hooks) {
       await visit('/ember-workbench')
       const sidebar = new WorkspaceSidebarHarness(ember())
       await sidebar.brandLogo.should.equal('')
-      await sidebar.hasBrandLink('Acme Labs').should.equal(true)
+      await sidebar.hasBrandButton('Acme Labs Ember Workbench').should.equal(true)
       await sidebar.brandMark.should.equal('')
       const img = document.querySelector('[data-test-brand-logo]')
       assert.strictEqual(img?.tagName, 'IMG')

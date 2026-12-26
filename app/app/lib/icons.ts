@@ -3,14 +3,25 @@
 import type { IconNode } from '@ember-joinery/ember/components/icon'
 
 export const PAGES: IconNode = [
-  ['path', { d: 'M6 2h8l4 4v16H6z' }],
-  ['path', { d: 'M14 2v4h4M9 12h6M9 16h6' }],
+  ['path', { d: 'M6 3h8l4 4v14H6V3Z' }],
+  ['path', { d: 'M9 12h6M9 16h6' }],
 ]
-export const COMMENTS: IconNode = [['path', { d: 'M3 4h18v12H10l-5 4v-4H3z' }]]
+export const COMMENTS: IconNode = [
+  ['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }],
+]
 export const NOTES: IconNode = [
   ['path', { d: 'M5 3h14v18H5z' }],
-  ['path', { d: 'M9 8h6M9 12h6M9 16h3' }],
+  ['path', { d: 'M8 8h8M8 12h8M8 16h5' }],
 ]
+export const INBOX: IconNode = [
+  ['path', { d: 'M4 13 7 4h10l3 9v6H4v-6Z' }],
+  ['path', { d: 'M4 13h5l1.5 3h3l1.5-3h5' }],
+]
+export const SEARCH: IconNode = [
+  ['circle', { cx: 11, cy: 11, r: 7 }],
+  ['path', { d: 'm20 20-4-4' }],
+]
+export const MENU: IconNode = [['path', { d: 'M4 7h16M4 12h16M4 17h16' }]]
 export const PANEL_LEFT: IconNode = [
   ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }],
   ['path', { d: 'M9 4v16' }],
@@ -19,9 +30,7 @@ export const PANEL_RIGHT: IconNode = [
   ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }],
   ['path', { d: 'M15 4v16' }],
 ]
-export const MOON: IconNode = [
-  ['path', { d: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' }],
-]
+export const MOON: IconNode = [['path', { d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' }]]
 export const SUN: IconNode = [
   ['circle', { cx: 12, cy: 12, r: 4 }],
   [
