@@ -15,7 +15,9 @@
     "system": "Joinery (zinc) + Lumberyard",
     "components": "app/stories",
     "chrome": "docs/design/chrome.html",
-    "tokens": ["app/app/styles/app.css"]
+    "tokens": [
+      "app/app/styles/app.css"
+    ]
   },
   "quality": {
     "gate": {
