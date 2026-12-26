@@ -478,11 +478,12 @@
   list-style: none;
 }
 
-/* The board end, the text, the kind, the status and the owner. */
+/* The board end, the text, the kind, the status and the owner. `Accepted` keeps its distance from
+   the owner in a narrow column. */
 .kb-row {
   position: relative;
   display: grid;
-  grid-template-columns: 11fr 57fr 9fr 11fr 12fr;
+  grid-template-columns: 11fr 57fr minmax(56px, 9fr) minmax(80px, 11fr) minmax(80px, 12fr);
   align-items: center;
   box-sizing: border-box;
   min-height: 73px;
