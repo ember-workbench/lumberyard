@@ -294,4 +294,52 @@ grant select, insert, update, delete on tenant_livery to lumberyard_app;
   `
 alter table tenant_repos add column livery_logo bytea check (octet_length(livery_logo) <= 262144);
 `,
+  // 9: the drive (ADR-0011). The tables of @inlay-ts/storage (`catalogSchema` and `storageSchema`),
+  // with the tenant in each row. The owner of an entry is always the tenant, and the key of the
+  // bytes starts with it. The test of the schema compares the columns with the package.
+  `
+create table inlay_storage_entries (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  owner text collate "C" not null,
+  id text collate "C" not null,
+  name text not null,
+  type text not null,
+  parent text collate "C",
+  engine text,
+  kind_version double precision,
+  saved_at double precision,
+  deleted_at double precision,
+  primary key (owner, id),
+  check (type = 'folder' or parent is null),
+  check (owner = tenant_id)
+);
+create index inlay_storage_entries_parent on inlay_storage_entries (owner, parent) where type = 'folder';
+create table inlay_storage_members (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  owner text collate "C" not null,
+  folder text collate "C" not null,
+  document text collate "C" not null,
+  primary key (owner, folder, document),
+  foreign key (owner, folder) references inlay_storage_entries (owner, id) on delete cascade,
+  foreign key (owner, document) references inlay_storage_entries (owner, id) on delete cascade,
+  check (owner = tenant_id)
+);
+create index inlay_storage_members_document on inlay_storage_members (owner, document);
+create table inlay_storage_blobs (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  key text collate "C" primary key,
+  bytes bytea not null,
+  check (starts_with(key, tenant_id || '/'))
+);
+create index inlay_storage_blobs_tenant on inlay_storage_blobs (tenant_id);
+alter table inlay_storage_entries enable row level security;
+create policy tenant_isolation on inlay_storage_entries using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+grant select, insert, update, delete on inlay_storage_entries to lumberyard_app;
+alter table inlay_storage_members enable row level security;
+create policy tenant_isolation on inlay_storage_members using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+grant select, insert, update, delete on inlay_storage_members to lumberyard_app;
+alter table inlay_storage_blobs enable row level security;
+create policy tenant_isolation on inlay_storage_blobs using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+grant select, insert, update, delete on inlay_storage_blobs to lumberyard_app;
+`,
 ]

@@ -53,6 +53,9 @@ The role of a user in an installed tenant comes from GitHub, with the token of t
 | none, signed in   | when public | with `KB_PUBLIC_COMMENTS=1` (configured tenant) | no      | no                    |
 | nobody            | when public | no                                              | no      | no                    |
 
+With `KB_DRIVE=1`, a tenant also has files. Each person with a role reads them, and an owner or an
+editor changes them. Nobody else gets in, also with public comments.
+
 The server keeps a role for 10 minutes, then checks it again. The team menu of the app lists the
 tenants of the user, with the role in each, and the link **Add a team**.
 

@@ -37,6 +37,8 @@ export interface Config {
   /** `KB_API_TOKENS`: the read-only tokens of the agents (their sha256). */
   apiTokens: ApiToken[]
   publicComments: boolean
+  /** `KB_DRIVE=1`: the files of the tenants (ADR-0011). */
+  drive: boolean
   devLogin: boolean
   databaseUrl: string | null
   /**
@@ -299,6 +301,7 @@ export function readConfig(env: Env, warn: Warn = () => {}): Config {
     people: text(env['KB_PEOPLE']),
     apiTokens: parseApiTokens(env['KB_API_TOKENS']),
     publicComments: flag(env['KB_PUBLIC_COMMENTS']),
+    drive: flag(env['KB_DRIVE']),
     databaseListenUrl: text(env['KB_DATABASE_LISTEN_URL']) ?? text(env['DATABASE_URL_UNPOOLED']),
     bus: flag(env['KB_BUS']),
     cronSecret: text(env['CRON_SECRET']),

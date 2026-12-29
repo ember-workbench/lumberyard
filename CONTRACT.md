@@ -307,6 +307,7 @@ installed tenant").
 | `PUT /api/livery`, `DELETE /api/livery`                                                        | Owners only (else 403): save the team livery (422 for a bad field or a low contrast), or delete it.                                                                                                                                                                                                                                                  |
 | `PUT /api/livery/logo`, `DELETE /api/livery/logo`                                              | Owners only: the body is a PNG or an SVG of 256 KB or less (413, 415, 422 for an unsafe SVG).                                                                                                                                                                                                                                                        |
 | `GET /api/livery/logo/<sha256>`                                                                | The team logo, or the checked logo of a repo livery, with a strict CSP and `nosniff`. Each reader.                                                                                                                                                                                                                                                   |
+| `/api/drive/…`                                                                                 | The files of the tenant. Only with `KB_DRIVE=1`. See "The drive".                                                                                                                                                                                                                                                                                    |
 | `GET /`, `GET /p/<page id>`, `GET /comments`, `GET /notes…`                                    | 302 to the same path under `/<KB_TENANT>`: the links of the app from before the tenants. So `p`, `comments` and `notes` are not slugs (see "Tenants").                                                                                                                                                                                               |
 | `GET /api/cron/<job>`                                                                          | The timed work, for Vercel Cron (ADR-0007). Only with `CRON_SECRET`, and only with the header `Authorization: Bearer <CRON_SECRET>` (else 401). The jobs are `pulls`, `index` and `purge` (see "More than one instance"). Another job gets 404. The answer is `{ "status": "done" }` when the work of the job is done.                               |
 | `POST /api/load/seed`, `POST /api/load/remove`                                                 | The seed of the test tenants of the load test (`load.ts`). Only with `KB_LOAD_SECRET`, and only with the header `Authorization: Bearer <KB_LOAD_SECRET>` (else 401). The body is `{ prefix, tenants, people, logins }` or `{ prefix }`. See "The load test" in `server/README.md`.                                                                   |
@@ -315,9 +316,52 @@ installed tenant").
 | `/dovetail/ws`, `/dovetail/sse`, `/dovetail/notifications`, `/dovetail/notifications/read-all` | `dovetailRoutes` of `@dovetail-ts/server`.                                                                                                                                                                                                                                                                                                           |
 | everything else                                                                                | The built app (`app/dist`), with `index.html` for each app route.                                                                                                                                                                                                                                                                                    |
 
+## The drive
+
+The drive keeps the files of a tenant: the Inlay documents that its people edit together, with
+folders, versions and a trash (ADR-0011). Lumberyard is the one place that keeps them. Inlay gives
+the screens and the kinds of the documents. The drive is off without `KB_DRIVE=1`: each route
+answers 404, and each `file:` room is refused.
+
+The routes are the routes of `createDriveHandler` of `@inlay-ts/storage/http`, under
+`/api/orgs/<slug>/drive/` and `/api/drive/`. `createDriveClient` of that package calls them.
+
+| Route                                                          | Work                                                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------- |
+| `GET /entries`, `?folder=<id>`, `?view=unfiled`, `?view=trash` | `{ entries }`: a folder (the root without one), or a view     |
+| `POST /documents`                                              | `{ name, type, folder }`: a new document, with an open room   |
+| `POST /folders`                                                | `{ name, parent }`: a new folder                              |
+| `PATCH /entries/<id>`                                          | `{ name }` or `{ parent }`: a new name, or a move of a folder |
+| `DELETE /entries/<id>`, `POST /entries/<id>/restore`           | Into the trash, and out of it                                 |
+| `PUT`, `DELETE /entries/<id>/folders/<folder>`                 | A document into a folder, and out of it                       |
+| `GET /entries/<id>/folders`                                    | The folders of a document                                     |
+| `GET /entries/<id>/versions`, `POST /entries/<id>/versions`    | The times of the versions. `POST` saves the state now as one  |
+| `GET /entries/<id>/content?at=<ms>`                            | The bytes of a version (a Yjs update), always as a download   |
+| `DELETE /trash/<id>`                                           | Deletes an entry of the trash, with its live state. No undo   |
+
+An error is `{ error: { code, message } }`. The refusals of the tenant are JSON:API errors, as on
+each other route.
+
+- **Who.** Each person with a role in the tenant reads the drive. An owner or an editor changes it.
+  Nobody else gets in: not a user with public comments, not a reader of a public page, and not an
+  API token of an agent.
+- **The current state** of a document is in the room `file:<id>`. A version is a copy that the
+  server makes of that state. A client cannot send the bytes of a version. A document keeps 20
+  versions.
+- **The trash closes the room.** Nobody joins the room of a document in the trash or writes in it.
+  A restore opens it again.
+- **The data** is in the tables `inlay_storage_entries`, `inlay_storage_members` and
+  `inlay_storage_blobs` of the database of the tenant, and the live state is in `doc_updates`. So
+  it moves with a team database (ADR-0008), and it goes with the tenant.
+
+**Before you set `KB_DRIVE=1` for real files:** a page of the index can run scripts on the origin
+of the app. Such a script can read the drive with the session of the reader. Put the pages on an
+origin of their own first.
+
 ## Dovetail rooms
 
-A room of a tenant starts with its slug: `<slug>/page:<page id>`, `<slug>/doc:<id>`, `<slug>/kb`.
+A room of a tenant starts with its slug: `<slug>/page:<page id>`, `<slug>/doc:<id>`,
+`<slug>/file:<id>`, `<slug>/kb`.
 The `user:` room has no slug, because the inbox of a user spans tenants. The tables below name
 the rooms with no slug.
 
@@ -325,6 +369,7 @@ the rooms with no slug.
 | ------------------- | --------------------------------------------------------- | ------------------- | --------------------------------- |
 | `page:<page id>`    | `comment-thread`, `comment`, `user` of the page           | readers of the page | none                              |
 | `doc:<document id>` | the `document`, `comment-event`                           | editors of the note | `body`: the Tiptap document (Yjs) |
+| `file:<entry id>`   | none                                                      | readers of the file | `body`: the Inlay document (Yjs)  |
 | `kb`                | each `document` and each `comment-thread` (for the lists) | none                | none                              |
 | `user:<user id>`    | notifications (Dovetail)                                  | none                | none                              |
 
@@ -332,7 +377,7 @@ the rooms with no slug.
 or an editor can `join` and `write` each room. A member can `join` each room, and `write` in a
 `page:` room. With `KB_PUBLIC_COMMENTS=1`, each signed-in user can `join` a `page:` room and
 `kb` of the configured tenant. A user joins only their own `user:` room. A room with no tenant is
-refused.
+refused. A `file:` room also needs `KB_DRIVE=1` and a document that is not in the trash.
 
 ## Records
 
@@ -459,8 +504,8 @@ of the tenant) and `tenant` (its id). The link of a notification in the app star
 ## Storage
 
 `DATABASE_URL` set: Postgres through `pg`. Not set: PGlite, in memory, or in `KB_DATA_DIR`. The
-tables hold the users, threads, comments, documents and notifications, and the Yjs updates of
-the notes.
+tables hold the users, threads, comments, documents and notifications, the files of the drive, and
+the Yjs updates of the notes and the files.
 
 Each table of tenant data has `tenant_id` and the row-level security policy `tenant_isolation`
 (ADR-0001). The server runs each query of a tenant as the role `lumberyard_app`, in a

@@ -59,6 +59,11 @@ export class SqlDocPersistence implements DocPersistence {
     return rows.map(r => r.data)
   }
 
+  /** Deletes each doc of a room. This has no undo. */
+  async delete(room: string): Promise<void> {
+    await this.#db.query('delete from doc_updates where room = $1', [room])
+  }
+
   /**
    * Replaces the stored updates of a document with one merged update. It is not the `compact` of
    * Dovetail, which gets the merge from its caller.

@@ -1,8 +1,9 @@
 // The routes of one tenant (CONTRACT.md, "HTTP routes"), at /api/orgs/<org>/ and, for the
 // configured tenant, at /api/: the index and the pages, the comments and the notes, the livery,
-// and the storage.
+// the files, and the storage.
 import { createHash } from 'node:crypto'
 import type { FlagSet } from '@benchdog-ts/core'
+import { createDriveHandler } from '@inlay-ts/storage/http'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -68,7 +69,14 @@ export function tenantApi(options: TenantApiOptions, tenantOf: TenantOf): Hono {
   for (const path of ['/livery', '/storage', '/storage/database']) api.use(path, jsonLimit)
   const { auth, ensureIndex } = options
   const requests = new TenantRequests({ auth, ensureIndex, tenantOf })
-  for (const routes of [pageRoutes, noteRoutes, liveryRoutes, logoRoutes, storageRoutes])
+  for (const routes of [
+    pageRoutes,
+    noteRoutes,
+    liveryRoutes,
+    logoRoutes,
+    driveRoutes,
+    storageRoutes,
+  ])
     routes(api, requests, options)
   return api
 }
@@ -297,6 +305,23 @@ const logoRoutes: Routes = (api, requests, { liveryStore, liveries, log }) => {
       'cache-control': 'private, max-age=31536000, immutable',
     })
   })
+}
+
+// ---- the files (ADR-0011) ----
+
+const driveRoutes: Routes = (api, requests, { config, onError }) => {
+  if (!config.drive) return
+  api.all('/drive/*', c =>
+    createDriveHandler({
+      basePath: `${baseOf(c)}/drive`,
+      drive: async (_request, access) => {
+        const found = await requests.insider(c, access)
+        if (found instanceof Response) return found
+        return found.t.drive?.files ?? fail(c, 404, 'Not found')
+      },
+      onError,
+    })(c.req.raw),
+  )
 }
 
 // ---- the storage (ADR-0008, PRD Storage and Hosting Modes) ----
