@@ -11,8 +11,11 @@ import type { Drive } from '@inlay-ts/storage/http'
 import { catalogSchema, storageSchema } from '@inlay-ts/storage/postgres'
 import type { Kb } from '../src/app.ts'
 import type { Env } from '../src/config.ts'
+import { tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
+import { tenantDrive } from '../src/drive.ts'
 import { fixedRoles } from '../src/org-roles.ts'
+import { SqlDocPersistence } from '../src/stores.ts'
 import type { KbUser } from '../src/types.ts'
 import { testDb } from './helpers.ts'
 import { sessionOf, testKb } from './kb.ts'
@@ -201,6 +204,69 @@ describe('the drive', () => {
     await drive.remove(plan.id)
     await drive.purge(plan.id)
     assert.equal(await rows(), 0)
+  })
+
+  /** The drive of the home tenant on a database that refuses each statement that `bad` matches. */
+  async function brokenDrive(kb: Kb, bad: RegExp) {
+    const tenant = await kb.tenants.store.bySlug(HOME)
+    assert.ok(tenant)
+    const refusing = (on: Db): Db => ({
+      ...on,
+      query: (sql, params) =>
+        bad.test(sql)
+          ? Promise.reject(new Error('The connection went away.'))
+          : on.query(sql, params),
+      transaction: work => on.transaction(tx => work(refusing(tx))),
+    })
+    const broken = refusing(tenantDb(db, tenant.id))
+    return tenantDrive(tenant.id, broken, new SqlDocPersistence(broken)).files
+  }
+
+  it('changes nothing when a delete with no undo stops before its end', async () => {
+    const { kb } = await driveKb()
+    const drive = driveAs(kb, ANA)
+    const plan = await drive.newDocument('Plan', 'board')
+    await addCard(kb, `${HOME}/file:${plan.id}`, 'c1')
+    await drive.remove(plan.id)
+    const broken = await brokenDrive(kb, /delete from inlay_storage_(blobs|entries)/)
+    await assert.rejects(broken.purge(plan.id), /went away/)
+    await drive.restore(plan.id)
+    await drive.saveVersion(plan.id)
+    assert.deepEqual(cardsOf(await drive.content(plan.id)), ['c1'])
+  })
+
+  it('makes nothing when a new document stops before its end', async () => {
+    const { kb } = await driveKb()
+    const rows = async () => {
+      const { rows: found } = await db.query<{ n: number }>(
+        `select ((select count(*) from doc_updates) + (select count(*) from inlay_storage_blobs)
+          + (select count(*) from inlay_storage_entries))::int as n`,
+      )
+      return found[0]?.n
+    }
+    const before = await rows()
+    const broken = await brokenDrive(kb, /insert into inlay_storage_entries/)
+    await assert.rejects(broken.newDocument('Plan', 'board'), /went away/)
+    assert.equal(await rows(), before)
+  })
+
+  it('leaves no timer when the live state does not load', async () => {
+    const { kb } = await driveKb()
+    const plan = await driveAs(kb, ANA).newDocument('Plan', 'board')
+    const timers = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length
+    const broken = await brokenDrive(kb, /select data from doc_updates/)
+    const before = timers()
+    for (let n = 0; n < 3; n++) await assert.rejects(broken.saveVersion(plan.id), /went away/)
+    assert.equal(timers(), before)
+  })
+
+  it('locks the entry before it saves a version or deletes it', async () => {
+    const { kb } = await driveKb()
+    const drive = driveAs(kb, ANA)
+    const plan = await drive.newDocument('Plan', 'board')
+    const broken = await brokenDrive(kb, /inlay_storage_entries .*for update/s)
+    await assert.rejects(broken.saveVersion(plan.id), /went away/)
+    await assert.rejects(broken.purge(plan.id), /went away/)
   })
 
   it('keeps the files of each tenant apart', async () => {

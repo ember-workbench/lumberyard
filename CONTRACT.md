@@ -353,6 +353,9 @@ each other route.
 - **The data** is in the tables `inlay_storage_entries`, `inlay_storage_members` and
   `inlay_storage_blobs` of the database of the tenant, and the live state is in `doc_updates`. So
   it moves with a team database (ADR-0008), and it goes with the tenant.
+- **All or nothing.** A new document, a new version and a delete from the trash are each one
+  transaction, with a lock on the entry. So a delete that fails changes nothing, and a save at the
+  same time as a delete does not bring the document back.
 
 **Before you set `KB_DRIVE=1` for real files:** a page of the index can run scripts on the origin
 of the app. Such a script can read the drive with the session of the reader. Put the pages on an

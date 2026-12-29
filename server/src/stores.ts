@@ -26,12 +26,19 @@ export class SqlDocPersistence implements DocPersistence {
   readonly #db: Db
   readonly #merge: ((updates: string[]) => string) | undefined
   readonly #compactAfter: number
+  readonly #options: SqlDocPersistenceOptions
 
   constructor(db: Db, options: SqlDocPersistenceOptions = {}) {
     this.#db = db
+    this.#options = options
     this.maxDocBytes = options.maxDocBytes ?? 16 * 1024 * 1024
     this.#merge = options.merge
     this.#compactAfter = options.compactAfter ?? 500
+  }
+
+  /** The same store on `db`, for example in a transaction. */
+  on(db: Db): SqlDocPersistence {
+    return new SqlDocPersistence(db, this.#options)
   }
 
   async append(room: string, doc: string, update: string): Promise<void> {
@@ -61,7 +68,11 @@ export class SqlDocPersistence implements DocPersistence {
 
   /** Deletes each doc of a room. This has no undo. */
   async delete(room: string): Promise<void> {
-    await this.#db.query('delete from doc_updates where room = $1', [room])
+    await this.#db.transaction(async tx => {
+      // The first statement waits for a merge in progress. Only a second one sees its new row.
+      await tx.query('select seq from doc_updates where room = $1 for update', [room])
+      await tx.query('delete from doc_updates where room = $1', [room])
+    })
   }
 
   /**
