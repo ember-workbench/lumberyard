@@ -241,7 +241,8 @@ the deliveries after 30 days.
   `GET <KB_ROLES_URL>/service/roles/<login>?app=lumberyard`, with the secret as a bearer token. The
   answer is `{ login, app, roles }`, with the names `lumberyard-owner`, `lumberyard-editor` and
   `lumberyard-member`.
-  - A person with two roles gets the higher one. The server keeps a role for 1 minute at most.
+  - A person with two roles gets the higher one. The server keeps a role for 1 minute at most,
+    and the server that hosts Benchdog can keep it longer.
   - When the server does not answer, the user gets no role, as for GitHub.
   - Only a user with an id `gh:<numeric id>` is checked.
 - Reading the comments needs an editor too, unless `KB_PUBLIC_COMMENTS=1`. The pages and the
@@ -252,7 +253,8 @@ the deliveries after 30 days.
   `Authorization: Bearer <token>` gives read access to `GET /api/threads` and `GET /api/documents`
   as the user `agent:<name>`. A token never writes and never opens Dovetail.
 - The session is a signed, HTTP-only, `SameSite=Lax` cookie (`KB_SECRET`). The Dovetail client
-  gets a short-lived token from `GET /api/token`; `authenticate` checks it.
+  gets a short-lived token from `GET /api/token`; `authenticate` checks it. That route needs a
+  sign-in, so a token cannot get a new token.
 - `people.json` (path in `KB_PEOPLE`) maps the owner names of the Skillsaw pages to GitHub
   logins: `{ "Joe Gaudet": "joegaudet" }`. The notifications use it.
 
@@ -268,9 +270,13 @@ A host app is a different server that signs people in and shows Lumberyard in it
   are optional.
 - The token has no role. The roles come from the same source as for each other sign-in.
 
-The server saves the person, and sets no cookie. The token decides alone: with a bad one, the answer
-is 401 also when the request has a session cookie. When the connection to the host fails, the answer
-is 503. Dovetail does not take the token: the client gets one from `GET /api/token`, as usual.
+The server saves the person, and sets no cookie. The token decides alone: with a bad one, the
+request has no user, also when it has a session cookie. When the connection to the host fails, the
+answer is 503. When the key set answers with an error, or after 5 seconds, the token counts as bad.
+
+The live connection does not take the token: the client gets a token from `GET /api/token`, as usual.
+`/dovetail/notifications` takes the token of the host too, because the gateway sends it on each
+request.
 
 A person who signs in only through a host gives no GitHub token to this server. So their roles in the
 installed tenants do not come from GitHub at the sign-in, only from the later checks.

@@ -154,24 +154,22 @@ function httpUrl(name: string, value: string | undefined): URL | null {
   return url
 }
 
-/** The origin of a different server. A path is an error, because the server does not use it. */
-function originOnly(name: string, value: string | undefined): string | null {
+/**
+ * The origin of a server that this server trusts. It is https, or http on this computer or on a
+ * private network (`*.internal`), so nobody can change an answer on the way. A path is an error,
+ * because the server does not use it.
+ */
+function trustedOrigin(name: string, value: string | undefined): string | null {
   const url = httpUrl(name, value)
   if (url && url.href !== `${url.origin}/`)
     throw new Error(`${name} must be an origin, with no path.`)
+  if (url?.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|.+\.internal)$/.test(url.hostname))
+    throw new Error(`${name} must be https, or http on localhost or *.internal.`)
   return url?.origin ?? null
 }
 
-/** `KB_HOST_ISSUER`. The keys of the host come from it, so nobody can change them on the way. */
-function hostIssuer(env: Env): string | null {
-  const issuer = originOnly('KB_HOST_ISSUER', env['KB_HOST_ISSUER'])
-  if (issuer?.startsWith('http:') && !['localhost', '127.0.0.1'].includes(new URL(issuer).hostname))
-    throw new Error('KB_HOST_ISSUER must be https, or http on localhost.')
-  return issuer
-}
-
 function benchdogOf(env: Env): Config['benchdogRoles'] {
-  const url = originOnly('KB_ROLES_URL', env['KB_ROLES_URL'])
+  const url = trustedOrigin('KB_ROLES_URL', env['KB_ROLES_URL'])
   const secret = longSecret('KB_ROLES_SECRET', env['KB_ROLES_SECRET'])
   if (url === null && secret === null) return null
   if (url === null || secret === null)
@@ -295,7 +293,7 @@ export function readConfig(env: Env, warn: Warn = () => {}): Config {
     port: whole('PORT', env['PORT'], 8787, 65535),
     host: text(env['HOST']) ?? '0.0.0.0',
     publicUrl: httpUrl('KB_PUBLIC_URL', env['KB_PUBLIC_URL'])?.origin ?? null,
-    hostIssuer: hostIssuer(env),
+    hostIssuer: trustedOrigin('KB_HOST_ISSUER', env['KB_HOST_ISSUER']),
     tenant: tenantSlug(env['KB_TENANT']),
     pagesRoot: text(env['KB_PAGES_ROOT']),
     people: text(env['KB_PEOPLE']),

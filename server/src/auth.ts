@@ -24,6 +24,10 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
 
 const b64 = (data: Buffer | string) => Buffer.from(data).toString('base64url')
 
+/** The token of `Authorization: Bearer`. */
+const bearerOf = (c: Context): string | undefined =>
+  /^Bearer (.+)$/.exec(c.req.header('authorization') ?? '')?.[1]
+
 /** Signs and checks small JSON values with HMAC-SHA256. Each purpose has its own key. */
 export class Signer {
   readonly #secret: string
@@ -123,18 +127,43 @@ export class Auth {
     return typeof value?.['u'] === 'string' ? this.#o.repos.user(value['u']) : null
   }
 
-  /**
-   * The user of a request: the token of a host app, else the session cookie, else a token of this
-   * server. The token of a host decides alone: when it is bad, the cookie gives no user.
-   */
+  /** The user of a request: the user who signed in, else a token of this server. */
   async user(c: Context): Promise<KbUser | null> {
-    const header = c.req.header('authorization') ?? ''
-    const bearer = header.startsWith('Bearer ') ? header.slice(7) : null
-    if (this.#o.host && bearer !== null && isJwt(bearer))
-      return this.#save(await this.#o.host.userOf(bearer))
+    return (await this.signedIn(c)) ?? this.authenticate(bearerOf(c))
+  }
+
+  /**
+   * The user who signed in: the token of a host app, else the session cookie. The token of a host
+   * decides alone: when it is bad, the cookie gives no user. A token of this server is not a
+   * sign-in, so it cannot get a new token and live for ever.
+   */
+  async signedIn(c: Context): Promise<KbUser | null> {
+    const token = this.#hostToken(c)
+    if (token !== null) return this.#save(await this.#o.host!.userOf(token))
     const session = this.#o.signer.verify('session', getCookie(c, SESSION_COOKIE), this.#now())
-    if (typeof session?.['u'] === 'string') return this.#o.repos.user(session['u'])
-    return bearer === null ? null : this.authenticate(bearer)
+    return typeof session?.['u'] === 'string' ? this.#o.repos.user(session['u']) : null
+  }
+
+  /**
+   * For the HTTP routes of Dovetail, which take only a token of this server. The gateway of a host
+   * app sends the token of the host there too, so this puts a token of the same person in its place.
+   */
+  hostToDovetail(): MiddlewareHandler {
+    return async (c, next) => {
+      const user = this.#hostToken(c) === null ? null : await this.signedIn(c)
+      if (user) {
+        const headers = new Headers(c.req.raw.headers)
+        headers.set('authorization', `Bearer ${this.token(user).token}`)
+        c.req.raw = new Request(c.req.raw, { headers })
+      }
+      return next()
+    }
+  }
+
+  /** The bearer token of a request when it is the token of a host app, or null. */
+  #hostToken(c: Context): string | null {
+    const token = bearerOf(c)
+    return this.#o.host && token !== undefined && isJwt(token) ? token : null
   }
 
   /** Saves the user of a host token. Each request has one, so it writes only a change. */
