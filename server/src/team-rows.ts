@@ -36,6 +36,9 @@ const jsonOf = (value: unknown) =>
     ? JSON.stringify(value)
     : value
 
+/** The name of a column in SQL. A team database gives the names, so each one has quotes. */
+const nameOf = (column: string) => `"${column.replaceAll('"', '""')}"`
+
 /** Does a work with a second try, for a work that can be done two times. */
 export const twice = <T>(work: () => Promise<T>): Promise<T> => work().catch(() => work())
 
@@ -46,9 +49,17 @@ export class OtherChange extends Error {
   }
 }
 
+/** A database gave a row that is not of the tenant, or that has the id of a row of another one. */
+class ForeignRow extends Error {
+  constructor(table: string) {
+    super(`The database has a row of another tenant in "${table}".`)
+  }
+}
+
 /** True when the transaction did nothing: Postgres refused a statement, or the move stopped. */
 const isRefusal = (error: unknown) =>
   error instanceof OtherChange ||
+  error instanceof ForeignRow ||
   (error instanceof Error && 'severity' in error && error.severity === 'ERROR')
 
 /** The tables that move, children first. */
@@ -100,16 +111,24 @@ export async function moveRows(
       await lockTables(target, 'row exclusive')
       for (const table of TABLES) {
         for (const row of taken.get(table.name) ?? []) {
+          // An owner chooses the team database, so its rows can say anything. The target can have
+          // the rows of each tenant, and this work has no row-level security.
+          if (row.tenant_id !== tenantId) throw new ForeignRow(table.name)
           const columns = Object.keys(row).filter(c => table.key !== null || !SERIAL.has(c))
           const values = columns.map(c => jsonOf(row[c]))
           const marks = columns.map((_, i) => `$${i + 1}`).join(', ')
-          const update = columns.map(c => `${c} = excluded.${c}`).join(', ')
+          const update = columns.map(c => `${nameOf(c)} = excluded.${nameOf(c)}`).join(', ')
           const conflict =
-            table.key === null ? '' : ` on conflict (${table.key}) do update set ${update}`
-          await target.query(
-            `insert into ${table.name} (${columns.join(', ')}) values (${marks})${conflict}`,
+            table.key === null
+              ? ''
+              : ` on conflict (${table.key}) do update set ${update}
+                  where ${table.name}.tenant_id = excluded.tenant_id`
+          const { rows } = await target.query(
+            `insert into ${table.name} (${columns.map(nameOf).join(', ')}) values (${marks})${conflict}
+             returning 1`,
             values,
           )
+          if (rows.length === 0) throw new ForeignRow(table.name)
         }
       }
     })
