@@ -238,8 +238,11 @@ describe('the move of a tenant', () => {
     assert.deepEqual(opened, [{ url: TEAM_URL, max: 2 }], 'one pool of 2 connections or less')
   })
 
-  /** The team database, with a change of each row of `threads` that leaves it. */
-  const changing = (change: (row: Record<string, unknown>) => Record<string, unknown>): Db => ({
+  /** The team database, with a change of each row of a table that leaves it. */
+  const changing = (
+    change: (row: Record<string, unknown>) => Record<string, unknown>,
+    table = 'threads',
+  ): Db => ({
     ...team,
     transaction: work =>
       team.transaction(tx =>
@@ -247,7 +250,7 @@ describe('the move of a tenant', () => {
           ...tx,
           query: async <R extends object>(sql: string, params?: unknown[]) => {
             const { rows } = await tx.query<R>(sql, params)
-            if (!sql.includes('delete from threads')) return { rows }
+            if (!sql.includes(`delete from ${table}`)) return { rows }
             return { rows: rows.map(row => change(row as Record<string, unknown>) as R) }
           },
         }),
@@ -283,6 +286,21 @@ describe('the move of a tenant', () => {
     )
     const { rows } = await shared.query('select page, tenant_id from threads')
     assert.deepEqual(rows, [{ page: 'theirs', tenant_id: other.id }])
+  })
+
+  it('takes no comment on a thread of another tenant', async () => {
+    const theirs = threadRow()
+    await tenantDb(shared, other.id).query(
+      `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, created_at)
+       values ($1, 'theirs', $2, 'open', false, $3, $4, now())`,
+      [theirs.id, JSON.stringify(theirs.anchor), theirs.checkedHash, ANA.id],
+    )
+    await prepare(team, acme)
+    await moveRows(shared, team, acme.id)
+    const from = changing(row => ({ ...row, thread_id: theirs.id }), 'comments')
+    await assert.rejects(moveRows(from, shared, acme.id), /another tenant/)
+    assert.equal(await count(shared, 'comments', acme.id), 0)
+    assert.equal(await count(team, 'comments', acme.id), 1, 'the row stays')
   })
 
   it('reads the name of a column as a name only', async () => {

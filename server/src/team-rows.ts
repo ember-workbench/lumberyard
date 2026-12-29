@@ -16,6 +16,12 @@ const TABLES: readonly { name: string; key: string | null }[] = [
   { name: 'sync_cursors', key: 'tenant_id, direction' },
 ]
 
+/** The rows that name a parent row. A foreign key does not compare the tenants of the two. */
+const PARENTS = [
+  ['comments', 'thread_id', 'threads'],
+  ['comment_events', 'document_id', 'documents'],
+] as const
+
 /** The serial columns that the target gives again. */
 const SERIAL = new Set(['seq'])
 
@@ -49,7 +55,7 @@ export class OtherChange extends Error {
   }
 }
 
-/** A database gave a row that is not of the tenant, or that has the id of a row of another one. */
+/** A database gave a row of another tenant, or a row that has its id or names it as a parent. */
 class ForeignRow extends Error {
   constructor(table: string) {
     super(`The database has a row of another tenant in "${table}".`)
@@ -130,6 +136,14 @@ export async function moveRows(
           )
           if (rows.length === 0) throw new ForeignRow(table.name)
         }
+      }
+      for (const [child, key, parent] of PARENTS) {
+        const { rows } = await target.query(
+          `select 1 from ${child} c join ${parent} p on p.id = c.${key}
+           where c.tenant_id = $1 and p.tenant_id <> $1 limit 1`,
+          [tenantId],
+        )
+        if (rows.length > 0) throw new ForeignRow(child)
       }
     })
     return [...taken.values()].reduce((n, rows) => n + rows.length, 0)
