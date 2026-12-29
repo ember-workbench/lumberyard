@@ -2,6 +2,7 @@
 // tenants of a user.
 import type { KbOptions } from './app.ts'
 import { Access } from './access.ts'
+import { benchdogRoles } from './benchdog-roles.ts'
 import type { Config } from './config.ts'
 import { GitHubApp, publishToken } from './github-app.ts'
 import { GitHub } from './github.ts'
@@ -25,10 +26,13 @@ const ownerOf = (repo: string): string => repo.split('/')[0] ?? repo
 
 /**
  * ADR-0010: the roles of the configured tenant come from the teams of the GitHub org, with a
- * token of the install of the app there. With no app, nobody has a role there.
+ * token of the install of the app there. With no app, nobody has a role there. With KB_ROLES_URL,
+ * Benchdog gives the roles, and the teams give none.
  */
 function rolesOf(options: KbOptions, app: GitHubApp | null): RoleSource | null {
   if (options.roles !== undefined) return options.roles
+  const { benchdogRoles: benchdog } = options.config
+  if (benchdog) return benchdogRoles({ ...benchdog, fetch: options.fetch })
   if (!app) return null
   const { githubOrg, teamPrefix } = options.config
   return orgTeamRoles({

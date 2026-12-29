@@ -48,7 +48,7 @@ importers:
         version: 0.9.0
       '@benchdog-ts/ember':
         specifier: ^0.9.0
-        version: 0.9.0(@babel/core@7.29.17)(@benchdog-ts/authz@0.9.0)(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@switchyard-ts/graph@0.8.0(@switchyard-ts/core@0.8.0(@real-enums/core@2.3.1)))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@harnessed-ts/core@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3))(ember-source@7.3.1(@glimmer/component@2.2.1))
+        version: 0.9.0(@babel/core@7.29.17)(@benchdog-ts/authz@0.9.0)(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@harnessed-ts/core@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3))(ember-source@7.3.1(@glimmer/component@2.2.1))
       '@benchdog-ts/rum':
         specifier: ^0.9.0
         version: 0.9.0
@@ -345,7 +345,7 @@ importers:
         version: 0.9.0
       '@benchdog-ts/ember':
         specifier: ^0.9.0
-        version: 0.9.0(@babel/core@7.29.17)(@benchdog-ts/authz@0.9.0)(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@switchyard-ts/graph@0.8.0(@switchyard-ts/core@0.8.0(@real-enums/core@2.3.1)))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@harnessed-ts/core@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3))(ember-source@7.3.1(@glimmer/component@2.2.1))
+        version: 0.9.0(@babel/core@7.29.17)(@benchdog-ts/authz@0.9.0)(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@harnessed-ts/core@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3))(ember-source@7.3.1(@glimmer/component@2.2.1))
       '@dovetail-ts/ember':
         specifier: 1.1.0
         version: 1.1.0(12026f138a47d1904741b5297090a69e)
@@ -518,6 +518,9 @@ importers:
         specifier: ^0.9.0
         version: 0.9.0
       '@benchdog-ts/core':
+        specifier: ^0.9.0
+        version: 0.9.0
+      '@benchdog-ts/identity-oidc':
         specifier: ^0.9.0
         version: 0.9.0
       '@benchdog-ts/otel':
@@ -1183,6 +1186,10 @@ packages:
         optional: true
       '@harnessed-ts/core':
         optional: true
+
+  '@benchdog-ts/identity-oidc@0.9.0':
+    resolution: {integrity: sha512-+PSPSfaFwc2zcp4yrKKjFEDfanoEDttdTrCis96gmpUAVHhaFnvMXE/LJuU2vC6TK0cLQK2fKAnwhAFw9UcrEA==}
+    engines: {node: '>=22.12.0'}
 
   '@benchdog-ts/otel@0.9.0':
     resolution: {integrity: sha512-lCxw+nKIh9Wd6+/42dHyCiaukAskIDJnkTaYOJ8XWBqgD9RcZi6B1yMjGPw0rYE1tziYP1z2JAgAdud/fvSO3g==}
@@ -5538,6 +5545,9 @@ packages:
   jju@1.4.0:
     resolution: {integrity: sha512-8wb9Yw966OSxApiCt0K3yNJL8pnNeIv+OEq2YMidz4FKP6nonSRoOXc80iXY4JaN2FC11B9qsNmDsm+ZOfMROA==}
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   js-string-escape@1.0.1:
     resolution: {integrity: sha512-Smw4xcfIQ5LVjAOuJCvN/zIodzA/BBSsluuoSykP+lUvScIi4U6RJLfwHet5cxFnCswUjISV8oAXaqaJDY3chg==}
     engines: {node: '>= 0.8'}
@@ -8439,7 +8449,7 @@ snapshots:
 
   '@benchdog-ts/core@0.9.0': {}
 
-  '@benchdog-ts/ember@0.9.0(@babel/core@7.29.17)(@benchdog-ts/authz@0.9.0)(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@switchyard-ts/graph@0.8.0(@switchyard-ts/core@0.8.0(@real-enums/core@2.3.1)))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@harnessed-ts/core@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3))(ember-source@7.3.1(@glimmer/component@2.2.1))':
+  '@benchdog-ts/ember@0.9.0(@babel/core@7.29.17)(@benchdog-ts/authz@0.9.0)(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@harnessed-ts/core@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3))(ember-source@7.3.1(@glimmer/component@2.2.1))':
     dependencies:
       '@benchdog-ts/client': 0.9.0
       '@benchdog-ts/core': 0.9.0
@@ -8454,6 +8464,11 @@ snapshots:
       '@harnessed-ts/core': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@7.29.17(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@babel/core'
+
+  '@benchdog-ts/identity-oidc@0.9.0':
+    dependencies:
+      '@benchdog-ts/authz': 0.9.0
+      jose: 6.3.1
 
   '@benchdog-ts/otel@0.9.0(@benchdog-ts/core@0.9.0)':
     dependencies:
@@ -13791,6 +13806,8 @@ snapshots:
       picocolors: 1.1.1
 
   jju@1.4.0: {}
+
+  jose@6.3.1: {}
 
   js-string-escape@1.0.1: {}
 

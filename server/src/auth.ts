@@ -6,6 +6,8 @@ import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { checkApiToken } from './api-tokens.ts'
 import type { ApiToken } from './api-tokens.ts'
+import { isJwt } from './host-token.ts'
+import type { HostIdentity } from './host-token.ts'
 import { apiError, isObject, userResource, JSON_API } from './jsonapi.ts'
 import type { Repos } from './repos.ts'
 import type { KbUser } from './types.ts'
@@ -88,6 +90,8 @@ export interface AuthOptions {
   onError?: (error: unknown) => void
   /** `KB_API_TOKENS`: the read-only tokens of the agents. */
   apiTokens?: readonly ApiToken[]
+  /** `KB_HOST_ISSUER`: the check of the tokens of a host app. Null: the server takes none. */
+  host?: HostIdentity | null
   fetch?: typeof fetch
   now?: () => number
 }
@@ -119,12 +123,27 @@ export class Auth {
     return typeof value?.['u'] === 'string' ? this.#o.repos.user(value['u']) : null
   }
 
-  /** The user of a request: the session cookie, else an `Authorization: Bearer` token. */
+  /**
+   * The user of a request: the token of a host app, else the session cookie, else a token of this
+   * server. The token of a host decides alone: when it is bad, the cookie gives no user.
+   */
   async user(c: Context): Promise<KbUser | null> {
+    const header = c.req.header('authorization') ?? ''
+    const bearer = header.startsWith('Bearer ') ? header.slice(7) : null
+    if (this.#o.host && bearer !== null && isJwt(bearer))
+      return this.#save(await this.#o.host.userOf(bearer))
     const session = this.#o.signer.verify('session', getCookie(c, SESSION_COOKIE), this.#now())
     if (typeof session?.['u'] === 'string') return this.#o.repos.user(session['u'])
-    const header = c.req.header('authorization') ?? ''
-    return header.startsWith('Bearer ') ? this.authenticate(header.slice(7)) : null
+    return bearer === null ? null : this.authenticate(bearer)
+  }
+
+  /** Saves the user of a host token. Each request has one, so it writes only a change. */
+  async #save(user: KbUser | null): Promise<KbUser | null> {
+    if (user === null) return null
+    const saved = await this.#o.repos.user(user.id)
+    const isSame =
+      saved?.login === user.login && saved.name === user.name && saved.avatarUrl === user.avatarUrl
+    return isSame ? saved : this.#o.repos.upsertUser(user)
   }
 
   /**

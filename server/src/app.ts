@@ -13,6 +13,7 @@ import type { Bus } from './bus.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { mayInstall } from './flags.ts'
+import { HostKeysError, hostIdentity } from './host-token.ts'
 import { ConfiguredIndex, Host, Settings } from './host.ts'
 import { answer, fail } from './http.ts'
 import type { IndexSource } from './index-source.ts'
@@ -62,8 +63,8 @@ export interface KbOptions {
   /** Opens the pool of a team database (ADR-0008). Tests give PGlite. Default: Postgres. */
   connectTeamDatabase?: (url: string, max: number) => Db
   /**
-   * The roles of the configured tenant. Default: the teams of the GitHub org (ADR-0010), with the
-   * GitHub App; null with no app. A dev run and the tests give fixed roles.
+   * The roles of the configured tenant. Default: Benchdog with KB_ROLES_URL, else the teams of the
+   * GitHub org (ADR-0010), with the GitHub App; null with no app. A dev run and the tests give fixed roles.
    */
   roles?: RoleSource | null
   /**
@@ -164,6 +165,8 @@ function appOf(parts: Parts): Hono {
   const app = new Hono()
   app.onError((error, c) => {
     onError(error)
+    if (error instanceof HostKeysError)
+      return fail(c, 503, 'The server cannot check the sign-in. Try again soon.')
     return fail(c, 500, 'Internal error')
   })
   // The route of the request goes on its span (Benchdog Observe). With telemetry off, nothing.
@@ -317,6 +320,7 @@ async function partsOf(options: KbOptions, host: Host) {
     github: config.github,
     devLogin: config.devLogin,
     apiTokens: config.apiTokens,
+    host: config.hostIssuer === null ? null : hostIdentity(config.hostIssuer),
     onSignIn: (user, token) => tenancy.memberships.signIn(user, token),
     onError: host.onError,
     fetch: options.fetch,
