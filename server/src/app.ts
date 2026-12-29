@@ -184,6 +184,7 @@ function appOf(parts: Parts): Hono {
   tenantRoutes(app, parts)
   app.all('/api/*', c => fail(c, 404, 'Not found'))
   app.route('/auth', auth.routes())
+  app.use('/dovetail/notifications/*', auth.hostToDovetail())
   app.route('/dovetail', dovetailRoutes(dovetail))
   pagesOfApp(app, parts.options.config)
   return app
@@ -197,7 +198,7 @@ function userRoutes(app: Hono, { auth, meta }: Parts): void {
   })
 
   app.get('/api/token', async c => {
-    const user = await auth.user(c)
+    const user = await auth.signedIn(c)
     if (!user) return fail(c, 401, 'Sign in first')
     c.header('cache-control', 'no-store')
     return c.json(auth.token(user))

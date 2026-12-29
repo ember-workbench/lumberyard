@@ -13,7 +13,7 @@ tenant (`<slug>/page:<page id>`).
 
 - **The configured tenant.** Its id is `ember-workbench`, and its slug is `KB_TENANT` (default
   `ember-workbench`). Its index is the file or URL in `KB_INDEX`. Its roles come from the teams
-  of the GitHub org `KB_GITHUB_ORG`, and its pages are public. See
+  of the GitHub org `KB_GITHUB_ORG`, or from Benchdog with `KB_ROLES_URL`. Its pages are public. See
   [Config and secrets](../deploy/config.md#roles-from-github-teams).
 - **An installed tenant.** An install of the Lumberyard GitHub App makes it, with the id
   `gh-<account id>`. The server makes its index from the repos of the install.

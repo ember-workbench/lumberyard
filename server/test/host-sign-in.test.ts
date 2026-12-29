@@ -2,6 +2,7 @@
 // token of the host to the right to write in a room.
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
+import type { NotificationResource } from '@dovetail-ts/protocol'
 import { Access } from '../src/access.ts'
 import type { Kb } from '../src/app.ts'
 import { BENCHDOG_ROLES_CACHE_MS, benchdogRoles } from '../src/benchdog-roles.ts'
@@ -9,12 +10,19 @@ import { readConfig } from '../src/config.ts'
 import type { Db } from '../src/db.ts'
 import { hostIdentity } from '../src/host-token.ts'
 import type { KbUser } from '../src/types.ts'
+import { APP_KEY, FakeAppGitHub } from './fake-github-app.ts'
 import { fakeHost, fakeRoles, hostKey, sign, signWithPublicKey, unsigned } from './fake-host.ts'
 import { testDb } from './helpers.ts'
 import { sessionOf, testKb } from './kb.ts'
 import { ANA, BO, PRD } from './world.ts'
 
 const SECRET = 'a-secret-of-the-role-service-32-characters'
+/** The fake GitHub, and the real `fetch` for the role service. */
+const withRoles =
+  (github: typeof fetch): typeof fetch =>
+  (input, init) =>
+    String(input).startsWith(roles.url) ? fetch(input, init) : github(input, init)
+
 const ROOM = `ember-workbench/page:${PRD}`
 
 let host: Awaited<ReturnType<typeof fakeHost>>
@@ -141,9 +149,11 @@ describe('benchdogRoles', () => {
   it('gives no role for each failure, and does not keep the failure', async () => {
     const json = (body: unknown) => (r: { end(text: string): void }) => r.end(JSON.stringify(body))
     const good = { login: 'bo', app: 'lumberyard', roles: ['lumberyard-owner'] }
+    const other = await fakeRoles(SECRET)
+    other.state.answer = json(good)
     const failures: Record<string, NonNullable<typeof roles.state.answer>> = {
       'an error': r => void r.writeHead(500).end(),
-      'a redirect': r => void r.writeHead(302, { location: `${host.url}/roles` }).end(),
+      'a redirect to a good answer': r => void r.writeHead(302, { location: other.url }).end(),
       'a closed connection': r => void r.destroy(),
       'no JSON': r => void r.end('<html>'),
       'a different person': json({ ...good, login: 'ana' }),
@@ -161,6 +171,8 @@ describe('benchdogRoles', () => {
       assert.equal(await role(BO), 'editor', `after ${what}`)
       now += BENCHDOG_ROLES_CACHE_MS
     }
+    assert.deepEqual(other.state.calls, [], 'the secret goes to no other server')
+    await other.close()
   })
 })
 
@@ -204,12 +216,20 @@ describe('the server with a host app', () => {
     assert.deepEqual([data.id, meta.editor], ['gh:101', true])
   })
 
-  it('saves a new person, and a new name of a person who is there', async () => {
+  it('saves a new person, and each change of a person who is there', async () => {
     const dan = { sub: 'gh:104', login: 'dan', name: '王伟' }
     assert.equal((await call('/api/me', host.token(dan))).status, 200)
     assert.equal((await kb.repos.user('gh:104'))?.name, '王伟')
-    await call('/api/me', host.token({ ...dan, name: 'Dan Ek' }))
-    assert.equal((await kb.repos.user('gh:104'))?.name, 'Dan Ek')
+    const avatarUrl = 'https://avatars.example/new'
+    for (const [claims, changed] of [
+      [{ name: 'Dan Ek' }, { name: 'Dan Ek' }],
+      [{ login: 'dan2' }, { login: 'dan2' }],
+      [{ avatar_url: avatarUrl }, { avatarUrl }],
+    ]) {
+      await call('/api/me', host.token({ ...dan, ...claims }))
+      const saved = await kb.repos.user('gh:104')
+      assert.deepEqual({ ...saved, ...changed }, saved, JSON.stringify(changed))
+    }
   })
 
   it('does not write to the database when nothing changed', async () => {
@@ -228,6 +248,41 @@ describe('the server with a host app', () => {
     assert.equal(user?.id, 'gh:101')
     assert.equal(await kb.tenants.authorize(user, ROOM, 'write'), true)
     assert.equal(await kb.auth.authenticate(host.token()), null)
+    assert.equal((await call('/api/me', token)).status, 200, 'the token of this server still works')
+    assert.equal((await call('/api/token', token)).status, 401, 'a token does not renew itself')
+  })
+
+  it('opens the inbox of the person, over HTTP as the gateway calls it', async () => {
+    const { url } = await kb.listen(0, '127.0.0.1')
+    const inbox = (path: string, init: RequestInit = {}) =>
+      fetch(`${url}/dovetail/notifications${path}`, init)
+    const as = (token: string) => ({ authorization: `Bearer ${token}` })
+    const store = kb.dovetail.notifications
+    await store.add('gh:101', {
+      type: 'notification',
+      id: 'n1',
+      attributes: {
+        verb: 'commented',
+        createdAt: '2026-12-29T10:00:00.000Z',
+        readAt: null,
+        seenAt: null,
+        archivedAt: null,
+      },
+      relationships: {
+        actor: { data: { type: 'user', id: BO.id } },
+        target: { data: { type: 'page', id: PRD } },
+      },
+    } satisfies NotificationResource)
+    const list = await inbox('', { headers: as(host.token()) })
+    assert.equal(list.status, 200)
+    assert.match(await list.text(), /"n1"/)
+    const read = await inbox('/read-all', { method: 'POST', headers: as(host.token()) })
+    assert.equal(read.status, 200)
+    assert.equal(await store.unreadCount('gh:101'), 0)
+
+    assert.equal((await inbox('', { headers: as(host.token({ aud: 'kiln' })) })).status, 401)
+    const cookie = { cookie: sessionOf(BO) }
+    assert.equal((await inbox('', { headers: cookie })).status, 401, 'never the cookie')
   })
 
   it('uses the token before the cookie, and a bad token never gives the user of the cookie', async () => {
@@ -254,6 +309,29 @@ describe('the server with a host app', () => {
     assert.equal(errors.length, 1)
     const cookie = { headers: { cookie: sessionOf(BO) } }
     assert.equal((await kb.app.request('http://kb.test/api/me', cookie)).status, 200)
+  })
+
+  it('takes no role from the teams of the org when Benchdog gives the roles', async () => {
+    roles.state.roles.clear()
+    const gh = new FakeAppGitHub(APP_KEY.publicKey, '12345')
+    gh.orgInstalls.set('ember-workbench', 77)
+    gh.orgs.set('Ember-Workbench/ana', { role: 'admin', state: 'active' })
+    const env = {
+      KB_ROLES_URL: roles.url,
+      KB_ROLES_SECRET: SECRET,
+      GITHUB_APP_ID: '12345',
+      GITHUB_APP_PRIVATE_KEY: APP_KEY.pem,
+    }
+    const both = (await testKb(db, env, { roles: undefined, fetch: withRoles(gh.fetch) })).kb
+    try {
+      const response = await both.app.request('http://kb.test/api/me', {
+        headers: { cookie: sessionOf(ANA) },
+      })
+      assert.equal((await me(response)).meta.editor, false)
+      assert.deepEqual(roles.state.calls, ['ana'])
+    } finally {
+      await both.close()
+    }
   })
 
   it('refuses the token with no KB_HOST_ISSUER', async () => {
@@ -297,6 +375,7 @@ describe('the config of a host app', () => {
       [{ KB_ROLES_SECRET: SECRET }, /KB_ROLES_URL and KB_ROLES_SECRET together/],
       [{ ...benchdog, KB_ROLES_SECRET: 'short' }, /KB_ROLES_SECRET must have at least 32/],
       [{ ...benchdog, KB_ROLES_SECRET: `${SECRET} b` }, /KB_ROLES_SECRET.*no space/],
+      [{ ...benchdog, KB_ROLES_URL: 'http://roles.example' }, /KB_ROLES_URL must be https/],
       [{ ...benchdog, KB_ROLES_URL: 'https://roles.example/x' }, /KB_ROLES_URL must be an origin/],
     ]
     for (const [env, message] of bad)
