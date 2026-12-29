@@ -20,6 +20,8 @@ export type StoreService = Store
 export const pageRoom = (pageId: string) => `${currentOrg()}/page:${pageId}`
 /** The room of a note: the document, its comment events, and the Yjs body. */
 export const docRoom = (documentId: string) => `${currentOrg()}/doc:${documentId}`
+/** The room of a file of the drive: the live state of an Inlay document. */
+export const fileRoom = (fileId: string) => `${currentOrg()}/file:${fileId}`
 /** The room of the lists: each document and each thread. */
 export const kbRoom = () => `${currentOrg()}/kb`
 

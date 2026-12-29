@@ -13,6 +13,7 @@ export const NOTES: IconNode = [
   ['path', { d: 'M5 3h14v18H5z' }],
   ['path', { d: 'M8 8h8M8 12h8M8 16h5' }],
 ]
+export const FILES: IconNode = [['path', { d: 'M3 6h6l2 2h10v11H3V6Z' }]]
 export const INBOX: IconNode = [
   ['path', { d: 'M4 13 7 4h10l3 9v6H4v-6Z' }],
   ['path', { d: 'M4 13h5l1.5 3h3l1.5-3h5' }],

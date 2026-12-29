@@ -18,7 +18,7 @@ export class WorkspaceSidebarHarness extends ComponentHarness {
     return (await this.elementBy(role('button', { name })).count()) > 0
   }
 
-  async go(link: 'Pages' | 'Comments' | 'Notes'): Promise<void> {
+  async go(link: 'Pages' | 'Comments' | 'Notes' | 'Files'): Promise<void> {
     await this.elementBy(role('link', { name: link })).click()
   }
 

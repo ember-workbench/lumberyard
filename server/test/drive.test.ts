@@ -118,6 +118,19 @@ describe('the drive', () => {
     assert.equal(await kb.tenants.authorize(ANA, `${HOME}/file:x`, 'join'), false)
   })
 
+  it('tells the app if the files are on, and no flag set changes it', async () => {
+    const lies = JSON.stringify({
+      flags: { 'lumberyard.files': { key: 'lumberyard.files', on: true } },
+    })
+    const flags = async (env: Env) => {
+      const { kb } = await driveKb({ KB_FLAGS: lies, ...env })
+      const response = await kb.app.request(`${ORIGIN}/api/orgs/${HOME}/flags`)
+      return ((await response.json()) as Record<string, unknown>)['lumberyard.files']
+    }
+    assert.equal(await flags({}), true)
+    assert.equal(await flags({ KB_DRIVE: '' }), false)
+  })
+
   it('lets a person with a role read, and an editor change', async () => {
     const { kb } = await driveKb()
     const ana = driveAs(kb, ANA)

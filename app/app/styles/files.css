@@ -1,0 +1,16 @@
+/* The files: the page of one file. The Drive and the outline have the styles of Inlay. */
+.kb-file-back {
+  color: var(--ly-accent-ink);
+}
+
+.kb-file-tools {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Dovetail sets the height inline (6rem). A click in the empty box must go to the text. */
+.kb-file-editor .ProseMirror {
+  min-block-size: 22rem !important;
+  line-height: 1.6;
+}

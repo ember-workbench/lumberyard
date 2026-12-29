@@ -183,10 +183,9 @@ export class FakeClient {
 
   /**
    * A note open in a headless Tiptap editor, as the app has it: the document `body` of the room
-   * `doc:<id>`, the Dovetail features (threads), and the presence of the user in it.
+   * `doc:<id>` (or the `file:` room of a text), the Dovetail features (threads), and the presence of the user in it.
    */
-  async note(noteId: string): Promise<FakeNoteEditor> {
-    const room = docRoom(noteId)
+  async note(noteId: string, room = docRoom(noteId)): Promise<FakeNoteEditor> {
     const { handle, presence } = await this.doc(room)
     const features = createDovetail({ handle, binding: yjsBinding, user: presenceUser(this.user) })
     const editor = new Editor({

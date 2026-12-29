@@ -17,6 +17,8 @@ import type {
   ResourceIdentifier,
 } from '@dovetail-ts/protocol'
 import { inPageServer } from '@dovetail-ts/server/browser'
+import type { Drive } from '@inlay-ts/storage'
+import { createDriveHandler } from '@inlay-ts/storage/http'
 import type {
   InPageServer,
   RoomAction,
@@ -31,6 +33,7 @@ import { DEFAULT_LIVERY, checkDraft } from 'kb/lib/livery'
 import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
+import { FakeFiles } from './files.ts'
 import { bodyOf, databaseRefusal, error, json, logoRefusal } from './http.ts'
 import {
   anchorProblem,
@@ -45,7 +48,8 @@ import {
   userRef,
 } from './records.ts'
 
-export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.team-livery' | 'lumberyard.storage-modes'
+export type FlagKey =
+  'kb.comments' | 'kb.editing' | 'kb.team-livery' | 'lumberyard.files' | 'lumberyard.storage-modes'
 
 /** The team database of the configured team (`tenant_databases`), as `GET /storage` gives it. */
 export interface FakeTeamDatabase {
@@ -280,6 +284,7 @@ const FLAGS: Record<FlagKey, boolean> = {
   'kb.comments': true,
   'kb.editing': true,
   'kb.team-livery': false,
+  'lumberyard.files': false,
   'lumberyard.storage-modes': false,
 }
 
@@ -324,6 +329,9 @@ export class FakeBackend {
   latency: number
   readonly name: string
   readonly live: InPageServer<KbUser>
+  /** The files of the configured team: the real library of the server, in memory. */
+  readonly drive: Drive
+  readonly #files = new FakeFiles()
   /** The online switch of the app. */
   readonly network = new NetworkSwitch()
   /** Each HTTP request, as `GET /api/threads?page=…`. */
@@ -386,7 +394,9 @@ export class FakeBackend {
     this.repoLivery = team.repoLivery
     this.storage = team.storage
     for (const [id, text] of Object.entries(PAGE_TEXT)) this.#texts.set(id, text)
+    this.drive = this.#files.drive
     this.live = inPageServer<KbUser>({
+      docs: this.#files,
       authenticate: token => this.#userOfToken(token),
       authorize: (user, room, action) => this.#authorize(user, room, action),
       handleWrite: write => this.#write(write),
@@ -627,6 +637,7 @@ export class FakeBackend {
     const answer =
       override?.() ??
       this.#ownerRoute(call) ??
+      this.#driveRoute(call) ??
       (method === 'GET' ? this.#readRoute(call) : this.#publishRoute(call))
     return answer ?? error(404, `The fake server has no route ${method} ${url.pathname}.`)
   }
@@ -635,6 +646,18 @@ export class FakeBackend {
   #canSee(org: string, role: Role | null): boolean {
     const team = this.teams.find(t => t.org === org)
     return Boolean(team && (team.public || role !== null))
+  }
+
+  /** The files (`KB_DRIVE`): a member reads them, an editor changes them. Null for another route. */
+  #driveRoute({ rest, url, init, role, home }: TeamCall): Promise<Response> | null {
+    if (!rest.startsWith('/drive/') || !home || !this.flags['lumberyard.files']) return null
+    return createDriveHandler({
+      basePath: url.pathname.slice(0, -rest.length) + '/drive',
+      drive: async (_request, { write }) =>
+        role === null || (role === 'member' && write)
+          ? error(403, 'Only the team reads the files.')
+          : this.drive,
+    })(new Request(url, init))
   }
 
   /** The storage and the writes of the livery: owners only (FR-12). Null for another route. */
@@ -670,7 +693,9 @@ export class FakeBackend {
 
   /** The reads for each person who can see the team. Null for another route. */
   #publicRoute({ org, rest, home }: TeamCall): Response | null {
-    if (rest === '/flags') return json({ ...this.flags })
+    // The fake server keeps the files of the configured team only.
+    if (rest === '/flags')
+      return json({ ...this.flags, 'lumberyard.files': home && this.flags['lumberyard.files'] })
     if (rest === '/livery') return json({ data: this.liveryResource(org) })
     if (rest === '/index') {
       const name = this.teams.find(t => t.org === org)?.name ?? org
@@ -1015,9 +1040,12 @@ export class FakeBackend {
     if (room.startsWith('user:')) return room === `user:${user.id}`
     const slash = room.indexOf('/')
     if (slash < 0) return false
+    const inner = room.slice(slash + 1)
+    if (inner.startsWith('file:') && !(this.flags['lumberyard.files'] && this.#files.isOpen(room)))
+      return false
     const role = this.roleIn(room.slice(0, slash), user)
     if (role === 'owner' || role === 'editor') return true
-    return role === 'member' && (action === 'join' || room.slice(slash + 1).startsWith('page:'))
+    return role === 'member' && (action === 'join' || inner.startsWith('page:'))
   }
 
   #write({ user, room, op }: WriteContext<KbUser>): WriteResult {

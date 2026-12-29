@@ -14,6 +14,8 @@ export const flags = defineFlags({
   'kb.editing': { type: 'boolean' },
   // The team livery in the workspace and in the pages of the frame.
   'kb.team-livery': { type: 'boolean' },
+  // The files of the team (ADR-0011). It is the setting `KB_DRIVE` of the server.
+  'lumberyard.files': { type: 'boolean' },
   // The Storage dialog of an owner (PRD Storage and Hosting Modes, WI-2).
   'lumberyard.storage-modes': { type: 'boolean' },
 })
@@ -62,6 +64,11 @@ export default class FlagsService extends Service {
 
   get editing(): boolean {
     return this.benchdog.enabled('kb.editing')
+  }
+
+  /** The files of the team: the flag `lumberyard.files`. */
+  get files(): boolean {
+    return this.benchdog.enabled('lumberyard.files')
   }
 
   /** The Storage dialog of an owner: the flag `lumberyard.storage-modes`. */
