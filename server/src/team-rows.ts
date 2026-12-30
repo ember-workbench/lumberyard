@@ -20,6 +20,12 @@ const TABLES: readonly { name: string; key: string | null }[] = [
   { name: 'inlay_storage_blobs', key: 'key' },
 ]
 
+/** The rows that name a parent row. A foreign key does not compare the tenants of the two. */
+const PARENTS = [
+  ['comments', 'thread_id', 'threads'],
+  ['comment_events', 'document_id', 'documents'],
+] as const
+
 /** The serial columns that the target gives again. */
 const SERIAL = new Set(['seq'])
 
@@ -44,6 +50,9 @@ const jsonOf = (value: unknown) =>
     ? JSON.stringify(value)
     : value
 
+/** The name of a column in SQL. A team database gives the names, so each one has quotes. */
+const nameOf = (column: string) => `"${column.replaceAll('"', '""')}"`
+
 /** Does a work with a second try, for a work that can be done two times. */
 export const twice = <T>(work: () => Promise<T>): Promise<T> => work().catch(() => work())
 
@@ -54,9 +63,17 @@ export class OtherChange extends Error {
   }
 }
 
+/** A database gave a row of another tenant, or a row that has its id or names it as a parent. */
+class ForeignRow extends Error {
+  constructor(table: string) {
+    super(`The database has a row of another tenant in "${table}".`)
+  }
+}
+
 /** True when the transaction did nothing: Postgres refused a statement, or the move stopped. */
 const isRefusal = (error: unknown) =>
   error instanceof OtherChange ||
+  error instanceof ForeignRow ||
   (error instanceof Error && 'severity' in error && error.severity === 'ERROR')
 
 /** The tables that move, children first. */
@@ -108,17 +125,33 @@ export async function moveRows(
       await lockTables(target, 'row exclusive')
       for (const table of TABLES) {
         for (const row of taken.get(table.name) ?? []) {
+          // An owner chooses the team database, so its rows can say anything. The target can have
+          // the rows of each tenant, and this work has no row-level security.
+          if (row.tenant_id !== tenantId) throw new ForeignRow(table.name)
           const columns = Object.keys(row).filter(c => table.key !== null || !SERIAL.has(c))
           const values = columns.map(c => jsonOf(row[c]))
           const marks = columns.map((_, i) => `$${i + 1}`).join(', ')
-          const update = columns.map(c => `${c} = excluded.${c}`).join(', ')
+          const update = columns.map(c => `${nameOf(c)} = excluded.${nameOf(c)}`).join(', ')
           const conflict =
-            table.key === null ? '' : ` on conflict (${table.key}) do update set ${update}`
-          await target.query(
-            `insert into ${table.name} (${columns.join(', ')}) values (${marks})${conflict}`,
+            table.key === null
+              ? ''
+              : ` on conflict (${table.key}) do update set ${update}
+                  where ${table.name}.tenant_id = excluded.tenant_id`
+          const { rows } = await target.query(
+            `insert into ${table.name} (${columns.map(nameOf).join(', ')}) values (${marks})${conflict}
+             returning 1`,
             values,
           )
+          if (rows.length === 0) throw new ForeignRow(table.name)
         }
+      }
+      for (const [child, key, parent] of PARENTS) {
+        const { rows } = await target.query(
+          `select 1 from ${child} c join ${parent} p on p.id = c.${key}
+           where c.tenant_id = $1 and p.tenant_id <> $1 limit 1`,
+          [tenantId],
+        )
+        if (rows.length > 0) throw new ForeignRow(child)
       }
     })
     return [...taken.values()].reduce((n, rows) => n + rows.length, 0)
