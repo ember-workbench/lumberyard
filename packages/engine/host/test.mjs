@@ -13,7 +13,8 @@ import { preview } from 'vite'
 
 const ROOT = join(import.meta.dirname, '../../..')
 const SERVER = 8791
-const ORG = 'ember-workbench'
+// Not the default team of the app: a guest gets the team from the host.
+const ORG = 'acme-labs'
 const OTHER = 'other-team'
 const PAGE = 'millwork/prd/2026-11-20-codegen'
 const TITLE = 'Codegen from one contract'
@@ -21,11 +22,9 @@ const TITLE = 'Codegen from one contract'
 process.env.KB_SERVER = `http://127.0.0.1:${SERVER}`
 const server = spawn(process.execPath, ['src/dev.ts'], {
   cwd: join(ROOT, 'server'),
-  env: { ...process.env, PORT: String(SERVER), KB_DRIVE: '1' },
+  env: { ...process.env, PORT: String(SERVER), KB_DRIVE: '1', KB_TENANT: ORG },
   stdio: 'ignore',
 })
-const host = await preview({ root: import.meta.dirname, preview: { port: 4917, strictPort: true } })
-const browser = await chromium.launch({ channel: 'chrome' })
 const BASE = 'http://localhost:4917'
 
 /** Waits until `read` gives a true value. */
@@ -39,6 +38,12 @@ async function until(what, read) {
   }
 }
 
+// An old server on the port answers in its place: the exit of this one is the sign.
+server.on(
+  'exit',
+  code => code && fail(new Error(`The server stopped with ${code}. Is port ${SERVER} in use?`)),
+)
+let host, browser
 const problems = []
 async function person(login) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -90,7 +95,15 @@ const looks = page =>
     }
   })
 
+function fail(error) {
+  console.error(error)
+  process.exit(1)
+}
+process.on('exit', () => server.kill())
+
 try {
+  host = await preview({ root: import.meta.dirname, preview: { port: 4917, strictPort: true } })
+  browser = await chromium.launch({ channel: 'chrome' })
   await until('the server', async () => (await fetch(`${process.env.KB_SERVER}/api/index`)).ok)
   const ana = await person('ana')
   const sockets = []
@@ -130,6 +143,26 @@ try {
   assert.ok(await ana.evaluate(() => window.sameLoad), 'with no page load')
   console.log('ok a person leaves the engine and comes back')
 
+  // Offline: the engine is in memory.
+  await ana.click('#home')
+  await ana.context().setOffline(true)
+  await ana.click('#open')
+  await root.locator('[data-test-user-menu]', { hasText: 'ana' }).waitFor()
+  await ana.context().setOffline(false)
+
+  // A phone: the drawer closes with the engine.
+  await ana.setViewportSize({ width: 390, height: 800 })
+  await root.locator('.kb-shell[data-narrow]').waitFor()
+  await root.locator('.kb-menu-bar button[aria-label="Menu"]').click()
+  await root.locator('.kb-shell[data-drawer="sidebar"]').waitFor()
+  await ana.goBack()
+  await ana.locator('#probe').waitFor()
+  await ana.click('#open')
+  await root.locator('.kb-shell[data-narrow]').waitFor()
+  assert.equal(await root.locator('.kb-shell[data-drawer]').count(), 0, 'no open drawer')
+  await ana.setViewportSize({ width: 1440, height: 900 })
+  console.log('ok a return works offline, and with the drawer of a phone')
+
   const url = `${BASE}/lumberyard/${ORG}/p/${PAGE}`
   await ana.goto(url)
   await ana.reload()
@@ -155,7 +188,7 @@ try {
   await form.getByLabel('Title').fill('Release plan')
   await form.getByLabel('Project').selectOption({ label: 'Millwork' })
   await form.locator('[data-test-fw-submit]').click()
-  await ana.waitForURL(/\/lumberyard\/ember-workbench\/notes\/[0-9a-f-]{36}$/)
+  await ana.waitForURL(/\/lumberyard\/acme-labs\/notes\/[0-9a-f-]{36}$/)
   // Bo does not load the page again: the note comes through the socket.
   await bo.locator('[data-kb-root]', { hasText: 'Release plan' }).waitFor()
   await bo.goto(ana.url())
@@ -178,7 +211,7 @@ try {
   console.log('ok a file opens, and another person sees its text')
 
   await ana.goto(`${BASE}/lumberyard/${ORG}/not/a/page`)
-  await root.locator('.kb-main').waitFor()
+  await root.locator('[data-test-route="not-found"]').waitFor()
   assert.equal(new URL(ana.url()).pathname, `/lumberyard/${ORG}/not/a/page`)
 
   // Another team loads the host again, at the path of the engine.
@@ -231,7 +264,7 @@ try {
     await page.screenshot({ path: `failure-${i}.png` })
   process.exitCode = 1
 } finally {
-  await browser.close()
-  await host.close()
+  await browser?.close()
+  await host?.close()
   server.kill()
 }

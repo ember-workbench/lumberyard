@@ -70,14 +70,16 @@ Do these steps in the host.
    setConfig(app, import.meta.dirname, { compatWith: '5.9' })
    ```
 
-| Field       | What it is                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| `api`       | The path before each path of the server. `''` when the server has the origin of the host with no prefix.            |
-| `root`      | The URL path of the engine, with an end slash.                                                                      |
-| `signInUrl` | Where a person signs in.                                                                                            |
-| `signOut`   | Optional. It must end with a page load. With none, Lumberyard signs out on its own server and loads the page again. |
-| `devLogin`  | Optional. `true` shows the dev sign-in form. Use it only in development.                                            |
-| `observe`   | Optional. The settings of Benchdog Observe. With none, Lumberyard sends no RUM.                                     |
+| Field       | What it is                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`       | The path before each path of the server. `''` when the server has the origin of the host with no prefix.                                                      |
+| `root`      | The URL path of the engine, with an end slash.                                                                                                                |
+| `signInUrl` | Where a person signs in.                                                                                                                                      |
+| `team`      | Optional. The team that a guest sees at `root`: the `KB_TENANT` of the server.                                                                                |
+| `database`  | Optional. The name of the IndexedDB database of the writes that wait. The default is `lumberyard`.                                                            |
+| `signOut`   | Optional. It must end with a page load. With none, Lumberyard signs out on its own server and loads the page again.                                           |
+| `devLogin`  | Optional. `true` shows the dev sign-in form. Use it only in development.                                                                                      |
+| `observe`   | Optional. The settings of Benchdog Observe. With none, Lumberyard sends no RUM. RUM watches the full page, also the routes of the host after the first visit. |
 
 ## The server behind the host
 
@@ -104,7 +106,8 @@ load a page, because the records of the person are in memory until then.
 ## The styles
 
 The theme and the tokens of Lumberyard go on the root element of the engine, `[data-kb-root]`. They
-do not change the page of the host. The workspace is as high as the window. When the host shows a
+do not change the page of the host. While the workspace is open, its full-screen shell (Joinery) sets
+the background of `<html>` to the `--background` of the host, and stops the overscroll. The workspace is as high as the window. When the host shows a
 bar above it, give the height of the bar:
 
 ```css

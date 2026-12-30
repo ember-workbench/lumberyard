@@ -7,6 +7,8 @@ export default class LumberyardHostService extends Service implements Lumberyard
   readonly api = ''
   readonly root = config.rootURL
   readonly signInUrl = '/auth/github'
+  // The name before the engine: a new name loses the writes that wait in a browser.
+  readonly database = 'dovetail'
   readonly devLogin = config.kb.devLogin
   readonly observe = config.observe
 }

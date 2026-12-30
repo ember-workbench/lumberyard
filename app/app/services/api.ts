@@ -107,7 +107,7 @@ export default class ApiService extends Service {
 
   /** More options for `dovetail.configure()`. The fake gives each test its own database. */
   dovetailOptions(): Partial<DovetailConfig> {
-    return {}
+    return { dbName: this.host.database ?? 'lumberyard' }
   }
 
   /** The URL of a team, for `reload`. */

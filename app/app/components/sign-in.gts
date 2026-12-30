@@ -18,7 +18,7 @@ export default class SignIn extends Component {
   <template>
     <div class='kb-sign-in' data-test-sign-in>
       <Button @as='a' @size='sm' href={{this.session.signInUrl}} data-test-github-sign-in>
-        Sign in with GitHub
+        {{this.session.signInLabel}}
       </Button>
       {{#if this.session.devLogin}}
         <Popover @name='dev-sign-in' as |pop|>

@@ -5,6 +5,7 @@ export default class LumberyardHostService extends Service {
   api = '/api/lumberyard'
   root = '/lumberyard/'
   signInUrl = '/sign-in'
+  team = 'acme-labs'
 
   // The session of this host is the cookie of the Lumberyard server.
   async signOut() {

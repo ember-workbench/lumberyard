@@ -125,7 +125,7 @@ export default class Palette extends Component {
     return [
       defineCommand({
         id: 'kb.sign-in',
-        title: 'Sign in with GitHub',
+        title: this.session.signInLabel,
         allowed: () => !signedIn(),
         run: () => this.api.reload(this.session.signInUrl),
       }),

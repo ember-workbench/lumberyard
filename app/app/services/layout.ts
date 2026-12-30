@@ -308,6 +308,13 @@ export default class LayoutService extends Service {
       delete root.dataset['theme']
       root.classList.remove('dark')
       if (this.#root === root) this.#root = null
+      // After the render that removes the workspace: the drawer is in that render.
+      this.#opener = null
+      void waitForPromise(
+        Promise.resolve().then(() => {
+          if (!this.#root) this.drawer = null
+        }),
+      )
     }
   }
 

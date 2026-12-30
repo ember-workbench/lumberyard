@@ -35,6 +35,9 @@ module('Unit | host', function (hooks) {
       assert.strictEqual(api.socketUrl, `ws://${location.host}/dovetail/ws`)
       assert.strictEqual(api.teamUrl('acme-labs'), '/acme-labs')
       assert.strictEqual(session.signInUrl, '/auth/github')
+      assert.strictEqual(session.signInLabel, 'Sign in with GitHub')
+      assert.strictEqual(session.home, 'ember-workbench')
+      assert.deepEqual(api.dovetailOptions(), { dbName: 'dovetail' }, 'the writes that wait stay')
     })
   })
 
@@ -44,6 +47,7 @@ module('Unit | host', function (hooks) {
         api: '/api/lumberyard',
         root: '/lumberyard/',
         signInUrl: '/sign-in',
+        team: 'acme-labs',
         signOut: () => {
           signOuts++
           return Promise.resolve()
@@ -68,6 +72,16 @@ module('Unit | host', function (hooks) {
       assert.strictEqual(api.socketUrl, `ws://${location.host}/api/lumberyard/dovetail/ws`)
     })
 
+    test('the local data has a name of its own in the origin of the host', function (assert) {
+      const api = this.owner.lookup('service:api') as ApiService
+      assert.deepEqual(api.dovetailOptions(), { dbName: 'lumberyard' })
+    })
+
+    test('a guest goes to the team of the host', function (assert) {
+      const session = this.owner.lookup('service:session') as SessionService
+      assert.strictEqual(session.home, 'acme-labs')
+    })
+
     test('a team is under the root of the host', function (assert) {
       const api = this.owner.lookup('service:api') as ApiService
       assert.strictEqual(api.teamUrl('a b'), '/lumberyard/a%20b')
@@ -76,6 +90,7 @@ module('Unit | host', function (hooks) {
     test('the host does the sign-in and the sign-out', async function (assert) {
       const session = this.owner.lookup('service:session') as SessionService
       assert.strictEqual(session.signInUrl, '/sign-in')
+      assert.strictEqual(session.signInLabel, 'Sign in')
       assert.false(session.devLogin, 'a host with no dev sign-in')
       await session.signOut()
       assert.strictEqual(signOuts, 1)

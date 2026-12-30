@@ -32,15 +32,19 @@ export default class FlagsService extends Service {
   @service declare api: ApiService
   @service declare benchdog: BenchdogService
 
-  /** Reads the flags of the user and gives them to Benchdog. With no answer, each flag is off. */
+  #loaded = false
+
+  /**
+   * Reads the flags of the user and gives them to Benchdog. With no answer, each flag keeps its
+   * value. At the first load, it is off.
+   */
   async load(): Promise<void> {
-    let values: Record<string, unknown> = {}
     try {
-      values = await this.api.json<Record<string, unknown>>(orgApi('/flags'))
+      this.#give(await this.api.json<Record<string, unknown>>(orgApi('/flags')))
+      this.#loaded = true
     } catch {
-      values = {}
+      if (!this.#loaded) this.#give({})
     }
-    this.#give(values)
   }
 
   /** Each flag is off: the app shows no team. Benchdog needs values before the first render. */

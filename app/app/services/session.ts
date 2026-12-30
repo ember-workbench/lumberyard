@@ -127,7 +127,7 @@ export default class SessionService extends Service {
 
   /** The slug of the configured team: the team of `/`. */
   get home(): string {
-    return this.teams.find(team => team.kind === 'configured')?.org ?? DEFAULT_ORG
+    return this.teams.find(team => team.kind === 'configured')?.org ?? this.host.team ?? DEFAULT_ORG
   }
 
   /** The current team, when it is a team of the user. */
@@ -163,7 +163,16 @@ export default class SessionService extends Service {
 
   /** Reads the user from the server. A signed-in user starts the live client. */
   async load(): Promise<void> {
-    const answer = await this.#me()
+    let answer: UserDocument | null
+    try {
+      answer = await this.api.json<UserDocument>('/api/me')
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : null
+      // A person who comes back to the engine stays signed in when the server gives no answer.
+      if (this.user && status !== 401) return
+      if (status === null) throw error
+      answer = null
+    }
     // The live client, the inbox and the records are of the first person. In a host app, the person
     // can change with no page load.
     if (this.#clientOf !== null && this.#clientOf !== answer?.data.id) {
@@ -185,14 +194,9 @@ export default class SessionService extends Service {
     this.state = state
   }
 
-  /** The answer of `/api/me`, or null for a person who is not signed in. */
-  async #me(): Promise<UserDocument | null> {
-    try {
-      return await this.api.json<UserDocument>('/api/me')
-    } catch (error) {
-      if (error instanceof ApiError) return null
-      throw error
-    }
+  /** The text of the link to the sign-in. */
+  get signInLabel(): string {
+    return this.host.signInUrl === '/auth/github' ? 'Sign in with GitHub' : 'Sign in'
   }
 
   /** The URL of the sign-in. */

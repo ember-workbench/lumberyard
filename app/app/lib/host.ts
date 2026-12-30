@@ -28,8 +28,21 @@ export interface LumberyardHost {
    * Lumberyard signs out on its own server, and loads the app again.
    */
   signOut?(): Promise<void>
+  /**
+   * The slug of the team that a guest sees at `root`: the `KB_TENANT` of the server. A signed-in
+   * person goes to the configured team, which the server names.
+   */
+  readonly team?: string
+  /**
+   * The name of the IndexedDB database of the writes that wait. The default is `lumberyard`. A
+   * host can have other Dovetail clients in the same origin.
+   */
+  readonly database?: string
   /** Shows the dev sign-in form (`POST /auth/dev`). Only in development and tests. */
   readonly devLogin?: boolean
-  /** With none, Lumberyard sends no RUM: a host has its own. */
+  /**
+   * With none, Lumberyard sends no RUM: a host has its own. RUM watches the full page, so it also
+   * sends the routes of the host after the first visit.
+   */
   readonly observe?: ObserveConfig
 }
