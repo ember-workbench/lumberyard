@@ -22,10 +22,12 @@ module('Unit | livery', function () {
     const css = appCss(ACME_LIVERY)
     assert.true(
       css.includes(
-        ":root[data-kb-workspace][data-theme='light']{--ly-accent:#2f5bd3;--ly-paper:#f2f4f8}",
+        "[data-kb-workspace]:is(:root, *)[data-theme='light']{--ly-accent:#2f5bd3;--ly-paper:#f2f4f8}",
       ),
     )
-    assert.true(css.includes(":root[data-kb-workspace][data-theme='dark']{--ly-accent:#8fb0ff}"))
+    assert.true(
+      css.includes("[data-kb-workspace]:is(:root, *)[data-theme='dark']{--ly-accent:#8fb0ff}"),
+    )
     assert.true(css.includes('--ly-highlight:'), 'the highlight comes from the accent')
   })
 
@@ -102,10 +104,10 @@ module('Unit | livery', function () {
     const css = appCss(ACME_LIVERY, '.kb-livery-preview')
     assert.true(
       css.includes(
-        ":root[data-kb-workspace][data-theme='light'] .kb-livery-preview{--ly-accent:#2f5bd3;--ly-paper:#f2f4f8}",
+        "[data-kb-workspace]:is(:root, *)[data-theme='light'] .kb-livery-preview{--ly-accent:#2f5bd3;--ly-paper:#f2f4f8}",
       ),
     )
-    assert.true(css.includes(':root[data-kb-workspace] .kb-livery-preview{--ly-highlight:'))
+    assert.true(css.includes('[data-kb-workspace]:is(:root, *) .kb-livery-preview{--ly-highlight:'))
   })
 
   test('a paper with too little contrast for the muted text fails, and says to use a lighter paper (FR-13)', function (assert) {

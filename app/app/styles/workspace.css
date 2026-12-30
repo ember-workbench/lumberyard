@@ -3,7 +3,8 @@
    part that a library or app.css also has a rule for. Use only the tokens of livery.css: no colour
    value (scripts/livery-colours.test.mjs checks it). */
 
-[data-kb-workspace] body {
+[data-kb-workspace] body,
+[data-kb-workspace]:not(:root) {
   background: var(--ly-paper);
   color: var(--ly-text);
   font-family: var(--ly-font-sans);
@@ -1273,7 +1274,7 @@
 }
 
 [data-kb-workspace] .kb-shell[data-narrow] .kb-reader {
-  height: calc(100dvh - var(--kb-menu-height) - var(--kb-demo-height, 0px));
+  height: calc(100dvh - var(--kb-menu-height) - var(--kb-host-height, 0px));
 }
 
 [data-kb-workspace] .kb-shell[data-narrow] > :is(.kb-sidebar, .kb-aside) {

@@ -22,9 +22,9 @@ const COLOURS = {
  * The colours of the highlights. In the workspace, they are the livery tokens `--ly-highlight`
  * and `--ly-highlight-active` of the app, so a livery can change them.
  */
-function colours(): typeof COLOURS {
-  const root = document.documentElement
-  if (!('kbWorkspace' in root.dataset)) return COLOURS
+export function highlightColours(): typeof COLOURS {
+  const root = document.querySelector('[data-kb-workspace]')
+  if (!root) return COLOURS
   const style = getComputedStyle(root)
   const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
   return {
@@ -33,7 +33,7 @@ function colours(): typeof COLOURS {
   }
 }
 
-const style = ({ thread, active } = colours()) => `
+const style = ({ thread, active } = highlightColours()) => `
 ::highlight(kb-thread) { background-color: ${thread}; }
 ::highlight(kb-thread-active) { background-color: ${active}; }
 ::highlight(kb-draft) { background-color: rgb(59 130 246 / 0.3); }

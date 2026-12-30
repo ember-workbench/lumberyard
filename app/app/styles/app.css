@@ -1,23 +1,12 @@
 /* The styles of Lumberyard, the knowledge base app. The app is a tool: the Joinery tokens (zinc) and
-   the Workbench orange for the active parts. The layout is the workspace (workspace.css). */
+   the Workbench orange for the active parts. The layout is the workspace (workspace.css).
+   `--kb-host-height` is the height of what a host shows above the app. */
 
 :root {
   --kb-accent: #fb923c;
   --kb-accent-strong: #c2410c;
   --kb-highlight: rgb(251 146 60 / 0.3);
   --kb-highlight-active: rgb(251 146 60 / 0.6);
-}
-
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
 }
 
 .kb-visually-hidden {
@@ -104,8 +93,8 @@ body {
 .kb-reader {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--kb-demo-height, 0px));
-  height: calc(100dvh - var(--kb-demo-height, 0px));
+  height: calc(100vh - var(--kb-host-height, 0px));
+  height: calc(100dvh - var(--kb-host-height, 0px));
 }
 
 .kb-reader-body {
@@ -169,8 +158,8 @@ body {
 
 /* The notice of the demo is above the shell: the shell gets the rest of the window. */
 .kb-shell[data-fullscreen] {
-  height: calc(100vh - var(--kb-demo-height, 0px));
-  height: calc(100dvh - var(--kb-demo-height, 0px));
+  height: calc(100vh - var(--kb-host-height, 0px));
+  height: calc(100dvh - var(--kb-host-height, 0px));
 }
 
 /* The text and the person switch side by side, or the switch under the text when the notice is

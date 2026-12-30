@@ -5,14 +5,16 @@ import { service } from '@ember/service'
 import { Toaster } from '@ember-joinery/ember'
 import { ToastBridge } from '@dovetail-ts/notifications'
 import type { DovetailService } from '@dovetail-ts/ember'
+import type LayoutService from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
 
 export default class AppToasts extends Component {
+  @service declare layout: LayoutService
   @service declare session: SessionService
   @service declare dovetail: DovetailService
 
   <template>
-    <Toaster @position='bottom-right' />
+    <Toaster @position='bottom-right' @theme={{this.layout.theme}} />
     {{#if this.session.inbox}}
       <ToastBridge @inbox={{this.session.inbox}} @client={{this.dovetail.sync}} />
     {{/if}}
