@@ -56,7 +56,8 @@ Do these steps in the host.
      signInUrl = '/sign-in'
 
      async signOut() {
-       // Sign the person out of the host here.
+       // Sign the person out of the host here. Then load a page of the host.
+       location.assign('/')
      }
    }
    ```
@@ -69,14 +70,14 @@ Do these steps in the host.
    setConfig(app, import.meta.dirname, { compatWith: '5.9' })
    ```
 
-| Field       | What it is                                                                                               |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `api`       | The path before each path of the server. `''` when the server has the origin of the host with no prefix. |
-| `root`      | The URL path of the engine, with an end slash.                                                           |
-| `signInUrl` | Where a person signs in.                                                                                 |
-| `signOut`   | Optional. With none, Lumberyard signs out on its own server and loads the page again.                    |
-| `devLogin`  | Optional. `true` shows the dev sign-in form. Use it only in development.                                 |
-| `observe`   | Optional. The settings of Benchdog Observe. With none, Lumberyard sends no RUM.                          |
+| Field       | What it is                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `api`       | The path before each path of the server. `''` when the server has the origin of the host with no prefix.            |
+| `root`      | The URL path of the engine, with an end slash.                                                                      |
+| `signInUrl` | Where a person signs in.                                                                                            |
+| `signOut`   | Optional. It must end with a page load. With none, Lumberyard signs out on its own server and loads the page again. |
+| `devLogin`  | Optional. `true` shows the dev sign-in form. Use it only in development.                                            |
+| `observe`   | Optional. The settings of Benchdog Observe. With none, Lumberyard sends no RUM.                                     |
 
 ## The server behind the host
 
@@ -88,6 +89,17 @@ The host must send each request under `api` to the Lumberyard server, and remove
   knowledge base runs in a frame that the app reads.
 - Give the server the session of the person. It accepts its own cookie. With `KB_HOST_ISSUER`, it
   accepts the token of the host ([CONTRACT.md](../../CONTRACT.md), "A host app").
+
+- Give the engine and its pages to people who trust the repos in the index. A page can run scripts,
+  and it runs them on the origin of the host, with the session of the reader. Limit the accounts
+  that can install the GitHub App with the flag `lumberyard.installs`. Do not set `KB_DRIVE` for
+  real files yet ([CONTRACT.md](../../CONTRACT.md), "The drive").
+
+## A change of person
+
+The live connection is of one person. When a different person, or nobody, is signed in at the next
+visit to the engine, Lumberyard loads the page again at `root`. A sign-out of the host must also
+load a page, because the records of the person are in memory until then.
 
 ## The styles
 
@@ -108,6 +120,8 @@ bar above it, give the height of the bar:
 - Use one copy of `yjs`, and one copy of Joinery. Dovetail 2.4 asks for Joinery
   1, so the host needs an override for `@ember-joinery/ember` and `@ember-joinery/primitives`. With
   two copies of Joinery, a toast does not show.
+- The engine has its own theme: the choice of the person, or the theme of the system. In a host with
+  the class `dark` on `<html>`, the tables of a light engine have dark controls.
 - On a phone, the open sidebar covers the bar of the host.
 
 ## How it is built

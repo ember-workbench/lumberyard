@@ -105,6 +105,9 @@ module('Unit | kb-index', function () {
     )
     assert.strictEqual(pageIdAt(index, 'https://other.example/'), null, 'another site')
     assert.strictEqual(pageIdAt(index, '/api/pages/nope/adr/1'), null, 'no such page')
+    const start = performance.now()
+    assert.strictEqual(pageIdAt(index, `${'/api/pages/x'.repeat(20_000)}%0A`), null)
+    assert.true(performance.now() - start < 500, 'a long link does not stop the tab')
   })
 
   test('a link that is not a URL, or has a bad escape, does not stop the search', function (assert) {

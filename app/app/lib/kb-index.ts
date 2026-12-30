@@ -240,13 +240,14 @@ function publicPage(index: KbIndex, url: URL): string | null {
 
 /** The page of a path with no host, or null. `from` is the page of the link. */
 function pageAtPath(index: KbIndex, path: string, from?: string): string | null {
-  const byId = new Map(index.pages.map(page => [page.id, page]))
   // A path of the server: `/api/orgs/<org>/pages/<page id>` or `/api/pages/<page id>`. A host app
   // can have a prefix before it.
-  const served = /\/api\/(?:orgs\/[^/]+\/)?pages\/(.+)$/.exec(path)?.[1]
-  if (served && byId.has(served)) return served
+  const served = path.includes('/api/')
+    ? index.pages.find(page => path.endsWith(`/pages/${page.id}`))
+    : undefined
+  if (served) return served.id
   // A path that ends with the key of a page.
-  const project = from ? byId.get(from)?.project : undefined
+  const project = index.pages.find(page => page.id === from)?.project
   const matches = index.pages.filter(page => path === page.key || path.endsWith(`/${page.key}`))
   const same = matches.find(page => page.project === project)
   return (same ?? matches[0])?.id ?? null

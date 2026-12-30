@@ -109,7 +109,8 @@ export default class SessionService extends Service {
   @tracked error: string | null = null
 
   #token: { value: string; expires: number } | undefined
-  #started = false
+  /** The id of the user of the live client, once it starts. */
+  #clientOf: string | null = null
   #stops: (() => void)[] = []
 
   get signedIn(): boolean {
@@ -162,19 +163,35 @@ export default class SessionService extends Service {
 
   /** Reads the user from the server. A signed-in user starts the live client. */
   async load(): Promise<void> {
+    const answer = await this.#me()
+    // The live client, the inbox and the records are of the first person. In a host app, the person
+    // can change with no page load.
+    if (this.#clientOf !== null && this.#clientOf !== answer?.data.id) {
+      this.#forget('loading')
+      this.api.reload(this.host.root)
+      return
+    }
+    if (!answer) return this.#forget('signed-out')
+    this.teams = answer.meta?.tenants ?? []
+    this.installUrl = answer.meta?.install ?? null
+    this.user = { id: answer.data.id, ...answer.data.attributes }
+    this.state = 'signed-in'
+    await this.#start()
+  }
+
+  #forget(state: SessionState): void {
+    this.user = null
+    this.teams = []
+    this.state = state
+  }
+
+  /** The answer of `/api/me`, or null for a person who is not signed in. */
+  async #me(): Promise<UserDocument | null> {
     try {
-      const answer = await this.api.json<UserDocument>('/api/me')
-      const { id, attributes } = answer.data
-      this.teams = answer.meta?.tenants ?? []
-      this.installUrl = answer.meta?.install ?? null
-      this.user = { id, ...attributes }
-      this.state = 'signed-in'
-      await this.#start()
+      return await this.api.json<UserDocument>('/api/me')
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error
-      this.user = null
-      this.teams = []
-      this.state = 'signed-out'
+      if (error instanceof ApiError) return null
+      throw error
     }
   }
 
@@ -228,8 +245,8 @@ export default class SessionService extends Service {
 
   async #start(): Promise<void> {
     const user = this.user
-    if (!user || this.#started) return
-    this.#started = true
+    if (!user || this.#clientOf !== null) return
+    this.#clientOf = user.id
     // The records that the user writes name the user: the store has it at once.
     this.store.push(userDocument(user))
     const inbox = new NotificationInbox({

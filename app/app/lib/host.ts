@@ -23,8 +23,9 @@ export interface LumberyardHost {
   /** Where a person signs in. */
   readonly signInUrl: string
   /**
-   * Signs the person out of the host. With none, Lumberyard signs out on its own server, and
-   * loads the app again.
+   * Signs the person out of the host, and of the Lumberyard server when that has a cookie of its
+   * own. It must end with a page load: the live client of the person is in memory. With none,
+   * Lumberyard signs out on its own server, and loads the app again.
    */
   signOut?(): Promise<void>
   /** Shows the dev sign-in form (`POST /auth/dev`). Only in development and tests. */

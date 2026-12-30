@@ -21,7 +21,7 @@ const TITLE = 'Codegen from one contract'
 process.env.KB_SERVER = `http://127.0.0.1:${SERVER}`
 const server = spawn(process.execPath, ['src/dev.ts'], {
   cwd: join(ROOT, 'server'),
-  env: { ...process.env, PORT: String(SERVER) },
+  env: { ...process.env, PORT: String(SERVER), KB_DRIVE: '1' },
   stdio: 'ignore',
 })
 const host = await preview({ root: import.meta.dirname, preview: { port: 4917, strictPort: true } })
@@ -43,22 +43,26 @@ const problems = []
 async function person(login) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   context.setDefaultTimeout(15_000)
-  if (login) {
-    const answer = await context.request.post(`${BASE}/api/lumberyard/auth/dev`, {
-      data: { login },
-      headers: { origin: BASE },
-    })
-    assert.equal(answer.status(), 200, `the sign-in of ${login}`)
-  }
+  if (login) await signIn(context, login)
   const page = await context.newPage()
   page.on('pageerror', error => problems.push(`${login}: ${error.message}`))
   page.on('response', answer => {
-    // A guest gets 401 from /api/me. The server does not have the team OTHER.
-    const expected = (answer.status() === 401 && !login) || answer.url().includes(`/${OTHER}/`)
+    // Nobody is signed in: 401 from /api/me. The server does not have the team OTHER.
+    const nobody = answer.status() === 401 && answer.url().endsWith('/api/me')
+    const expected = nobody || answer.url().includes(`/${OTHER}/`)
     if (answer.status() >= 400 && !expected)
       problems.push(`${login}: HTTP ${answer.status()} ${answer.url()}`)
   })
   return page
+}
+
+/** Signs a login in, in the browser of a page, with no page load. */
+async function signIn(context, login) {
+  const answer = await context.request.post(`${BASE}/api/lumberyard/auth/dev`, {
+    data: { login },
+    headers: { origin: BASE },
+  })
+  assert.equal(answer.status(), 200, `the sign-in of ${login}`)
 }
 
 /** What the engine must not change in the host. */
@@ -113,6 +117,19 @@ try {
   assert.deepEqual(await looks(ana), before, 'the dark theme stays in the engine')
   console.log('ok the theme of the engine stays in the engine')
 
+  // The host and back, in one page load.
+  await ana.evaluate(() => (window.sameLoad = true))
+  await ana.click('#home')
+  await ana.locator('#probe').waitFor()
+  assert.deepEqual(await looks(ana), before, 'the host has its look again')
+  await ana.click('#open')
+  await root.locator('.kb-tree-link').first().click()
+  await ana.waitForURL(/\/lumberyard\/[^/]+\/p\//)
+  await root.locator('.kb-tree-link[aria-current="page"]').waitFor()
+  assert.equal(await root.evaluate(e => e.dataset.theme), 'dark')
+  assert.ok(await ana.evaluate(() => window.sameLoad), 'with no page load')
+  console.log('ok a person leaves the engine and comes back')
+
   const url = `${BASE}/lumberyard/${ORG}/p/${PAGE}`
   await ana.goto(url)
   await ana.reload()
@@ -147,6 +164,19 @@ try {
   await bo.locator('.ProseMirror', { hasText: 'Move the cables on Friday' }).waitFor()
   console.log('ok a note and its text go to another person, live, with the links under the host')
 
+  // The files: the drive of Lumberyard, in the screen of Inlay.
+  await root.getByRole('link', { name: 'Files' }).first().click()
+  await ana.locator('[data-test-inlay-drive-new]').click()
+  await ana.locator('[data-test-inlay-drive-choice]', { hasText: 'Outline' }).click()
+  await ana.locator('[data-test-inlay-drive-name-field]').fill('Launch steps')
+  await ana.locator('[data-test-inlay-drive-save]').click()
+  await ana.waitForURL(/\/lumberyard\/[^/]+\/files\/.+/)
+  await root.getByRole('button', { name: 'Add an item' }).click()
+  await root.locator('[data-test-inlay-outline-field]').fill('Tag the release')
+  await bo.goto(ana.url())
+  await bo.locator('[data-test-file-body="outline"]', { hasText: 'Tag the release' }).waitFor()
+  console.log('ok a file opens, and another person sees its text')
+
   await ana.goto(`${BASE}/lumberyard/${ORG}/not/a/page`)
   await root.locator('.kb-main').waitFor()
   assert.equal(new URL(ana.url()).pathname, `/lumberyard/${ORG}/not/a/page`)
@@ -163,13 +193,26 @@ try {
   assert.equal(new URL(ana.url()).pathname, `/lumberyard/${OTHER}`)
   console.log('ok another team loads the app again, under the path of the host')
 
+  // Another person signs in to the host, with no page load.
+  const shared = await person('ana')
+  await shared.goto(`${BASE}/lumberyard/${ORG}`)
+  await shared.locator('[data-test-user-menu]', { hasText: 'ana' }).waitFor()
+  await shared.click('#home')
+  await signIn(shared.context(), 'bo')
+  await shared.evaluate(() => (window.sameLoad = true))
+  await shared.click('#open')
+  await shared.locator('[data-test-user-menu]', { hasText: 'bo' }).waitFor()
+  assert.ok(await shared.evaluate(() => !window.sameLoad), 'a new load, with a client of bo')
+  console.log('ok another person gets a live client of their own')
+
   await ana.goto(url)
   await root.locator('[data-test-user-menu]').click()
   await ana.locator('[data-test-sign-out]').click()
   await ana.waitForURL(`${BASE}/`)
   await ana.locator('#probe').waitFor()
-  assert.deepEqual(await looks(ana), before, 'the host has its look again')
-  console.log('ok the host signs out, and has its own look after the engine')
+  await ana.click('#open')
+  await root.locator('[data-test-github-sign-in]').waitFor()
+  console.log('ok the host signs out')
 
   const guest = await person(null)
   await guest.goto(`${BASE}/lumberyard`)
