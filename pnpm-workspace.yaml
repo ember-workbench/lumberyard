@@ -11,6 +11,10 @@ overrides:
   # ember-repl (a Kolay dependency, used by docs-app) is a v2 addon with no addon-main file,
   # which the classic-compat build requires. The patch adds the standard shim.
   ember-repl: 8.2.3
+  # One copy of Joinery. Dovetail 2.4 asks for Joinery 1. With two copies, a toast goes to one copy
+  # and the app shows the other. Remove them when Dovetail accepts Joinery 2.
+  '@ember-joinery/ember': 2.4.0
+  '@ember-joinery/primitives': 2.4.0
 
 packageExtensions:
   ember-repl@8:

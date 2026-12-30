@@ -48,7 +48,7 @@ export class SqlDocPersistence implements DocPersistence {
       doc,
       update,
     ])
-    if (this.#merge && (rows[0]?.n ?? 0) + 1 > this.#compactAfter) await this.compact(room, doc)
+    if (this.#merge && (rows[0]?.n ?? 0) + 1 > this.#compactAfter) await this.mergeStored(room, doc)
   }
 
   async load(room: string, doc: string): Promise<string[]> {
@@ -59,8 +59,11 @@ export class SqlDocPersistence implements DocPersistence {
     return rows.map(r => r.data)
   }
 
-  /** Replaces the stored updates of a document with one merged update. */
-  async compact(room: string, doc: string): Promise<void> {
+  /**
+   * Replaces the stored updates of a document with one merged update. It is not the `compact` of
+   * Dovetail, which gets the merge from its caller.
+   */
+  async mergeStored(room: string, doc: string): Promise<void> {
     const merge = this.#merge
     if (!merge) return
     await this.#db.transaction(async tx => {
@@ -129,12 +132,7 @@ export class SqlNotificationStore implements NotificationStore {
     const params: unknown[] = [userId]
     let before = ''
     if (query.before !== undefined) {
-      // As the memory store: a cursor that is not in the list gives an empty page.
-      const found = await this.#db.query(
-        `select 1 from notifications where user_id = $1 and id = $2 and ${where}`,
-        [userId, query.before],
-      )
-      if (found.rows.length === 0) return { data: [], next: null }
+      // As the memory store: an unknown cursor has no `seq`, so the page is empty.
       params.push(query.before)
       before = 'and seq < (select seq from notifications where user_id = $1 and id = $2)'
     }

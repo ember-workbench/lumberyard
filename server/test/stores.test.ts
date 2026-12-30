@@ -122,15 +122,15 @@ for (const [name, open] of notificationStores) {
       assert.equal((await store.get('u2', 'n1'))?.attributes.seenAt, '2026-12-03T12:00:00.000Z')
     })
 
-    it('gives an empty page for a cursor that is not in the filtered list', async () => {
+    it('goes on after a cursor that left the filter, and is empty for an unknown cursor', async () => {
       const store = await open()
       await store.add('u1', make('n1', '2026-12-03T10:00:01.000Z'))
       await store.add('u1', make('n2', '2026-12-03T10:00:02.000Z'))
       await store.update('u1', 'n2', { readAt: '2026-12-03T11:00:00.000Z' })
-      assert.deepEqual(await store.list('u1', { filter: 'unread', before: 'n2' }), {
-        data: [],
-        next: null,
-      })
+      assert.deepEqual(
+        (await store.list('u1', { filter: 'unread', before: 'n2' })).data.map(n => n.id),
+        ['n1'],
+      )
       assert.deepEqual(await store.list('u1', { before: 'nope' }), { data: [], next: null })
       assert.deepEqual(
         (await store.list('u1', { before: 'n2' })).data.map(n => n.id),
@@ -240,7 +240,7 @@ describe('SqlDocPersistence compaction at the same time as a save', () => {
     const docs = new SqlDocPersistence(tenantDb(racing, CONFIGURED_TENANT), {
       merge: updates => updates.join('+'),
     })
-    await docs.compact('doc:1', 'body')
+    await docs.mergeStored('doc:1', 'body')
     const stored = await new SqlDocPersistence(plain).load('doc:1', 'body')
     assert.deepEqual(stored.sort(), ['A+C', 'B'])
   })
