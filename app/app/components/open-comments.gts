@@ -164,7 +164,7 @@ export default class OpenComments extends Component {
   open = ({ row }: { row: GridRow }): void => {
     const data = this.rows.find(r => r.id === row.id)
     if (!data) return
-    void this.router.transitionTo('page', data.pageId, {
+    void this.router.transitionTo('org.page', data.pageId, {
       queryParams: { thread: data.id, section: null },
     })
   }
@@ -221,7 +221,7 @@ export default class OpenComments extends Component {
             <g.Column @id='page' @label='Page' @sortable={{true}} @flex={{2}}>
               <:cell as |c|>
                 <LinkTo
-                  @route='page'
+                  @route='org.page'
                   @model={{c.data.pageId}}
                   @query={{hash thread=c.data.id section=null}}
                   data-test-comments-open={{c.data.id}}

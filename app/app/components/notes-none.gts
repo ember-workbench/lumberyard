@@ -17,7 +17,7 @@ export default class NotesNone extends Component {
       data-test-notes-empty='none'
     >
       {{#if this.session.canEdit}}
-        <LinkTo @route='notes.new' class='kb-button-link' data-test-notes-first>New note</LinkTo>
+        <LinkTo @route='org.notes.new' class='kb-button-link' data-test-notes-first>New note</LinkTo>
       {{/if}}
     </EmptyMessage>
   </template>

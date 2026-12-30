@@ -34,7 +34,7 @@ const TreeNode: TOC<{
 }> = <template>
   <li class='kb-tree-page' data-test-tree-page={{@node.page.id}}>
     <LinkTo
-      @route='page'
+      @route='org.page'
       @models={{array (currentOrg) @node.page.id}}
       class='kb-tree-link'
       aria-current={{current @node.page.id @activeId}}

@@ -67,7 +67,7 @@ export default class TeamMenu extends Component<TeamMenuSignature> {
   }
 
   openLivery = (): void => {
-    this.router.transitionTo('settings.livery', this.org)
+    this.router.transitionTo('org.settings.livery', this.org)
   }
 
   install = (): void => {

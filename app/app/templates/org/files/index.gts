@@ -18,7 +18,7 @@ export default class FilesIndexTemplate extends Component {
   }
 
   open = (file: DriveDocument): void => {
-    void this.router.transitionTo('files.file', file.id)
+    void this.router.transitionTo('org.files.file', file.id)
   }
 
   <template>

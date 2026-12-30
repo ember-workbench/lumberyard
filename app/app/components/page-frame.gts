@@ -178,7 +178,7 @@ export default class PageFrame extends Component<PageFrameSignature> {
       this.#went = part
       this.args.onSection?.(part || null)
     } else if (target) {
-      this.router.transitionTo('page', target, {
+      this.router.transitionTo('org.page', target, {
         queryParams: { section: part || null, thread: null },
       })
     } else {
@@ -192,7 +192,7 @@ export default class PageFrame extends Component<PageFrameSignature> {
     const target = this.kb.index ? pageIdAt(this.kb.index, href) : null
     if (target) {
       const part = decode(new URL(href).hash.slice(1))
-      this.router.transitionTo('page', target, {
+      this.router.transitionTo('org.page', target, {
         queryParams: { section: part || null, thread: null },
       })
       return

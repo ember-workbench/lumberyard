@@ -40,7 +40,7 @@ export default class HomeComments extends Component {
         {{#each this.newest key='id' as |thread|}}
           <li class='kb-recent-item' data-test-home-open-comments>
             <LinkTo
-              @route='page'
+              @route='org.page'
               @model={{thread.page}}
               @query={{hash thread=thread.id section=null}}
               data-test-home-thread
@@ -56,7 +56,7 @@ export default class HomeComments extends Component {
         {{/each}}
       </ul>
       {{#if this.more}}
-        <LinkTo @route='comments' @model={{(currentOrg)}} class='kb-recent-more'>
+        <LinkTo @route='org.comments' @model={{(currentOrg)}} class='kb-recent-more'>
           {{this.more}}
           more
         </LinkTo>

@@ -69,7 +69,7 @@ export default class Palette extends Component {
   /** Goes to a page (`<page id>`) or a section (`<page id>#<section id>`). */
   go = (value: string) => {
     const [page = '', section] = value.split('#')
-    void this.router.transitionTo('page', page, {
+    void this.router.transitionTo('org.page', page, {
       queryParams: { section: section ?? null, thread: null },
     })
   }
@@ -99,14 +99,14 @@ export default class Palette extends Component {
         title: 'New note',
         aliases: ['write', 'document'],
         allowed: () => this.session.canEdit && this.benchdog.enabled('kb.editing'),
-        run: () => this.router.transitionTo('notes.new'),
+        run: () => this.router.transitionTo('org.notes.new'),
       }),
       defineCommand({
         id: 'kb.open-comments',
         title: 'Open comments',
         aliases: ['threads', 'review'],
         allowed: () => this.benchdog.enabled('kb.comments'),
-        run: () => this.router.transitionTo('comments'),
+        run: () => this.router.transitionTo('org.comments'),
       }),
       defineCommand({
         id: 'kb.resolve-thread',

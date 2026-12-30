@@ -53,7 +53,7 @@ export default class WorkspaceSidebar extends Component {
   /** The id of the page of the `page` route, for the tree. */
   get activeId(): string | null {
     const route = this.router.currentRoute
-    const id = route?.name === 'page' ? route.params?.['page_id'] : null
+    const id = route?.name === 'org.page' ? route.params?.['page_id'] : null
     return typeof id === 'string' ? id : null
   }
 
