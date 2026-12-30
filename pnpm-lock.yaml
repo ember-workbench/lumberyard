@@ -528,6 +528,9 @@ importers:
       '@benchdog-ts/otel':
         specifier: ^0.9.0
         version: 0.9.0(@benchdog-ts/core@0.9.0)
+      '@dovetail-ts/crdt-yjs':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@dovetail-ts/protocol':
         specifier: ^2.4.0
         version: 2.4.0
@@ -540,6 +543,12 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@inlay-ts/core':
+        specifier: ^0.14.0
+        version: 0.14.1
+      '@inlay-ts/storage':
+        specifier: ^0.14.0
+        version: 0.14.1
       '@opentelemetry/api':
         specifier: 1.9.0
         version: 1.9.0
@@ -2151,6 +2160,19 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@inlay-ts/core@0.14.1':
+    resolution: {integrity: sha512-tYuNJFmLcq9elD7d8JbFLDdP+NvZtrX3uaRMJC62qSzjIX9o+wo140EGktd0P8e/CGeZ+gFxEFV0b3J8WzF2uA==}
+    engines: {node: '>=22.12.0'}
+
+  '@inlay-ts/storage@0.14.1':
+    resolution: {integrity: sha512-pdWr3GprvyQXzzSYBehJMNsM4QyDa9TVPGIeChT/nuixyuBhBNaUM0n96XsB+RbuIwC2QAX7EfL0uczwgUVj9w==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@aws-sdk/client-s3': ^3.0.0
+    peerDependenciesMeta:
+      '@aws-sdk/client-s3':
+        optional: true
 
   '@inquirer/ansi@2.1.2':
     resolution: {integrity: sha512-gs91nc/KlpNAEWKdSrxZ+Sqwv/IxWMXvGkORdr0gmAz1eDre1o9Y7RCusRMS78TvUyNGiy+nPjQpIsMk2FDZfg==}
@@ -9964,6 +9986,12 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@inlay-ts/core@0.14.1': {}
+
+  '@inlay-ts/storage@0.14.1':
+    dependencies:
+      '@inlay-ts/core': 0.14.1
 
   '@inquirer/ansi@2.1.2': {}
 
