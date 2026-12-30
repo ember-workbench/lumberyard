@@ -1,5 +1,5 @@
 // The links of the sidebar: the pages with their count, the comments with the count of the open
-// threads, the notes, and the inbox.
+// threads, the notes, the files, and the inbox.
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import { service } from '@ember/service'
@@ -8,7 +8,7 @@ import { Flag } from '@benchdog-ts/ember'
 import { Icon } from '@ember-joinery/ember'
 import type { IconNode } from '@ember-joinery/ember/components/icon'
 import type SessionService from 'kb/services/session'
-import { COMMENTS, INBOX, NOTES, PAGES } from 'kb/lib/icons'
+import { COMMENTS, FILES, INBOX, NOTES, PAGES } from 'kb/lib/icons'
 import InboxMenu from './inbox-menu.gts'
 
 /** One link. Its block is the count after the label. */
@@ -61,6 +61,9 @@ export default class SidebarNav extends Component<SidebarNavSignature> {
       </Flag>
       <Flag @key='kb.editing'>
         <NavItem @route='notes' @org={{@org}} @name='notes' @icon={{NOTES}} @label='Notes' />
+      </Flag>
+      <Flag @key='lumberyard.files'>
+        <NavItem @route='files' @org={{@org}} @name='files' @icon={{FILES}} @label='Files' />
       </Flag>
       {{#if this.session.inbox}}
         <li class='kb-side-inbox'>

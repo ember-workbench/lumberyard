@@ -431,14 +431,17 @@ describe('GET /api/flags', () => {
     assert.deepEqual(await (await call(kb, '/api/flags')).json(), {
       'kb.comments': true,
       'kb.editing': false,
+      'lumberyard.files': false,
     })
     assert.deepEqual(await (await call(kb, '/api/flags', ANA)).json(), {
       'kb.comments': true,
       'kb.editing': true,
+      'lumberyard.files': false,
     })
     assert.deepEqual(await (await call(kb, '/api/flags', CY)).json(), {
       'kb.comments': true,
       'kb.editing': false,
+      'lumberyard.files': false,
     })
   })
 })

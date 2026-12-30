@@ -20,6 +20,9 @@ Router.map(function () {
       this.route('new')
       this.route('note', { path: '/:note_id' })
     })
+    this.route('files', { resetNamespace: true }, function () {
+      this.route('file', { path: '/:file_id' })
+    })
   })
   this.route('not-found', { path: '/*path' })
 })

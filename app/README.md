@@ -55,6 +55,8 @@ there, or else the Chrome that testem finds.
 | `/notes`           | The notes, as a table or as a board by status. Drag a card to change its status.                                                                                                                                                                                                                     |
 | `/notes/new`       | A form for a new note.                                                                                                                                                                                                                                                                               |
 | `/notes/<id>`      | The note: its details, the editor (live, with the cursors of the others), the threads on its text, and **Publish**.                                                                                                                                                                                  |
+| `/files`           | The files of the team: folders, documents and a trash, in the Drive of Inlay. A person who opens a document goes to its page.                                                                                                                                                                        |
+| `/files/<id>`      | A text or an outline, live for each person in it. A member reads it.                                                                                                                                                                                                                                 |
 | `/settings/livery` | The team livery, for owners (the flag `kb.team-livery`): the name, the mark, the colours with a live contrast check (4.5:1; Save is off while it fails), the logo upload, **Use the repo livery** and a preview. Others get no menu item, and the route says that only owners can change the livery. |
 
 The sidebar has the sign-in (or the user menu) and the inbox, with the notifications of
@@ -84,12 +86,14 @@ the user (a comment on a thread of theirs, a reply, a resolve).
 
 ### Flags
 
-The server gives three flags (`GET /api/flags`, with Benchdog):
+The server gives four flags (`GET /api/flags`, with Benchdog):
 
 - `kb.comments`: with it off, the pages have no comments, the sidebar has no Comments link, and
   `/comments` says that the comments are off.
 - `kb.editing`: with it off, the sidebar has no Notes link, and `/notes` says that the notes are
   off.
+- `lumberyard.files`: the setting `KB_DRIVE` of the server. With it off, the sidebar has no Files
+  link, and `/files` says that the files are off.
 - `kb.team-livery`: the livery of the team (off by default). The app reads
   `GET /api/orgs/<org>/livery` with the team, and again on each page that it opens, so a member
   gets a change on the next page. The livery service (`app/services/livery.ts`) puts the accent,

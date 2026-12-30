@@ -99,7 +99,7 @@ function pageFailure(c: Context, error: unknown): Response {
   return fail(c, error.status, title, error.message)
 }
 
-const pageRoutes: Routes = (api, requests, { flagSet }) => {
+const pageRoutes: Routes = (api, requests, { config, flagSet }) => {
   api.get('/index', async c => {
     const found = await requests.who(c)
     if (found instanceof Response) return found
@@ -148,7 +148,11 @@ const pageRoutes: Routes = (api, requests, { flagSet }) => {
     const found = await requests.who(c)
     if (found instanceof Response) return found
     c.header('cache-control', 'no-store')
-    return c.json(flagsFor(flagSet(), found.user, isEditor(found.user, found.grant)))
+    return c.json({
+      ...flagsFor(flagSet(), found.user, isEditor(found.user, found.grant)),
+      // A setting of the server, and not of a flag set: without the drive there is no route.
+      'lumberyard.files': config.drive,
+    })
   })
 }
 
