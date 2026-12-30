@@ -27,6 +27,13 @@ export interface Config {
   githubOrg: string
   /** `KB_TEAM_PREFIX`: the start of the team slugs of Lumberyard in that org. */
   teamPrefix: string
+  /**
+   * `KB_ROLES_URL` and `KB_ROLES_SECRET`: the server that hosts Benchdog. It gives the roles of the
+   * configured tenant in place of the teams of the GitHub org. Null: the teams give them.
+   */
+  benchdogRoles: { url: string; secret: string } | null
+  /** `KB_HOST_ISSUER`: the origin of a host app whose tokens the server takes. Null: none. */
+  hostIssuer: string | null
   /** `KB_API_TOKENS`: the read-only tokens of the agents (their sha256). */
   apiTokens: ApiToken[]
   publicComments: boolean
@@ -137,14 +144,38 @@ function recordSetting(value: string | undefined): RecordSetting | null {
   return given
 }
 
-function origin(value: string | undefined): string | null {
+function httpUrl(name: string, value: string | undefined): URL | null {
   const given = text(value)
   if (given === null) return null
-  if (!URL.canParse(given)) throw new Error('KB_PUBLIC_URL is not a URL.')
+  if (!URL.canParse(given)) throw new Error(`${name} is not a URL.`)
   const url = new URL(given)
   if (url.protocol !== 'https:' && url.protocol !== 'http:')
-    throw new Error('KB_PUBLIC_URL must be http or https.')
-  return url.origin
+    throw new Error(`${name} must be http or https.`)
+  return url
+}
+
+/**
+ * The origin of a server that this server trusts. It is https, or http on this computer or on a
+ * private network (`*.internal`), so nobody can change an answer on the way. A path is an error,
+ * because the server does not use it.
+ */
+function trustedOrigin(name: string, value: string | undefined): string | null {
+  const url = httpUrl(name, value)
+  if (url && url.href !== `${url.origin}/`)
+    throw new Error(`${name} must be an origin, with no path.`)
+  if (url?.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|.+\.internal)$/.test(url.hostname))
+    throw new Error(`${name} must be https, or http on localhost or *.internal.`)
+  return url?.origin ?? null
+}
+
+function benchdogOf(env: Env): Config['benchdogRoles'] {
+  const url = trustedOrigin('KB_ROLES_URL', env['KB_ROLES_URL'])
+  const secret = longSecret('KB_ROLES_SECRET', env['KB_ROLES_SECRET'])
+  if (url === null && secret === null) return null
+  if (url === null || secret === null)
+    throw new Error('Set KB_ROLES_URL and KB_ROLES_SECRET together.')
+  if (/[\s,]/.test(secret)) throw new Error('KB_ROLES_SECRET must have no space and no comma.')
+  return { url, secret }
 }
 
 /** A secret with at least 32 characters, or null when it is not set. */
@@ -195,7 +226,7 @@ function contentOf(env: Env) {
   return { index, workbenchRepo, workbenchDir }
 }
 
-/** The GitHub org and the start of its team slugs, for the roles (ADR-0010). */
+/** The GitHub org and the start of its team slugs (ADR-0010), or Benchdog, for the roles. */
 function rolesOf(env: Env) {
   // An old deploy must not keep a second list of the roles.
   if (env['KB_EDITORS'] !== undefined)
@@ -207,6 +238,7 @@ function rolesOf(env: Env) {
   return {
     githubOrg: githubOrg(env['KB_GITHUB_ORG']),
     teamPrefix: teamPrefix(env['KB_TEAM_PREFIX']),
+    benchdogRoles: benchdogOf(env),
   }
 }
 
@@ -215,7 +247,8 @@ function githubClientOf(env: Env, devLogin: boolean, warn: Warn): Config['github
   const clientSecret = text(env['GITHUB_CLIENT_SECRET'])
   if ((clientId === null) !== (clientSecret === null))
     throw new Error('Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET together.')
-  if (clientId === null && !devLogin) warn('GITHUB_CLIENT_ID is not set: nobody can sign in.')
+  if (clientId === null && !devLogin && !text(env['KB_HOST_ISSUER']))
+    warn('GITHUB_CLIENT_ID is not set: nobody can sign in.')
   return { clientId, clientSecret }
 }
 
@@ -235,8 +268,8 @@ function githubOf(env: Env, devLogin: boolean, warn: Warn) {
   const githubApp = githubAppOf(env)
   if (githubApp === null)
     warn(
-      'GITHUB_APP_ID is not set: the server cannot read the teams of KB_GITHUB_ORG, and the ' +
-        'roles of the installed tenants come from the database only.',
+      `GITHUB_APP_ID is not set: ${text(env['KB_ROLES_URL']) ? '' : 'the server cannot read the teams of KB_GITHUB_ORG, and '}` +
+        'the roles of the installed tenants come from the database only.',
     )
   const githubToken = text(env['GITHUB_TOKEN'])
   if (githubToken === null && githubApp === null)
@@ -259,7 +292,8 @@ export function readConfig(env: Env, warn: Warn = () => {}): Config {
     ...githubOf(env, secrets.devLogin, warn),
     port: whole('PORT', env['PORT'], 8787, 65535),
     host: text(env['HOST']) ?? '0.0.0.0',
-    publicUrl: origin(env['KB_PUBLIC_URL']),
+    publicUrl: httpUrl('KB_PUBLIC_URL', env['KB_PUBLIC_URL'])?.origin ?? null,
+    hostIssuer: trustedOrigin('KB_HOST_ISSUER', env['KB_HOST_ISSUER']),
     tenant: tenantSlug(env['KB_TENANT']),
     pagesRoot: text(env['KB_PAGES_ROOT']),
     people: text(env['KB_PEOPLE']),

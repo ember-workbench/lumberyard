@@ -1,5 +1,6 @@
 // The roles of the configured tenant (ADR-0010). They come from the teams of a GitHub organization,
-// through `githubOrgRoles` of @benchdog-ts/authz. A dev run and the tests use `fixedRoles`.
+// through `githubOrgRoles` of @benchdog-ts/authz, or from Benchdog (`benchdog-roles.ts`). A dev run
+// and the tests use `fixedRoles`.
 import { githubOrgRoles } from '@benchdog-ts/authz'
 import type { Role } from './access.ts'
 import type { KbUser } from './types.ts'
@@ -14,7 +15,7 @@ export const TEAM_ROLES = { editors: 'editor', viewers: 'member' } as const sati
 export const ORG_ROLES_CACHE_MS = 5 * 60_000
 
 /** A user that signed in with GitHub: `gh:<numeric id>`. A dev user (`gh:dev-…`) is not one. */
-const GITHUB_USER = /^gh:\d+$/
+export const GITHUB_USER = /^gh:\d+$/
 
 /** Gives the role of a user in the configured tenant. */
 export interface RoleSource {

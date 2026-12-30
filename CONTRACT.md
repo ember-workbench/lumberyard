@@ -236,6 +236,15 @@ the deliveries after 30 days.
     `cy` is a member.
   - With no GitHub App, nobody has a role in the configured tenant.
   - `KB_EDITORS` is removed. The server does not start when it is set.
+- With `KB_ROLES_URL` and `KB_ROLES_SECRET`, Benchdog gives the roles of the configured tenant, and
+  the teams of the org give none. The server asks the server that hosts Benchdog:
+  `GET <KB_ROLES_URL>/service/roles/<login>?app=lumberyard`, with the secret as a bearer token. The
+  answer is `{ login, app, roles }`, with the names `lumberyard-owner`, `lumberyard-editor` and
+  `lumberyard-member`.
+  - A person with two roles gets the higher one. The server keeps a role for 1 minute at most,
+    and the server that hosts Benchdog can keep it longer.
+  - When the server does not answer, the user gets no role, as for GitHub.
+  - Only a user with an id `gh:<numeric id>` is checked.
 - Reading the comments needs an editor too, unless `KB_PUBLIC_COMMENTS=1`. The pages and the
   index are public, as on the static site.
 - `KB_DEV_LOGIN=1` adds `POST /auth/dev` with `{ "login": "…" }`, for local runs and tests. Never
@@ -244,9 +253,36 @@ the deliveries after 30 days.
   `Authorization: Bearer <token>` gives read access to `GET /api/threads` and `GET /api/documents`
   as the user `agent:<name>`. A token never writes and never opens Dovetail.
 - The session is a signed, HTTP-only, `SameSite=Lax` cookie (`KB_SECRET`). The Dovetail client
-  gets a short-lived token from `GET /api/token`; `authenticate` checks it.
+  gets a short-lived token from `GET /api/token`; `authenticate` checks it. That route needs a
+  sign-in, so a token cannot get a new token.
 - `people.json` (path in `KB_PEOPLE`) maps the owner names of the Skillsaw pages to GitHub
   logins: `{ "Joe Gaudet": "joegaudet" }`. The notifications use it.
+
+### A host app
+
+A host app is a different server that signs people in and shows Lumberyard in its own site. Set
+`KB_HOST_ISSUER` to its origin. Its gateway sends each request with a JWT in
+`Authorization: Bearer`:
+
+- The algorithm is ES256, with a `kid`. The keys are at `<KB_HOST_ISSUER>/.well-known/jwks.json`.
+- `iss` is `KB_HOST_ISSUER`, `aud` is `lumberyard`, and `exp` is 60 seconds or less after `iat`.
+- `sub` is `gh:<numeric GitHub id>`. `login` is the GitHub login. `name` and `avatar_url` (https)
+  are optional.
+- The token has no role. The roles come from the same source as for each other sign-in.
+
+The server saves the person, and sets no cookie. The token decides alone: with a bad one, the
+request has no user, also when it has a session cookie. When the connection to the host fails, the
+answer is 503. When the key set answers with an error, or after 5 seconds, the token counts as bad.
+
+The live connection does not take the token: the client gets a token from `GET /api/token`, as usual.
+`/dovetail/notifications` takes the token of the host too, because the gateway sends it on each
+request.
+
+A person who signs in only through a host gives no GitHub token to this server. So their roles in the
+installed tenants do not come from GitHub at the sign-in, only from the later checks.
+
+The gateway must check the origin of each request, and then remove the `Cookie`, `Origin` and
+`Sec-Fetch-Site` headers. This server refuses a write with the origin of the host.
 
 ## HTTP routes
 

@@ -19,6 +19,9 @@ owner is `owner`, the team `lumberyard-editors` gives `editor`, and `lumberyard-
 `KB_EDITORS` is removed, and the server does not start with it. When GitHub fails, refuse (no
 role). The code is in `server/src/org-roles.ts`; a dev run and the tests use `fixedRoles`.
 
+With `KB_ROLES_URL`, Benchdog gives these roles in place of the teams
+(`server/src/benchdog-roles.ts`). One source is on at a time: do not mix them.
+
 ## Observe
 
 Benchdog Observe monitors the server and the app (`server/src/observe.ts`,
