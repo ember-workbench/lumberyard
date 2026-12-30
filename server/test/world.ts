@@ -65,6 +65,8 @@ export async function world(db: Db, dir = FIXTURES): Promise<World> {
     'documents',
     'comments',
     'threads',
+    'inlay_storage_blobs',
+    'inlay_storage_entries',
     'users',
   ])
     await db.query(`delete from ${table}`)

@@ -21,11 +21,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && UUID.test(value)
 
-/** `kb`, `page:<page id>` or `doc:<uuid>`: a room of a tenant, with no tenant prefix. */
+/** The id of an entry of the drive: the rule of `@inlay-ts/storage`. */
+const ENTRY_ID = /^[a-z0-9-]{1,64}$/
+
+/** `kb`, `page:<page id>`, `doc:<uuid>` or `file:<entry id>`: a room of a tenant, with no tenant prefix. */
 export function isKbRoom(room: string): boolean {
   if (room === 'kb') return true
   if (room.startsWith('page:')) return room.length > 'page:'.length
   if (room.startsWith('doc:')) return isUuid(room.slice('doc:'.length))
+  if (room.startsWith('file:')) return ENTRY_ID.test(room.slice('file:'.length))
   return false
 }
 

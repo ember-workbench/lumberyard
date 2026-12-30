@@ -12,6 +12,7 @@ import type {
   Resource,
   StoreOp,
 } from '@dovetail-ts/protocol'
+import { createDriveClient } from '@inlay-ts/storage/http'
 import { WebSocketTransport } from '@dovetail-ts/transport-ws'
 import * as Y from 'yjs'
 import type { Kb } from '../src/app.ts'
@@ -78,7 +79,7 @@ describe('end to end', () => {
   before(async () => {
     db = await testDb()
     // No KB_PUBLIC_URL: the origin check compares the Origin header with the Host header.
-    kb = (await testKb(db, { KB_PUBLIC_URL: '' })).kb
+    kb = (await testKb(db, { KB_PUBLIC_URL: '', KB_DRIVE: '1' })).kb
     const { port } = await kb.listen(0, '127.0.0.1')
     base = `http://127.0.0.1:${port}`
   })
@@ -295,6 +296,43 @@ describe('end to end', () => {
     )
     assert.equal((await docs.load(`doc:${noteId}`, 'body')).length, 1)
     assert.equal((await docs.load(`doc:${noteId}`, 'title')).length, 0)
+  })
+
+  it('lets two people edit a file live, until the file is in the trash', async () => {
+    const ana = await client('ana')
+    const bo = await client('bo')
+    const drive = createDriveClient({
+      baseUrl: `${base}/api/orgs/${ORG}/drive`,
+      fetch: (url, init) =>
+        fetch(url, { ...init, headers: { ...init?.headers, cookie: ana.cookie, origin: base } }),
+    })
+    const file = await drive.newDocument('Ideas', 'whiteboard')
+    const room = `${ORG}/file:${file.id}`
+    await ana.connection.join(room)
+    await bo.connection.join(room)
+    const relayed = new Promise<DocUpdateMessage>(resolve =>
+      bo.connection.onMessage('doc-update', resolve),
+    )
+    const errors: ErrorMessage[] = []
+    ana.connection.onMessage('error', message => void errors.push(message))
+    const ydoc = new Y.Doc()
+    ydoc.getMap('notes').set('n1', 'A note')
+    const update = toBase64(Y.encodeStateAsUpdate(ydoc))
+    ana.connection.send({ type: 'doc-update', room, doc: 'body', update })
+    assert.equal((await relayed).update, update)
+
+    await drive.saveVersion(file.id)
+    const saved = new Y.Doc()
+    Y.applyUpdate(saved, await drive.content(file.id))
+    assert.equal(saved.getMap('notes').get('n1'), 'A note')
+
+    await drive.remove(file.id)
+    ana.connection.send({ type: 'doc-update', room, doc: 'body', update })
+    await ana.connection.ping()
+    assert.deepEqual(
+      errors.map(e => e.code),
+      ['forbidden'],
+    )
   })
 
   it('refuses a join of a user that is not an editor', async () => {

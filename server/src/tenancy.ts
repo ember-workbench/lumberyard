@@ -119,6 +119,7 @@ export async function tenancyOf(
   const people = () => settings.people
   const hub = new TenantHub({
     databases,
+    drive: config.drive,
     roleOf: (tenant, user) => memberships.role(tenant, user),
     indexFor: tenant => indexOf(tenant, pages, githubApp ? 'github' : 'db'),
     db,

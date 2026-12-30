@@ -115,10 +115,10 @@ export function presenceOf(user: KbUser | null, state: JsonObject): JsonObject |
   return { ...state, user: { ...given, id, name, login, avatarUrl } }
 }
 
-/** Only a note has a doc: `body` in `<org>/doc:<uuid>`. An update must be a Yjs update. */
-export function isNoteUpdate(update: Uint8Array, room: string, doc: string): boolean {
+/** Only a note and a file have a doc: `body` in `<org>/doc:…` and `<org>/file:…`. It takes Yjs. */
+export function isDocUpdate(update: Uint8Array, room: string, doc: string): boolean {
   const inner = splitRoom(room)?.inner ?? ''
-  if (!inner.startsWith('doc:') || !isUuid(inner.slice(4)) || doc !== 'body') return false
+  if (!/^(?:doc|file):/.test(inner) || doc !== 'body') return false
   try {
     Y.decodeUpdate(update)
     return true
@@ -139,7 +139,7 @@ function dovetailOf(db: Db, auth: Auth, hub: TenantHub, { bus, onError }: Host) 
     // bus (ADR-0007). A client that connects again to another instance loads its rooms again.
     ...(bus ? { bus: dovetailBus(bus) } : {}),
     mergeUpdates: updates => Y.mergeUpdates(updates),
-    validateUpdate: (update, { room, doc }) => isNoteUpdate(update, room, doc),
+    validateUpdate: (update, { room, doc }) => isDocUpdate(update, room, doc),
     onError,
   })
 }

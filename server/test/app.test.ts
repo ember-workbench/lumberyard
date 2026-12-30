@@ -6,7 +6,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import * as Y from 'yjs'
-import { createKb, isNoteUpdate, presenceOf } from '../src/app.ts'
+import { createKb, isDocUpdate, presenceOf } from '../src/app.ts'
 import type { Kb } from '../src/app.ts'
 import type { Bus } from '../src/bus.ts'
 import type { Db } from '../src/db.ts'
@@ -128,14 +128,15 @@ describe('the hooks of Dovetail', () => {
     })
   })
 
-  it('take a Yjs update for the body of a note only', () => {
+  it('take a Yjs update for the body of a note or a file only', () => {
     const update = Y.encodeStateAsUpdate(new Y.Doc())
-    const room = `acme/doc:${randomUUID()}`
-    assert.equal(isNoteUpdate(update, room, 'body'), true)
-    assert.equal(isNoteUpdate(update, room, 'other'), false)
-    assert.equal(isNoteUpdate(new Uint8Array([9, 9, 9]), room, 'body'), false)
-    for (const other of ['acme/kb', `acme/page:${PRD}`, 'nothing', 'acme/doc:1'])
-      assert.equal(isNoteUpdate(update, other, 'body'), false, other)
+    for (const room of [`acme/doc:${randomUUID()}`, 'acme/file:plan-1']) {
+      assert.equal(isDocUpdate(update, room, 'body'), true)
+      assert.equal(isDocUpdate(update, room, 'other'), false)
+      assert.equal(isDocUpdate(new Uint8Array([9, 9, 9]), room, 'body'), false)
+    }
+    for (const other of ['acme/kb', `acme/page:${PRD}`, 'nothing', 'acme/doc:1', 'acme/file:'])
+      assert.equal(isDocUpdate(update, other, 'body'), false, other)
   })
 })
 

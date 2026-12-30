@@ -15,6 +15,8 @@ import { authorizeRoom, isKbRoom } from './access.ts'
 import type { Access, Grant, Role } from './access.ts'
 import { tenantDb } from './db.ts'
 import type { Db } from './db.ts'
+import { tenantDrive } from './drive.ts'
+import type { TenantDrive } from './drive.ts'
 import type { Feed } from './feed.ts'
 import type { GitHub } from './github.ts'
 import { IndexSource, emptyIndex } from './index-source.ts'
@@ -47,6 +49,8 @@ export interface TenantContext {
   reanchor: Reanchor
   writes: Writes
   publisher: Publisher
+  /** The files of the tenant. Null: the drive is off (KB_DRIVE). */
+  drive: TenantDrive | null
   people(): People
   /** The grant of a user (or nobody) in the tenant. */
   grant(user: KbUser | null): Promise<Grant>
@@ -85,6 +89,8 @@ export interface TenantHubOptions {
   githubFor?: (tenant: Tenant) => Promise<GitHub | null>
   /** The team databases (ADR-0008). Default: each tenant on the shared database. */
   databases?: TeamDatabases
+  /** `KB_DRIVE`: each tenant has a drive. Default: none has. */
+  drive?: boolean
   onError: (error: unknown) => void
 }
 
@@ -166,7 +172,8 @@ export class TenantHub {
     const stores = { repos, docs, index, feed }
     const publisher = new Publisher({ ...stores, github, workbenchRepo, workbenchDir, onError })
     const grant = (user: KbUser | null) => this.#grant(tenant, user)
-    const parts = { repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+    const drive = this.#o.drive ? tenantDrive(tenant.id, db, docs) : null
+    const parts = { repos, index, docs, feed, reanchor, writes, publisher, drive, people, grant }
     return { tenant, db, opens, ...parts }
   }
 
@@ -241,7 +248,11 @@ export class TenantHub {
     const split = splitRoom(room)
     const context = split ? await this.get(split.slug) : null
     if (!split || !context) return false
-    return authorizeRoom(user, await context.grant(user), split.inner, action)
+    if (!authorizeRoom(user, await context.grant(user), split.inner, action)) return false
+    // The trash closes the room of a file.
+    return split.inner.startsWith('file:')
+      ? ((await context.drive?.isOpen(split.inner)) ?? false)
+      : true
   }
 
   /** `handleWrite`: the write rules of the tenant, with the room of the tenant. */

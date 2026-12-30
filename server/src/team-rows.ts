@@ -14,6 +14,10 @@ const TABLES: readonly { name: string; key: string | null }[] = [
   { name: 'doc_updates', key: null },
   { name: 'record_history', key: null },
   { name: 'sync_cursors', key: 'tenant_id, direction' },
+  { name: 'inlay_storage_entries', key: 'owner, id' },
+  { name: 'inlay_storage_members', key: 'owner, folder, document' },
+  // shortcut: a move holds all the files in memory, read them in parts when a team has many
+  { name: 'inlay_storage_blobs', key: 'key' },
 ]
 
 /** The rows that name a parent row. A foreign key does not compare the tenants of the two. */
@@ -37,8 +41,12 @@ const USER_KEYS = [
   ['threads', 'threads_resolved_by_id_fkey'],
 ] as const
 
+/** A value for a column. Bytes stay bytes: `pg` gives a Buffer, and PGlite a Uint8Array. */
 const jsonOf = (value: unknown) =>
-  value !== null && typeof value === 'object' && !(value instanceof Date) && !Buffer.isBuffer(value)
+  value !== null &&
+  typeof value === 'object' &&
+  !(value instanceof Date) &&
+  !(value instanceof Uint8Array)
     ? JSON.stringify(value)
     : value
 

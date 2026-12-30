@@ -95,6 +95,9 @@ function losing(db: Db, on: { lost: number; down?: boolean; downAfter?: boolean 
   }
 }
 
+/** The bytes of a file: each value of a byte. */
+const FILE = Uint8Array.from({ length: 256 }, (_, i) => i)
+
 const NEXT_URL = 'postgres://acme:pw@db2.acme.example:5432/kb'
 
 const LATE = `insert into doc_updates (tenant_id, room, doc, data) values ($1, 'note:1', 'n1', 'LATE')`
@@ -209,9 +212,43 @@ describe('the move of a tenant', () => {
       [randomUUID(), thread.id, ANA.id],
     )
     await scoped.query(`insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'AAA')`)
+    await scoped.query(
+      `insert into inlay_storage_entries (owner, id, name, type) values ($1, 'f', 'F', 'folder'), ($1, 'd', 'D', 'board')`,
+      [acme.id],
+    )
+    await scoped.query(
+      `insert into inlay_storage_members (owner, folder, document) values ($1, 'f', 'd')`,
+      [acme.id],
+    )
+    await scoped.query('insert into inlay_storage_blobs (key, bytes) values ($1, $2)', [
+      `${acme.id}/e/d/v/1`,
+      FILE,
+    ])
     await tenantDb(shared, other.id).query(
       `insert into doc_updates (room, doc, data) values ('note:9', 'n9', 'BBB')`,
     )
+  })
+
+  it('moves the files of the drive with their bytes, there and back', async () => {
+    const drive = [
+      ['inlay_storage_entries', 2],
+      ['inlay_storage_members', 1],
+      ['inlay_storage_blobs', 1],
+    ] as const
+    const check = async (from: Db, to: Db) => {
+      for (const [table, n] of drive) {
+        assert.equal(await count(from, table, acme.id), 0, table)
+        assert.equal(await count(to, table, acme.id), n, table)
+      }
+      const { rows } = await to.query<{ bytes: Uint8Array }>(
+        'select bytes from inlay_storage_blobs',
+      )
+      assert.deepEqual(Uint8Array.from(rows[0]?.bytes ?? []), FILE)
+    }
+    await databases.link(acme, TEAM_URL)
+    await check(shared, team)
+    await databases.unlink(acme.id)
+    await check(team, shared)
   })
 
   it('moves the rows of the tenant to the team database, and leaves the other tenants', async () => {
@@ -911,7 +948,7 @@ describe('the move of a tenant', () => {
     })
     await all.link(acme, TEAM_URL)
     const tables =
-      'sync_cursors, record_history, doc_updates, comment_events, documents, comments, threads'
+      'inlay_storage_blobs, inlay_storage_members, inlay_storage_entries, sync_cursors, record_history, doc_updates, comment_events, documents, comments, threads'
     const wait = `set local lock_timeout = '30s'`
     // Postgres can end a connection that is idle in a transaction, as this one while the other
     // side writes.
