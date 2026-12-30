@@ -6,6 +6,9 @@ coverage/
 .vercel/
 tmp/
 testem.log
+# The engine package: `prepack` copies the licence into it. Its test takes pictures of a failure.
+packages/engine/LICENSE
+packages/engine/host/failure-*.png
 
 # Built by the guide build.
 docs/site/guide/

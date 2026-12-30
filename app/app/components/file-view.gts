@@ -184,7 +184,7 @@ export default class FileView extends Component<FileViewSignature> {
     <article data-test-file={{@id}}>
       {{#if this.file}}
         <header class='kb-page-head'>
-          <LinkTo @route='files.index' class='kb-file-back'>All the files</LinkTo>
+          <LinkTo @route='org.files.index' class='kb-file-back'>All the files</LinkTo>
           <h1 data-test-file-name>{{this.file.name}}</h1>
           {{#if this.readOnly}}
             <p class='kb-muted' data-test-file-read-only>You can read this file. An owner or an
@@ -199,7 +199,7 @@ export default class FileView extends Component<FileViewSignature> {
             <e.Description>The file is in the trash, or it is not there.</e.Description>
           </e.Header>
           <e.Content>
-            <LinkTo @route='files.index' class='kb-file-back'>All the files</LinkTo>
+            <LinkTo @route='org.files.index' class='kb-file-back'>All the files</LinkTo>
           </e.Content>
         </Empty>
       {{else if this.isFailed}}

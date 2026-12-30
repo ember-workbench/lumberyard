@@ -94,7 +94,7 @@ export default class PagesHome extends Component {
           </div>
           {{#if this.canWrite}}
             <LinkTo
-              @route='notes.new'
+              @route='org.notes.new'
               @model={{(currentOrg)}}
               class='kb-button-link'
               data-test-home-new-note

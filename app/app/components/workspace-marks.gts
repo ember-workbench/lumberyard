@@ -6,15 +6,17 @@ import type LiveryService from 'kb/services/livery'
 import { restyle } from 'kb/lib/highlights'
 
 /**
- * The livery marks on `<html>`, the shortcuts of the workspace, and the colours of the highlights.
- * It shows nothing.
+ * The livery marks on the root element, the shortcuts of the workspace, and the colours of the highlights.
+ * It shows nothing. The root element is `<html>`, or the element that the engine gives in a host app.
  */
 export default class WorkspaceMarks extends Component {
   @service declare layout: LayoutService
   @service declare livery: LiveryService
 
-  /** The livery marks on `<html>`, and the shortcuts. */
-  workspace = modifier(() => this.layout.start(document.documentElement))
+  /** The livery marks on the root element, and the shortcuts. */
+  workspace = modifier((element: HTMLElement) =>
+    this.layout.start(element.closest<HTMLElement>('[data-kb-root]') ?? document.documentElement),
+  )
 
   /**
    * Writes the highlight sheets of the pages again when the livery CSS or the theme changes. A

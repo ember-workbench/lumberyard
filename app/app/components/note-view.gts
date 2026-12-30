@@ -31,7 +31,7 @@ const NoteMissing: TOC<object> = <template>
       <e.Description>The server has no note with this id.</e.Description>
     </e.Header>
     <e.Content>
-      <LinkTo @route='notes.index'>All the notes</LinkTo>
+      <LinkTo @route='org.notes.index'>All the notes</LinkTo>
     </e.Content>
   </Empty>
 </template>

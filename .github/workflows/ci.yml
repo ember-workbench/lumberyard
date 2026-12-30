@@ -35,6 +35,21 @@ jobs:
       # The guide: each page renders and passes axe, and each sample of a page runs.
       - run: pnpm test:guide
 
+  engine:
+    name: the engine in a host app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Mounts the engine in a host app behind a path prefix, in the Chrome of the runner.
+      - run: pnpm --filter engine-host test
+
   docker:
     name: the Docker image
     runs-on: ubuntu-latest

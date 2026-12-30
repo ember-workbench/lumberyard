@@ -1,13 +1,14 @@
 // Benchdog Observe in the app (kb/lib/observe): the application route starts RUM once. Each
-// route change is a page view. With no endpoint in the app config, this does nothing.
+// route change is a page view. With no endpoint in the host, this does nothing.
 import Service, { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
 import type Transition from '@ember/routing/transition'
 import type { Rum } from '@benchdog-ts/rum'
-import config from 'kb/config/environment'
+import type { LumberyardHost } from 'kb/lib/host'
 import { startRum } from 'kb/lib/observe'
 
 export default class ObserveService extends Service {
+  @service('lumberyard-host') declare host: LumberyardHost
   @service declare router: RouterService
 
   /** The RUM core, or null when RUM is off. */
@@ -19,7 +20,7 @@ export default class ObserveService extends Service {
   start(): void {
     if (this.#started) return
     this.#started = true
-    this.rum = startRum(config.observe)
+    this.rum = this.host.observe ? startRum(this.host.observe) : null
     const rum = this.rum
     if (!rum) return
     // The route spans have the route names. The page view records have the path (`url.path`,

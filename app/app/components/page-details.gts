@@ -15,7 +15,7 @@ const RelatedPages: TOC<{ Args: { pages: IndexPage[] } }> = <template>
       <dd>
         <ul class='kb-details-related'>
           {{#each @pages key='id' as |other|}}
-            <li><LinkTo @route='page' @model={{other.id}}>{{other.title}}</LinkTo></li>
+            <li><LinkTo @route='org.page' @model={{other.id}}>{{other.title}}</LinkTo></li>
           {{/each}}
         </ul>
       </dd>

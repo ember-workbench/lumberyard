@@ -4,8 +4,9 @@
 // - `GET /api/me` gives the user, or 401. Its `meta.tenants` are the teams of the user, with the
 //   role in each (owner, editor, member), and `meta.install` the link that adds a team.
 // - `GET /api/token` gives a short-lived token for the Dovetail client (`getToken`).
-// - Sign-in goes to `/auth/github`. In development, `POST /auth/dev` signs in a login.
-// - Sign-out is `POST /auth/logout`, then a reload: the Dovetail client is made once.
+// - Sign-in goes to the URL of the host (`lumberyard-host`): `/auth/github` for Lumberyard alone. In development, `POST /auth/dev` signs in a login.
+// - Sign-out is of the host, or `POST /auth/logout`, then a reload: the Dovetail client is made
+//   once.
 import Service, { service } from '@ember/service'
 import { tracked } from '@glimmer/tracking'
 import type { PresenceUser } from '@dovetail-ts/core'
@@ -13,11 +14,11 @@ import type { DovetailService } from '@dovetail-ts/ember'
 import { NotificationInbox } from '@dovetail-ts/notifications'
 import type { NotificationItem } from '@dovetail-ts/notifications'
 import { storeSink } from '@dovetail-ts/warp-drive'
-import config from 'kb/config/environment'
 import { ApiError } from './api.ts'
 import type ApiService from './api.ts'
 import type FlagsService from './flags.ts'
 import type KbService from './kb.ts'
+import type { LumberyardHost } from 'kb/lib/host'
 import type { StoreService } from 'kb/lib/records'
 import { describeNotification } from 'kb/lib/notifications'
 import { DEFAULT_ORG, currentOrg } from 'kb/lib/org'
@@ -90,6 +91,7 @@ export type SessionState = 'loading' | 'signed-out' | 'signed-in'
 
 export default class SessionService extends Service {
   @service declare api: ApiService
+  @service('lumberyard-host') declare host: LumberyardHost
   @service declare dovetail: DovetailService
   @service declare store: StoreService
   @service declare kb: KbService
@@ -107,7 +109,8 @@ export default class SessionService extends Service {
   @tracked error: string | null = null
 
   #token: { value: string; expires: number } | undefined
-  #started = false
+  /** The id of the user of the live client, once it starts. */
+  #clientOf: string | null = null
   #stops: (() => void)[] = []
 
   get signedIn(): boolean {
@@ -119,12 +122,12 @@ export default class SessionService extends Service {
   }
 
   get devLogin(): boolean {
-    return config.kb.devLogin
+    return this.host.devLogin ?? false
   }
 
   /** The slug of the configured team: the team of `/`. */
   get home(): string {
-    return this.teams.find(team => team.kind === 'configured')?.org ?? DEFAULT_ORG
+    return this.teams.find(team => team.kind === 'configured')?.org ?? this.host.team ?? DEFAULT_ORG
   }
 
   /** The current team, when it is a team of the user. */
@@ -160,25 +163,45 @@ export default class SessionService extends Service {
 
   /** Reads the user from the server. A signed-in user starts the live client. */
   async load(): Promise<void> {
+    let answer: UserDocument | null
     try {
-      const answer = await this.api.json<UserDocument>('/api/me')
-      const { id, attributes } = answer.data
-      this.teams = answer.meta?.tenants ?? []
-      this.installUrl = answer.meta?.install ?? null
-      this.user = { id, ...attributes }
-      this.state = 'signed-in'
-      await this.#start()
+      answer = await this.api.json<UserDocument>('/api/me')
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error
-      this.user = null
-      this.teams = []
-      this.state = 'signed-out'
+      const status = error instanceof ApiError ? error.status : null
+      // A person who comes back to the engine stays signed in when the server gives no answer.
+      if (this.user && status !== 401) return
+      if (status === null) throw error
+      answer = null
     }
+    // The live client, the inbox and the records are of the first person. In a host app, the person
+    // can change with no page load.
+    if (this.#clientOf !== null && this.#clientOf !== answer?.data.id) {
+      this.#forget('loading')
+      this.api.reload(this.host.root)
+      return
+    }
+    if (!answer) return this.#forget('signed-out')
+    this.teams = answer.meta?.tenants ?? []
+    this.installUrl = answer.meta?.install ?? null
+    this.user = { id: answer.data.id, ...answer.data.attributes }
+    this.state = 'signed-in'
+    await this.#start()
   }
 
-  /** The URL of the GitHub sign-in. */
+  #forget(state: SessionState): void {
+    this.user = null
+    this.teams = []
+    this.state = state
+  }
+
+  /** The text of the link to the sign-in. */
+  get signInLabel(): string {
+    return this.host.signInUrl === '/auth/github' ? 'Sign in with GitHub' : 'Sign in'
+  }
+
+  /** The URL of the sign-in. */
   get signInUrl(): string {
-    return '/auth/github'
+    return this.host.signInUrl
   }
 
   /** Signs in a login with the dev route of the server (`KB_DEV_LOGIN=1`). */
@@ -201,12 +224,13 @@ export default class SessionService extends Service {
     await this.flags.load()
   }
 
-  /** Signs out, and loads the app again. */
+  /** Signs out of the host, or signs out of the server and loads the app again. */
   async signOut(): Promise<void> {
+    if (this.host.signOut) return this.host.signOut()
     try {
       await this.api.post('/auth/logout')
     } finally {
-      this.api.reload('/')
+      this.api.reload(this.host.root)
     }
   }
 
@@ -225,8 +249,8 @@ export default class SessionService extends Service {
 
   async #start(): Promise<void> {
     const user = this.user
-    if (!user || this.#started) return
-    this.#started = true
+    if (!user || this.#clientOf !== null) return
+    this.#clientOf = user.id
     // The records that the user writes name the user: the store has it at once.
     this.store.push(userDocument(user))
     const inbox = new NotificationInbox({

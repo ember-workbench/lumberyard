@@ -1,6 +1,7 @@
 // The layout of the workspace (PRD FR-2, FR-7, FR-9): the open panes, the tab of the inspector
 // and the theme, kept in localStorage, and the shortcuts Cmd+B (Ctrl+B) and Cmd+period.
 import { module, test } from 'qunit'
+import { settled } from '@ember/test-helpers'
 import { setupTest } from 'ember-qunit'
 import LayoutService, { LAYOUT_KEYS } from 'kb/services/layout'
 import { clearLayout } from '../helpers/workspace.ts'
@@ -192,6 +193,19 @@ module('Unit | layout', function (hooks) {
     assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.sidebar), null)
     assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.inspector), null)
     assert.true(layout.sidebarOpen, 'the wide state stays as it was')
+  })
+
+  test('the workspace starts again with no drawer', async function (assert) {
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    const stop = layout.start(root)
+    layout.setNarrow(true)
+    layout.toggleSidebar()
+    assert.strictEqual(layout.drawer, 'sidebar')
+    stop()
+    await settled()
+    assert.strictEqual(layout.drawer, null)
+    layout.start(root)()
   })
 
   test('Esc closes the drawer', function (assert) {

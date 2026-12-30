@@ -20,14 +20,14 @@ export default class DemoNotice extends Component {
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() =>
-        root.style.setProperty('--kb-demo-height', `${element.offsetHeight}px`),
+        root.style.setProperty('--kb-host-height', `${element.offsetHeight}px`),
       )
     })
     observer.observe(element)
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
-      root.style.removeProperty('--kb-demo-height')
+      root.style.removeProperty('--kb-host-height')
     }
   })
 

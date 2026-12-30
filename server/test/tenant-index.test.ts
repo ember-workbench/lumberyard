@@ -332,9 +332,10 @@ describe('the index of an installed tenant', () => {
     assert.equal(response.status, 200)
     const html = await response.text()
     assert.match(html, /<h1>Acme invoices<\/h1>/)
+    // Relative to the URL of the page, so it also works behind the prefix of a host app.
     assert.match(
       html,
-      /<base href="\/api\/orgs\/acme-labs\/files\/billing-api\/prd\/2026-10-05-invoices\/">/,
+      /<base href="\.\.\/\.\.\/\.\.\/files\/billing-api\/prd\/2026-10-05-invoices\/">/,
     )
     assert.equal(gh.calls.length, calls, 'a page comes from the database, not from GitHub')
   })

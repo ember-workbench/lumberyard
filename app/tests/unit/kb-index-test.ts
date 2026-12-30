@@ -86,6 +86,11 @@ module('Unit | kb-index', function () {
     const index = fixtureIndex()
     assert.strictEqual(pageIdAt(index, `/api/pages/${OFFLINE}`), OFFLINE, 'a path of the server')
     assert.strictEqual(
+      pageIdAt(index, `/api/lumberyard/api/orgs/acme/pages/${OFFLINE}`),
+      OFFLINE,
+      'a path of the server behind the prefix of a host app',
+    )
+    assert.strictEqual(
       pageIdAt(index, '../../prd/2026-11-20-codegen/index.html', ONE_CONTRACT),
       CODEGEN,
       'a relative link',
@@ -100,6 +105,9 @@ module('Unit | kb-index', function () {
     )
     assert.strictEqual(pageIdAt(index, 'https://other.example/'), null, 'another site')
     assert.strictEqual(pageIdAt(index, '/api/pages/nope/adr/1'), null, 'no such page')
+    const start = performance.now()
+    assert.strictEqual(pageIdAt(index, `${'/api/pages/x'.repeat(20_000)}%0A`), null)
+    assert.true(performance.now() - start < 500, 'a long link does not stop the tab')
   })
 
   test('a link that is not a URL, or has a bad escape, does not stop the search', function (assert) {

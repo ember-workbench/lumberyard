@@ -25,7 +25,6 @@ import SidebarNav from './sidebar-nav.gts'
 import SidebarToggle from './sidebar-toggle.gts'
 import TeamMenu from './team-menu.gts'
 import PageTree from './page-tree.gts'
-import type RouterService from '@ember/routing/router-service'
 
 export default class WorkspaceSidebar extends Component {
   @service declare comments: CommentsService
@@ -33,7 +32,6 @@ export default class WorkspaceSidebar extends Component {
   @service declare flags: FlagsService
   @service declare kb: KbService
   @service declare layout: LayoutService
-  @service declare router: RouterService
   @service declare session: SessionService
 
   constructor(owner: Owner, args: object) {
@@ -52,9 +50,7 @@ export default class WorkspaceSidebar extends Component {
 
   /** The id of the page of the `page` route, for the tree. */
   get activeId(): string | null {
-    const route = this.router.currentRoute
-    const id = route?.name === 'page' ? route.params?.['page_id'] : null
-    return typeof id === 'string' ? id : null
+    return this.kb.pageId
   }
 
   /** The current team: the links go to its routes. */

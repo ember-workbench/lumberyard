@@ -43,7 +43,7 @@ class NoteWhere extends Component<{ Args: { note: Document } }> {
       {{#if this.parentId}}
         · under
         <LinkTo
-          @route='page'
+          @route='org.page'
           @model={{this.parentId}}
           data-test-note-parent
         >{{this.parentTitle}}</LinkTo>

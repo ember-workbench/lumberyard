@@ -4,7 +4,8 @@
    another meaning. This file is the only place for colour values: the other workspace styles use
    the tokens (scripts/livery-colours.test.mjs checks it). */
 
-:root {
+:root,
+[data-kb-workspace] {
   /* colour: the livery */
   --ly-accent: #8a5a2b;
   --ly-paper: #f4f3f0;
@@ -75,7 +76,7 @@
   --ly-duration: 180ms;
 }
 
-:root[data-theme='dark'] {
+:is(:root, [data-kb-workspace])[data-theme='dark'] {
   --ly-accent: #d9a46c;
   --ly-paper: #141416;
   --ly-surface: #1f1f23;
@@ -97,14 +98,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  [data-kb-workspace] {
     --ly-duration: 0ms;
   }
 }
 
-/* The Joinery and Formwright variables on the livery tokens, only in the workspace. The selector is stronger
-   than the `.dark` of the Zinc theme, so it wins in both themes. */
-:root[data-kb-workspace] {
+/* The Joinery and Formwright variables on the livery tokens, only in the workspace. The marks are on <html>,
+   or on the root element of the engine in a host app. The `:is()` makes the selector stronger than
+   the `.dark` of the Zinc theme, so it wins in both themes. */
+[data-kb-workspace]:is(:root, *) {
   color-scheme: light;
   --background: var(--ly-surface);
   --foreground: var(--ly-text);
@@ -147,6 +150,6 @@
   --fw-ring: 0 0 0 3px color-mix(in oklab, var(--ly-accent) 25%, transparent);
 }
 
-:root[data-kb-workspace][data-theme='dark'] {
+[data-kb-workspace]:is(:root, *)[data-theme='dark'] {
   color-scheme: dark;
 }

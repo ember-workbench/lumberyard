@@ -110,10 +110,14 @@ const pageRoutes: Routes = (api, requests, { config, flagSet }) => {
   api.get('/pages/*', async c => {
     const found = await requests.who(c)
     if (found instanceof Response) return found
-    const id = decoded(() => decodeURIComponent(restOf(c, 'pages') ?? ''))
+    const rest = restOf(c, 'pages') ?? ''
+    const id = decoded(() => decodeURIComponent(rest))
     if (id === null) return fail(c, 404, 'Not found')
     try {
-      const { html, sha256, base } = await found.t.index.served(id, `${baseOf(c)}/files/`)
+      // The files route, relative to the URL of the page: one step up for each part of the id. It
+      // also works behind a proxy that has a prefix.
+      const up = '../'.repeat(rest.split('/').length)
+      const { html, sha256, base } = await found.t.index.served(id, `${up}files/`)
       // The sha256 of the file, and a part of the sha256 of the base: a new base is a new page.
       const etag = `"${sha256}-${createHash('sha256').update(base).digest('hex').slice(0, 8)}"`
       const headers = { etag, 'cache-control': 'no-cache' }

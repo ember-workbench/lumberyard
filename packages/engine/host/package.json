@@ -1,0 +1,48 @@
+{
+  "name": "engine-host",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The test of the engine: a host app that mounts it behind a path prefix.",
+  "exports": {
+    "./*": "./app/*"
+  },
+  "scripts": {
+    "build": "vite build",
+    "test": "vite build && node test.mjs"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/plugin-transform-runtime": "^7.29.7",
+    "@babel/plugin-transform-typescript": "^7.29.7",
+    "@babel/runtime": "^7.29.7",
+    "@ember-formwright/ember": "^4.4.0",
+    "@ember-joinery/ember": "^2.4.0",
+    "@ember-lattice/ember": "^1.7.0",
+    "@ember-lattice/theme": "^1.7.0",
+    "@ember/optional-features": "^3.0.0",
+    "@embroider/compat": "^4.1.25",
+    "@embroider/config-meta-loader": "^1.0.0",
+    "@embroider/core": "^4.6.7",
+    "@embroider/macros": "^1.21.1",
+    "@embroider/router": "^4.1.0",
+    "@embroider/vite": "^1.7.13",
+    "@glimmer/component": "^2.2.1",
+    "@glimmer/tracking": "^1.1.2",
+    "@lumberyard-ts/engine": "workspace:*",
+    "@rollup/plugin-babel": "^7.1.0",
+    "@warp-drive/core": "^5.9.1",
+    "@warp-drive/ember": "^5.9.1",
+    "babel-plugin-ember-template-compilation": "^4.0.1",
+    "decorator-transforms": "^2.4.0",
+    "ember-cli": "~7.4.0",
+    "ember-cli-babel": "^8.3.2",
+    "ember-resolver": "^13.3.0",
+    "ember-source": "~7.4.2",
+    "playwright-core": "^1.58.0",
+    "vite": "^8.3.4"
+  },
+  "engines": {
+    "node": ">= 22"
+  }
+}

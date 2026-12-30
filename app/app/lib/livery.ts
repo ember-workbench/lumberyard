@@ -84,7 +84,7 @@ export function appCss(livery: LiveryColours, scope = ''): string {
   const accent = colour(livery.accent)
   const accentDark = colour(livery.accentDark)
   const paper = colour(livery.paper)
-  const on = ':root[data-kb-workspace]'
+  const on = '[data-kb-workspace]:is(:root, *)'
   const at = scope ? ` ${scope}` : ''
   return [
     rule(`${on}[data-theme='light']${at}`, [

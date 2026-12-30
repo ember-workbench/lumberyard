@@ -19,7 +19,7 @@ export default class NotesGrid extends Component<{ Args: { rows: NoteRow[] } }> 
   @service declare router: RouterService
 
   open = ({ row }: { row: GridRow }): void => {
-    void this.router.transitionTo('notes.note', row.id)
+    void this.router.transitionTo('org.notes.note', row.id)
   }
 
   <template>
@@ -36,7 +36,7 @@ export default class NotesGrid extends Component<{ Args: { rows: NoteRow[] } }> 
         <g.Column @id='title' @label='Title' @sortable={{true}} @flex={{3}}>
           <:cell as |c|>
             <LinkTo
-              @route='notes.note'
+              @route='org.notes.note'
               @model={{c.data.id}}
               data-test-notes-open={{c.data.id}}
             >{{c.data.title}}</LinkTo>

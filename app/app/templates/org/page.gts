@@ -1,7 +1,7 @@
 import type { TOC } from '@ember/component/template-only'
 import PageView from 'kb/components/page-view'
-import type PageController from 'kb/controllers/page'
-import type { PageModel } from 'kb/routes/page'
+import type PageController from 'kb/controllers/org/page'
+import type { PageModel } from 'kb/routes/org/page'
 
 const PageTemplate: TOC<{ Args: { model: PageModel; controller: PageController } }> = <template>
   <PageView

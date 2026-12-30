@@ -1,4 +1,6 @@
+import type Controller from '@ember/controller'
 import Route from '@ember/routing/route'
+import type Transition from '@ember/routing/transition'
 import { service } from '@ember/service'
 import { waitForPromise } from '@ember/test-waiters'
 import type KbService from 'kb/services/kb'
@@ -27,5 +29,14 @@ export default class PageRoute extends Route {
     // route); skip one if the count of requests becomes a problem.
     if (this.livery.on) void waitForPromise(this.livery.load())
     return { id: params.page_id, page: this.kb.page(params.page_id) }
+  }
+
+  setupController(controller: Controller, model: PageModel, transition: Transition): void {
+    super.setupController(controller, model, transition)
+    this.kb.pageId = model.id
+  }
+
+  deactivate(): void {
+    this.kb.pageId = null
   }
 }

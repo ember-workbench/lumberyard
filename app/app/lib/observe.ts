@@ -12,21 +12,10 @@ import { createConsent } from '@benchdog-ts/client'
 import type { Consent } from '@benchdog-ts/client'
 import { createRum } from '@benchdog-ts/rum'
 import type { Rum, RumOptions } from '@benchdog-ts/rum'
+import type { ObserveConfig } from './host.ts'
 
 /** `service.name` of the app. The server is `lumberyard-server`. */
 export const RUM_SERVICE = 'lumberyard-app'
-
-/** The `observe` part of the app config (config/environment.js). */
-export interface ObserveConfig {
-  /** The OTLP/HTTP base URL of the Collector. Empty: RUM is off. */
-  endpoint: string
-  /** The only page origin that sends. Empty or missing: each origin. */
-  origin?: string
-  /** The Benchdog environment of each record. */
-  environment: string
-  /** `service.version`: the git sha of the build, when the build has it. */
-  release?: string
-}
 
 /**
  * The redaction rules of RUM (OBSERVE.md section 4). An error message can hold the text of a page

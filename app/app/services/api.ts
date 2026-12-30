@@ -1,12 +1,15 @@
 // The way to the knowledge base server (CONTRACT.md, "HTTP routes"): its HTTP routes, the URL of
-// a page for the frame, and the Dovetail transport. The app and the server have one origin.
+// a page for the frame, and the Dovetail transport. The app and the server have one origin. The other
+// parts of the app name a path of the server (`/api/me`): only this service adds the prefix of the
+// host (`lumberyard-host`).
 //
 // Tests and stories replace this service with one on an in-page fake of the server
 // (app/fake/backend.ts), so they need no Node server.
-import Service from '@ember/service'
+import Service, { service } from '@ember/service'
 import type { DovetailConfig } from '@dovetail-ts/ember'
 import type { ClientTransport } from '@dovetail-ts/protocol'
 import { WebSocketTransport } from '@dovetail-ts/transport-ws'
+import type { LumberyardHost } from 'kb/lib/host'
 import { orgApi } from 'kb/lib/org'
 
 /** An answer of the server that is not 2xx. */
@@ -38,9 +41,11 @@ function errorText(body: unknown): string | null {
 }
 
 export default class ApiService extends Service {
+  @service('lumberyard-host') declare host: LumberyardHost
+
   /** A request to the server, with the session cookie. */
   fetch(path: string, init: RequestInit = {}): Promise<Response> {
-    return globalThis.fetch(path, { credentials: 'same-origin', ...init })
+    return globalThis.fetch(this.host.api + path, { credentials: 'same-origin', ...init })
   }
 
   /** The JSON answer of a request. A status that is not 2xx throws an `ApiError`. */
@@ -68,12 +73,12 @@ export default class ApiService extends Service {
 
   /** The URL of a page in the frame: Skillsaw embed mode (`?kb=1`). */
   frameUrl(pageId: string): string {
-    return orgApi(`/pages/${pagePath(pageId)}?kb=1`)
+    return this.host.api + orgApi(`/pages/${pagePath(pageId)}?kb=1`)
   }
 
   /** The `src` of a logo of the server. The fake server gives a blob URL. */
   logoUrl(url: string): string {
-    return url
+    return this.host.api + url
   }
 
   /**
@@ -89,19 +94,29 @@ export default class ApiService extends Service {
     return response.text()
   }
 
+  /** The URL of the Dovetail socket. */
+  get socketUrl(): string {
+    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    return `${scheme}//${location.host}${this.host.api}/dovetail/ws`
+  }
+
   /** A new Dovetail transport, for each attempt of the connection. */
   transport(): ClientTransport {
-    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    return new WebSocketTransport({ url: `${scheme}//${location.host}/dovetail/ws` })
+    return new WebSocketTransport({ url: this.socketUrl })
   }
 
   /** More options for `dovetail.configure()`. The fake gives each test its own database. */
   dovetailOptions(): Partial<DovetailConfig> {
-    return {}
+    return { dbName: this.host.database ?? 'lumberyard' }
+  }
+
+  /** The URL of a team, for `reload`. */
+  teamUrl(org: string): string {
+    return this.host.root + encodeURIComponent(org)
   }
 
   /** Loads the app again, at `url`. A sign-out needs it: the Dovetail client is made once. */
-  reload(url = '/'): void {
+  reload(url: string): void {
     window.location.assign(url)
   }
 }

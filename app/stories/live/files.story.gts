@@ -1,6 +1,6 @@
 // The files of the team: the Drive of Inlay on the drive of the (fake) server, with a folder, a
 // text and an outline. In the app, a click on a document goes to its page.
-import FilesIndex from 'kb/templates/files/index'
+import FilesIndex from 'kb/templates/org/files/index'
 import { liveSetup, workspaceSetup } from '../support.gts'
 
 export const story = {

@@ -1,6 +1,6 @@
 import Controller from '@ember/controller'
 import { tracked } from '@glimmer/tracking'
-import type { PageModel } from 'kb/routes/page'
+import type { PageModel } from 'kb/routes/org/page'
 
 /** The section in view (`?section=`) and the thread in focus (`?thread=`), in the URL. */
 export default class PageController extends Controller<PageModel> {
@@ -20,6 +20,6 @@ export default class PageController extends Controller<PageModel> {
 
 declare module '@ember/controller' {
   interface Registry {
-    page: PageController
+    'org/page': PageController
   }
 }

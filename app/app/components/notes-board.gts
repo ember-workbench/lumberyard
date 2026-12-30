@@ -38,7 +38,7 @@ const NotesBoard: TOC<NotesBoardSignature> = <template>
     >
       <div class='kb-note-card'>
         <LinkTo
-          @route='notes.note'
+          @route='org.notes.note'
           @model={{row.id}}
           data-test-notes-open={{row.id}}
         >{{row.title}}</LinkTo>

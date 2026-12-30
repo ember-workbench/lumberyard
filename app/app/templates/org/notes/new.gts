@@ -17,14 +17,14 @@ export default class NewNoteTemplate extends Component {
     this.error = null
     try {
       const id = await this.notes.create({ ...fields, status: 'draft' })
-      await this.router.transitionTo('notes.note', id)
+      await this.router.transitionTo('org.notes.note', id)
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error)
     }
   }
 
   cancel = (): void => {
-    void this.router.transitionTo('notes.index')
+    void this.router.transitionTo('org.notes.index')
   }
 
   <template>

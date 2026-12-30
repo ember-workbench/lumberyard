@@ -12,7 +12,12 @@ const Row: TOC<{ Args: { row: PageRow; index: number } }> = <template>
   <li class='kb-row' data-test-page-row={{@row.page.id}}>
     <BoardEnd @finished={{@row.finished}} @index={{@index}} />
     <div class='kb-row-text'>
-      <LinkTo @route='page' @model={{@row.page.id}} class='kb-row-link' data-test-page-row-title>
+      <LinkTo
+        @route='org.page'
+        @model={{@row.page.id}}
+        class='kb-row-link'
+        data-test-page-row-title
+      >
         {{@row.page.title}}
       </LinkTo>
       {{#if @row.about}}

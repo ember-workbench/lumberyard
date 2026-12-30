@@ -64,7 +64,7 @@ export default class ApplicationTemplate extends Component {
 
   /** The page route of the workspace has the inspector in the Aside region. */
   get hasInspector(): boolean {
-    return this.router.currentRouteName === 'page'
+    return this.router.currentRouteName === 'org.page'
   }
 
   /** `data-state` of the Aside region. */

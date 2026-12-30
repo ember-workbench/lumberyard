@@ -46,7 +46,7 @@ export default class SidebarNav extends Component<SidebarNavSignature> {
       </NavItem>
       <Flag @key='kb.comments'>
         <NavItem
-          @route='comments'
+          @route='org.comments'
           @org={{@org}}
           @name='comments'
           @icon={{COMMENTS}}
@@ -60,10 +60,10 @@ export default class SidebarNav extends Component<SidebarNavSignature> {
         </NavItem>
       </Flag>
       <Flag @key='kb.editing'>
-        <NavItem @route='notes' @org={{@org}} @name='notes' @icon={{NOTES}} @label='Notes' />
+        <NavItem @route='org.notes' @org={{@org}} @name='notes' @icon={{NOTES}} @label='Notes' />
       </Flag>
       <Flag @key='lumberyard.files'>
-        <NavItem @route='files' @org={{@org}} @name='files' @icon={{FILES}} @label='Files' />
+        <NavItem @route='org.files' @org={{@org}} @name='files' @icon={{FILES}} @label='Files' />
       </Flag>
       {{#if this.session.inbox}}
         <li class='kb-side-inbox'>

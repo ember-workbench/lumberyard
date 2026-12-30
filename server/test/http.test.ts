@@ -131,12 +131,23 @@ describe('the index and the pages', () => {
       'the sha256 of the file, and the base',
     )
     const text = await page.text()
-    assert.ok(text.startsWith(`<!doctype html><base href="/api/files/${PRD}/">`))
+    // The base is relative to the URL of the page: each URL of the page gives the same files.
+    const filesOf = async (path: string) => {
+      const html = await (await call(kb, path)).text()
+      const href = /<base href="([^"]*)">/.exec(html)?.[1] ?? ''
+      return new URL(href, `http://kb.example/prefix${path}`).pathname
+    }
+    assert.equal(await filesOf(`/api/pages/${PRD}`), `/prefix/api/files/${PRD}/`)
+    assert.equal(
+      await filesOf(`/api/pages/${encodeURIComponent(PRD)}`),
+      `/prefix/api/files/${PRD}/`,
+      'an encoded id is one part of the URL',
+    )
     assert.match(text, /<h1>/)
-    const again = await call(kb, `/api/pages/${encodeURIComponent(PRD)}`, null, {
+    const again = await call(kb, `/api/pages/${PRD}`, null, {
       headers: { 'if-none-match': etag },
     })
-    assert.equal(again.status, 304, 'an encoded id is the same page')
+    assert.equal(again.status, 304)
     assert.equal((await call(kb, `/api/pages/${ADR}?kb=1`)).status, 200)
   })
 

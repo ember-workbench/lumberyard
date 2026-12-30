@@ -3,10 +3,7 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import type LiveryService from 'kb/services/livery'
-import config from 'kb/config/environment'
-
-// Under the root URL of the build: the demo of the site is at /lumberyard/demo/.
-const LOGO = `${config.rootURL}logo.svg`
+import LOGO from '../logo.svg'
 
 const PRODUCT = 'Lumberyard'
 

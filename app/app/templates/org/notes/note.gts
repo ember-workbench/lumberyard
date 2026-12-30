@@ -1,6 +1,6 @@
 import type { TOC } from '@ember/component/template-only'
 import NoteView from 'kb/components/note-view'
-import type { NoteModel } from 'kb/routes/notes/note'
+import type { NoteModel } from 'kb/routes/org/notes/note'
 
 /** The model in a list: `#each` with a key makes a new view (and room) for another note. */
 const one = (model: NoteModel): NoteModel[] => [model]

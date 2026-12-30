@@ -33,7 +33,7 @@ export default class RecentChanges extends Component {
       <ul class='kb-recent-list'>
         {{#each this.recent as |item|}}
           <li class='kb-recent-item' data-test-recent-change>
-            <LinkTo @route='page' @model={{item.id}}>
+            <LinkTo @route='org.page' @model={{item.id}}>
               <span>{{item.title}}</span>
               <span class='kb-recent-by'>{{oneLine item.change}},
                 {{item.author}},

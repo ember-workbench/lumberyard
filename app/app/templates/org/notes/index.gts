@@ -17,7 +17,7 @@ export default class NotesIndexTemplate extends Component {
             when it is published.</p>
         </div>
         {{#if this.session.canEdit}}
-          <LinkTo @route='notes.new' class='kb-button-link' data-test-notes-new>New note</LinkTo>
+          <LinkTo @route='org.notes.new' class='kb-button-link' data-test-notes-new>New note</LinkTo>
         {{/if}}
       </header>
       <NotesList />
