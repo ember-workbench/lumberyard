@@ -9,7 +9,7 @@ import { pgliteDb, migrate, tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
 import { checkDatabaseUrl, openSealed, seal } from '../src/seal.ts'
 import { LEAVE_CHECK_MS, LinkError, TeamDatabases } from '../src/team-databases.ts'
-import { prepare } from '../src/team-rows.ts'
+import { moveRows, prepare } from '../src/team-rows.ts'
 import type { Tenant } from '../src/tenants.ts'
 import { TenantStore } from '../src/tenants.ts'
 import type { KbUser, Thread } from '../src/types.ts'
@@ -236,6 +236,83 @@ describe('the move of a tenant', () => {
       error: '',
     })
     assert.deepEqual(opened, [{ url: TEAM_URL, max: 2 }], 'one pool of 2 connections or less')
+  })
+
+  /** The team database, with a change of each row of a table that leaves it. */
+  const changing = (
+    change: (row: Record<string, unknown>) => Record<string, unknown>,
+    table = 'threads',
+  ): Db => ({
+    ...team,
+    transaction: work =>
+      team.transaction(tx =>
+        work({
+          ...tx,
+          query: async <R extends object>(sql: string, params?: unknown[]) => {
+            const { rows } = await tx.query<R>(sql, params)
+            if (!sql.includes(`delete from ${table}`)) return { rows }
+            return { rows: rows.map(row => change(row as Record<string, unknown>) as R) }
+          },
+        }),
+      ),
+  })
+
+  it('takes no row of another tenant from a team database', async () => {
+    await prepare(team, acme)
+    await moveRows(shared, team, acme.id)
+    const from = changing(row => ({ ...row, tenant_id: other.id }))
+    await assert.rejects(moveRows(from, shared, acme.id), /another tenant/)
+    assert.equal(await count(shared, 'threads', other.id), 0)
+    assert.equal(await count(team, 'threads', acme.id), 1, 'the row stays')
+  })
+
+  it('does not change a row of another tenant that has the same id', async () => {
+    const theirs = threadRow()
+    await tenantDb(shared, other.id).query(
+      `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, created_at)
+       values ($1, 'theirs', $2, 'open', false, $3, $4, now())`,
+      [theirs.id, JSON.stringify(theirs.anchor), theirs.checkedHash, ANA.id],
+    )
+    await prepare(team, acme)
+    await moveRows(shared, team, acme.id)
+    await team.query('delete from comments')
+    await assert.rejects(
+      moveRows(
+        changing(row => ({ ...row, id: theirs.id })),
+        shared,
+        acme.id,
+      ),
+      /another tenant/,
+    )
+    const { rows } = await shared.query('select page, tenant_id from threads')
+    assert.deepEqual(rows, [{ page: 'theirs', tenant_id: other.id }])
+  })
+
+  it('takes no comment on a thread of another tenant', async () => {
+    const theirs = threadRow()
+    await tenantDb(shared, other.id).query(
+      `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, created_at)
+       values ($1, 'theirs', $2, 'open', false, $3, $4, now())`,
+      [theirs.id, JSON.stringify(theirs.anchor), theirs.checkedHash, ANA.id],
+    )
+    await prepare(team, acme)
+    await moveRows(shared, team, acme.id)
+    const from = changing(row => ({ ...row, thread_id: theirs.id }), 'comments')
+    await assert.rejects(moveRows(from, shared, acme.id), /another tenant/)
+    assert.equal(await count(shared, 'comments', acme.id), 0)
+    assert.equal(await count(team, 'comments', acme.id), 1, 'the row stays')
+  })
+
+  it('reads the name of a column as a name only', async () => {
+    await prepare(team, acme)
+    await moveRows(shared, team, acme.id)
+    const name = 'page) select 1; --'
+    const from = changing(({ page, ...row }) => ({ ...row, [name]: page }))
+    await assert.rejects(
+      moveRows(from, shared, acme.id),
+      /column "page\) select 1; --" .*does not exist/,
+    )
+    assert.equal(await count(team, 'threads', acme.id), 1, 'the row stays')
   })
 
   it('keeps the URL sealed in the shared database', async () => {
