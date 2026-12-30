@@ -1,0 +1,21 @@
+/* A host with a look of its own. test.mjs checks that the engine does not change it. */
+:root {
+  --background: #fdf6e3;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: #073642;
+  font-family: Georgia, serif;
+}
+
+.host-header {
+  box-sizing: border-box;
+  height: 48px;
+  padding: 12px;
+}
+
+[data-kb-root] {
+  --kb-host-height: 48px;
+}

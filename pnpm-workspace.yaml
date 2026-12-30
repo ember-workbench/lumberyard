@@ -1,5 +1,7 @@
 packages:
   - 'packages/*'
+  # The test of the engine: a host app that mounts it.
+  - 'packages/engine/host'
   - 'server'
   - 'app'
   - 'docs-app'
