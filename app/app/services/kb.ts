@@ -24,6 +24,8 @@ export default class KbService extends Service {
   @tracked error: string | null = null
   /** True when the server has no such team, or does not show it to the user (404). */
   @tracked missing = false
+  /** The id of the page that the `page` route shows, or null. */
+  @tracked pageId: string | null = null
   #loading: Promise<void> | undefined
   #byId = new Map<string, IndexPage>()
 

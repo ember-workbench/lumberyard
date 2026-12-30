@@ -43,7 +43,7 @@ export default class TeamMenu extends Component<TeamMenuSignature> {
   roleOf = (role: string | null): string => (role ? (ROLE[role] ?? role) : 'Reader')
 
   open = (org: string): void => {
-    if (org !== this.org) this.api.reload(`/${encodeURIComponent(org)}`)
+    if (org !== this.org) this.api.reload(this.api.teamUrl(org))
   }
 
   /** The settings of the team livery: for owners, with the flag `kb.team-livery`. */

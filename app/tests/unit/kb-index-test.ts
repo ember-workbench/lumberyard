@@ -86,6 +86,11 @@ module('Unit | kb-index', function () {
     const index = fixtureIndex()
     assert.strictEqual(pageIdAt(index, `/api/pages/${OFFLINE}`), OFFLINE, 'a path of the server')
     assert.strictEqual(
+      pageIdAt(index, `/api/lumberyard/api/orgs/acme/pages/${OFFLINE}`),
+      OFFLINE,
+      'a path of the server behind the prefix of a host app',
+    )
+    assert.strictEqual(
       pageIdAt(index, '../../prd/2026-11-20-codegen/index.html', ONE_CONTRACT),
       CODEGEN,
       'a relative link',

@@ -338,7 +338,7 @@ export class IndexSource {
 
   /**
    * The HTML of a page for the app: the original HTML with a `<base href>`. `files` is the URL
-   * path of the files route, as `/api/files/`. The sha256 is the sha256 of the original file.
+   * path of the files route, as `../../../files/`. The sha256 is the sha256 of the original file.
    */
   async served(id: string, files: string): Promise<ServedPage> {
     const { html, sha256 } = await this.html(id)

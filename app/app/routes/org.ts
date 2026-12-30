@@ -27,7 +27,7 @@ export default class OrgRoute extends Route {
   async model(params: { org: string }, transition: Transition): Promise<OrgModel> {
     if (this.#org !== null && this.#org !== params.org) {
       transition.abort()
-      this.api.reload(`/${encodeURIComponent(params.org)}`)
+      this.api.reload(this.api.teamUrl(params.org))
       return { org: this.#org }
     }
     this.#org = params.org
