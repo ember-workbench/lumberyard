@@ -39,7 +39,9 @@ function isPageMessage(data: unknown): data is PageMessage {
   return message.skillsawKb === 1 && typeof message.type === 'string'
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+/** A path, an id or a URL of a message. A longer text is not one of them. */
+const text = (value: unknown): string =>
+  typeof value === 'string' && value.length <= 4000 ? value : ''
 
 function decode(value: string): string {
   try {
@@ -190,7 +192,7 @@ export default class PageFrame extends Component<PageFrameSignature> {
         this.#open(text(message['href']))
         break
       case 'save':
-        this.#save(text(message['filename']), text(message['data']))
+        this.#save(text(message['filename']), message['data'])
         break
       default:
         // `md`: the app has no Markdown button.
@@ -229,12 +231,14 @@ export default class PageFrame extends Component<PageFrameSignature> {
       })
       return
     }
+    // From the app, the request would have the cookie of the person. A page must not send it.
+    if (new URL(href).origin === location.origin) return
     window.open(href, '_blank', 'noopener')
   }
 
   /** The Markdown of the page, as a file. */
-  #save(filename: string, data: string): void {
-    if (!/^[^/\\]+\.md$/i.test(filename)) return
+  #save(filename: string, data: unknown): void {
+    if (typeof data !== 'string' || !/^[^/\\]+\.md$/i.test(filename)) return
     const url = URL.createObjectURL(new Blob([data], { type: 'text/markdown' }))
     const link = document.createElement('a')
     link.href = url

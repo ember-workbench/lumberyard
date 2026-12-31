@@ -115,6 +115,8 @@ export const OBSERVE_RULES: ObserveRules = {
         '(?:code|state|token|access_token|refresh_token|secret|key|password|sig|signature|Signature|Credential|Security-Token)=[^&#\\s"]+',
       action: 'mask',
     },
+    // The signed link in the path of a file of a page (file-links.ts).
+    { id: 'file-link', pattern: '~[\\w-]+\\.[\\w-]+', action: 'mask' },
   ],
 }
 

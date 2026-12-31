@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { trace } from '@opentelemetry/api'
 import { Hono } from 'hono'
+import { Signer } from '../src/auth.ts'
+import { FileLinks } from '../src/file-links.ts'
 import { observeRoute, observeSettings, reportError, startObserve } from '../src/observe.ts'
 import type { Observe } from '../src/observe.ts'
 import { fakeOtlp } from './fake-otlp.ts'
@@ -64,10 +66,12 @@ describe('Observe in the process', () => {
 
   it('redacts a secret in the message of an error', async () => {
     const token = `ghp_${'a1B2c3D4e5'.repeat(4)}`
+    const link = new FileLinks(new Signer('s'.repeat(32))).part('t1', 'millwork')
     reportError(
       new Error(
         `GitHub refused ${token} for https://kb.test/cb?code=c0de-SECRET&x=1, ` +
-          'GET https://bucket.example/index.json?X-Amz-Signature=s1gn-SECRET: 403',
+          'GET https://bucket.example/index.json?X-Amz-Signature=s1gn-SECRET: 403, ' +
+          `GET https://kb.test/api/files/${link}/millwork/a.svg`,
       ),
     )
     await observe.flush()
@@ -80,6 +84,7 @@ describe('Observe in the process', () => {
     assert.ok(!sent.includes(token), 'the receiver got the token')
     assert.ok(!sent.includes('c0de-SECRET'), 'the receiver got the code')
     assert.ok(!sent.includes('s1gn-SECRET'), 'the receiver got the signature of a URL')
+    assert.ok(!sent.includes(link), 'the receiver got the link of a file')
   })
 
   it('adds the trace ids to a log line in a span, and nothing out of a span', () => {

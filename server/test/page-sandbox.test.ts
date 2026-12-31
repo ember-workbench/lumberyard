@@ -59,6 +59,10 @@ describe('a page of the server', () => {
       assert.match(policy, /^sandbox allow-scripts( |$)/)
       assert.doesNotMatch(policy, /allow-same-origin|allow-top-navigation/)
       assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
+      const headers = { 'if-none-match': page.headers.get('etag') ?? '' }
+      const same = await kb.app.request(`${ORIGIN}${path}`, { headers })
+      assert.equal(same.status, 304)
+      assert.equal(same.headers.get('content-security-policy'), policy)
     }
   })
 
@@ -96,6 +100,9 @@ describe('a page of the server', () => {
       new URL('../../../other/assets/site.css', base).href,
       new URL('../../.env', base).href,
       new URL('../../../', base).href,
+      // The router decodes `fil%65s`. The first part after it must still be the link.
+      `${ORIGIN}/api/fil%65s/~x/files/${PRD}/index.html`,
+      `${ORIGIN}/api/files/~x/files/${PRD}/index.html`,
     ])
       assert.equal((await kb.app.request(href)).status, 404, href)
   })

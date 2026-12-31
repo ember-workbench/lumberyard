@@ -20,11 +20,14 @@ export interface Who {
   grant: Grant
 }
 
-/** The path of the request after `/<name>/` in the routes of the tenant. */
+/**
+ * The path of the request after `/<name>/` in the routes of the tenant. Null when the route has a
+ * different spelling (`fil%65s`), which the router accepts: the rest is then not what it looks like.
+ */
 export function restOf(c: Context, name: string): string | null {
+  const start = `${baseOf(c)}/${name}/`
   const path = new URL(c.req.url).pathname
-  const at = path.indexOf(`/${name}/`, path.startsWith('/api/orgs/') ? '/api/orgs/'.length : 0)
-  return at < 0 ? null : path.slice(at + name.length + 2)
+  return path.startsWith(start) ? path.slice(start.length) : null
 }
 
 /** The base of the routes of the tenant of the request: `/api/orgs/<org>` or `/api`. */

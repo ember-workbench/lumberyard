@@ -368,10 +368,10 @@ A page of the index can run scripts, and it cannot read the drive: it has an ori
 ## The page in the frame
 
 A page has scripts of its author, so it must not act as its reader. The answer of
-`/api/pages/<page id>` has `Content-Security-Policy: sandbox allow-scripts allow-popups
+`/api/pages/<page id>` has the policy `sandbox allow-scripts allow-downloads allow-popups
 allow-popups-to-escape-sandbox`, and the frame of the app has the same `sandbox`. So the page has an
-origin of its own, in the frame and also alone in a tab. It has no cookie, no `localStorage`, and no
-access to the app. Never add `allow-same-origin`.
+origin of its own, in the frame and also alone in a tab. It has no cookie, no `localStorage`, no
+forms, no `alert`, and no access to the app. Never add `allow-same-origin`.
 
 - **Its files:** a request of the page has no cookie. The `<base href>` of the page has a signed
   link in its path (`files/~<link>/…`). The link opens the files of one project of one team, for 12
@@ -379,7 +379,8 @@ access to the app. Never add `allow-same-origin`.
 - **Its messages with the app:** the runtime of Skillsaw uses `skillsawKb: 1`. Our script
   (`app/frame/page-script.ts`) uses `lumberyard`. The server puts it in the head of each page. It
   sends the selection, the clicks on a highlight and the shortcuts, and it gets the highlights and
-  the colours (`app/app/lib/frame-messages.ts`).
+  the colours (`app/app/lib/frame-messages.ts`). It also keeps a link to a `#part` in the page, because
+  such a link is relative to the `<base>`.
 - **Trust:** each script of the page can read and send these messages. So the app checks each one,
   and it sends only the ids and the quotes of the threads, and no comment and no person.
 

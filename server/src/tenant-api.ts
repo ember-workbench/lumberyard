@@ -107,7 +107,8 @@ function pageFailure(c: Context, error: unknown): Response {
  * person opens the page alone: they have no cookie, and no access to the app. Never add
  * `allow-same-origin`. A link that a person opens in a new tab is a normal page.
  */
-const PAGE_POLICY = 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox'
+const PAGE_POLICY =
+  'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox'
 
 const pageRoutes: Routes = (api, requests, { config, fileLinks, flagSet }) => {
   api.get('/index', async c => {
@@ -130,14 +131,20 @@ const pageRoutes: Routes = (api, requests, { config, fileLinks, flagSet }) => {
       const link = fileLinks.part(found.t.tenant.id, id.split('/')[0] ?? '')
       const { html, sha256, base } = await found.t.index.served(id, `${up}files/${link}/`)
       // The sha256 of the file, and a part of the sha256 of what we add: a new base is a new page.
-      const added = createHash('sha256').update(SCRIPT_HASH).update(base).digest('hex')
+      const added = createHash('sha256')
+        .update(PAGE_POLICY + SCRIPT_HASH)
+        .update(base)
+        .digest('hex')
       const etag = `"${sha256}-${added.slice(0, 8)}"`
-      const headers = { etag, 'cache-control': 'no-cache' }
+      const headers = {
+        etag,
+        'cache-control': 'no-cache',
+        'content-security-policy': PAGE_POLICY,
+      }
       if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers)
       return c.body(html, 200, {
         ...headers,
         'content-type': 'text/html; charset=utf-8',
-        'content-security-policy': PAGE_POLICY,
       })
     } catch (error) {
       return pageFailure(c, error)

@@ -96,8 +96,8 @@ The host must send each request under `api` to the Lumberyard server, and remove
 - Give the server the session of the person. It accepts its own cookie. With `KB_HOST_ISSUER`, it
   accepts the token of the host ([CONTRACT.md](../../CONTRACT.md), "A host app").
 
-- Use the engine with a server of the same version or a newer one. From 0.2.0, the engine gets the
-  selection and the highlights from a script that the server puts in each page.
+- Use the engine with a server of the same version. The server puts a script in each page, which
+  gives the engine the selection. Engine 0.1.0 has no comments on the pages of a server from 0.2.0.
 
 ## A change of person
 

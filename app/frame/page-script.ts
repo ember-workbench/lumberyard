@@ -41,8 +41,8 @@ const rangesOf = (look: Mark['look']) =>
 
 function show(next: PageState): void {
   const drafts = (of: PageState) => of.marks.some(mark => mark.look === 'draft')
-  // The highlight of the draft replaces the selection.
-  if (drafts(next) && !drafts(state)) getSelection()?.removeAllRanges()
+  // The highlight of the draft replaces the selection, and the send ends the selection.
+  if (drafts(next) !== drafts(state)) getSelection()?.removeAllRanges()
   state = next
   style(state.css)
   placed = state.marks.flatMap(mark => {
@@ -50,7 +50,7 @@ function show(next: PageState): void {
     return range ? [{ mark, range }] : []
   })
   paint({ thread: rangesOf('thread'), active: rangesOf('active'), draft: rangesOf('draft') })
-  if (!state.reveal) revealed = null
+  if (state.reveal !== revealed) revealed = null
   const focused = placed.find(({ mark }) => mark.id === state.reveal)
   if (!focused || focused.mark.id === revealed) return
   revealed = focused.mark.id
@@ -109,6 +109,23 @@ function onKey(event: KeyboardEvent): void {
   tell({ type: 'shortcut', key })
 }
 
+/**
+ * Keeps a `#part` in this page. The runtime of Skillsaw gives it to `history` and `location`, where it
+ * is relative to the `<base>`: WebKit refuses that URL, and a link to a part leaves the page.
+ */
+function keepParts(): void {
+  const replace = history.replaceState.bind(history)
+  history.replaceState = (data, unused, url) =>
+    replace(data, unused, url == null ? url : new URL(url, location.href).href)
+  const go = (event: Event) => {
+    const target = event.target instanceof Element ? event.target : null
+    const part = target?.closest('a.sk-part-link')?.getAttribute('href')
+    if (part?.startsWith('#')) location.hash = part
+  }
+  // Before the runtime, which then finds the part in the URL.
+  document.addEventListener('click', go, true)
+}
+
 function start(): void {
   document.addEventListener('selectionchange', onSelection)
   document.addEventListener('click', onClick)
@@ -122,6 +139,7 @@ function start(): void {
   tell({ type: 'loaded' })
 }
 
+keepParts()
 // Alone in a tab, the page has no app to talk to. In the frame, it has loaded when its own scripts
 // have changed it (a diagram, the tabs).
 if (parent !== window) {

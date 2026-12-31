@@ -66,15 +66,10 @@ function write(key: string, value: string): void {
 const afterFrame = (): Promise<void> =>
   new Promise(resolve => requestAnimationFrame(() => resolve()))
 
-/**
- * True when the key goes to a text field or an editor, which has its own Ctrl+B. A duck type: an
- * element of the page in the frame is not an `HTMLElement` of the app window.
- */
-function editable(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null
-  if (!element || typeof element.matches !== 'function') return false
-  return element.isContentEditable || element.matches('input, textarea, select')
-}
+/** True when the key goes to a text field or an editor, which has its own Ctrl+B. */
+const editable = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches('input, textarea, select'))
 
 /** The keys of `shortcut`: the page in the frame sends them to the app. */
 export const SHORTCUTS = ['b', '.'] as const

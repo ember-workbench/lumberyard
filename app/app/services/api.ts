@@ -80,7 +80,8 @@ export default class ApiService extends Service {
    * The rights of the page in the frame, as the server gives them (server/src/tenant-api.ts). The
    * page has scripts of its author: with `allow-same-origin`, they could use the app as the reader.
    */
-  readonly frameSandbox: string = 'allow-scripts allow-popups allow-popups-to-escape-sandbox'
+  readonly frameSandbox: string =
+    'allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox'
 
   /** The `src` of a logo of the server. The fake server gives a blob URL. */
   logoUrl(url: string): string {
