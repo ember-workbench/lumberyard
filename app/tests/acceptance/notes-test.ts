@@ -2,7 +2,7 @@
 // the same time, and the comment threads of its text with their comment events.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, find, findAll, visit } from '@ember/test-helpers'
+import { currentURL, findAll, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import type { Resource } from '@dovetail-ts/protocol'
 import { BoardHarness, GridHarness } from '@ember-lattice/test-support'
@@ -74,8 +74,11 @@ module('Acceptance | notes', function (hooks) {
       ['Title', 'Status'],
     )
     for (const cell of cells) assert.true(boxOf(cell).right <= box.right + 1, 'the cell is whole')
-    const link = find('[data-test-notes-open]') as HTMLElement
-    assert.true(link.scrollWidth <= boxOf(link).width * 2 + 1, 'the title is whole')
+    // The box of a link has all its text, also the part that the cell cuts.
+    for (const link of findAll('[data-test-notes-open]')) {
+      const cell = boxOf(link.closest('[role="gridcell"]'))
+      assert.true(boxOf(link).right <= cell.right, `${link.textContent?.trim()} is whole`)
+    }
     await resetAppWidth()
   })
 

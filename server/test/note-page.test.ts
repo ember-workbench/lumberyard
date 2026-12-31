@@ -224,7 +224,10 @@ describe('renderNotePage', () => {
     assert.equal(escapeHtml(`a&b<c>"d'`), 'a&amp;b&lt;c&gt;&quot;d&#39;')
   })
 
-  it('gives the same page for the same note', () => {
-    assert.equal(renderNotePage(page(body)), renderNotePage(page(body)))
+  it('gives the same page for the same note, also at a later time', t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-06T10:00:00.000Z') })
+    const first = renderNotePage(page(body))
+    t.mock.timers.setTime(Date.parse('2028-01-31T23:59:59.000Z'))
+    assert.equal(renderNotePage(page(body)), first)
   })
 })

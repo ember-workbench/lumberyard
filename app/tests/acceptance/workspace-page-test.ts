@@ -45,18 +45,22 @@ module('Acceptance | workspace page', function (hooks) {
   })
 
   test('on a phone, each control of the toolbar, of the side panel and of a new note is 44px', async function (assert) {
-    const small = (selector: string) =>
-      (findAll(selector) as HTMLElement[])
-        .filter(element => element.offsetHeight > 0 && element.offsetHeight < 44)
+    /** The controls on the screen that are too small. There must be `count` or more on it. */
+    const small = (selector: string, count: number) => {
+      const shown = (findAll(selector) as HTMLElement[]).filter(element => element.offsetHeight > 0)
+      assert.true(shown.length >= count, `${selector}: ${shown.length} controls`)
+      return shown
+        .filter(element => element.offsetHeight < 44)
         .map(element => `${element.textContent?.trim()}: ${element.offsetHeight}`)
+    }
     await visit(`/ember-workbench/p/${CODEGEN}`)
     await appWidth('390px')
-    assert.deepEqual(small('.kb-toolbar a, .kb-toolbar button'), [], 'the toolbar')
+    assert.deepEqual(small('.kb-toolbar a, .kb-toolbar button', 1), [], 'the toolbar')
     await new PageToolbarHarness(ember()).toggleInspector()
     await settled()
-    assert.deepEqual(small('.kb-inspector [role="tab"], .kb-inspector button'), [], 'the panel')
+    assert.deepEqual(small('.kb-inspector [role="tab"], .kb-inspector button', 3), [], 'the panel')
     await visit('/ember-workbench/notes/new')
-    assert.deepEqual(small('.kb-page input, .kb-page select, .kb-page button'), [], 'the form')
+    assert.deepEqual(small('.kb-page input, .kb-page select, .kb-page button', 5), [], 'the form')
     await resetAppWidth()
   })
 

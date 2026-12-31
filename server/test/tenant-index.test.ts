@@ -356,7 +356,6 @@ describe('the index of an installed tenant', () => {
     const linked = new URL('flow.svg', new URL(base, `http://kb.test${pageUrl}`)).pathname
     assert.equal((await get(linked, null)).status, 200)
     assert.equal((await get(linked.replace(/~[^/]+\//, ''), null)).status, 404, 'with no link')
-    assert.equal((await get(linked.replace('acme-labs', 'other'), null)).status, 404)
     // `../../assets/site.css` of a page: the folder above the docs folders.
     const css = await get('/api/orgs/acme-labs/files/billing-api/assets/site.css', ANA)
     assert.equal(css.status, 200)
@@ -383,6 +382,34 @@ describe('the index of an installed tenant', () => {
     // The download of the tarball has its own token: the app token does not go there.
     assert.ok(gh.downloads.length > 0)
     assert.ok(gh.downloads.every(headers => headers.get('authorization') === null))
+  })
+
+  it('opens with the link of a page only the files of its team and its project', async () => {
+    gh.push('Acme-Labs/widgets', billingFiles('Widgets'))
+    await installBoth()
+    const FLOW = 'prd/2026-10-05-invoices/flow.svg'
+    /** The link in the base of the invoices page of a project. */
+    const linkOf = async (org: string, project: string, user: KbUser) => {
+      const page = await get(`/api/orgs/${org}/pages/${project}/prd/2026-10-05-invoices`, user)
+      assert.equal(page.status, 200, `${org} ${project}`)
+      return /<base href="[^"]*(~[^/"]+)\//.exec(await page.text())?.[1] ?? ''
+    }
+    const status = async (org: string, link: string, project: string) =>
+      (await get(`/api/orgs/${org}/files/${link}/${project}/${FLOW}`, null)).status
+
+    const billing = await linkOf('acme-labs', 'billing-api', ANA)
+    const widgets = await linkOf('acme-labs', 'widgets', ANA)
+    const globex = await linkOf('globex', 'billing-api', BO)
+    // Each file is there, and opens with its own link.
+    assert.equal(await status('acme-labs', billing, 'billing-api'), 200)
+    assert.equal(await status('acme-labs', widgets, 'widgets'), 200)
+    assert.equal(await status('globex', globex, 'billing-api'), 200)
+
+    assert.equal(await status('acme-labs', billing, 'widgets'), 404, 'another project')
+    assert.equal(await status('acme-labs', widgets, 'billing-api'), 404, 'another project')
+    // The two teams have a project of the same name.
+    assert.equal(await status('globex', billing, 'billing-api'), 404, 'another team')
+    assert.equal(await status('acme-labs', globex, 'billing-api'), 404, 'another team')
   })
 
   it('reads a repo again after a push to its default branch', async () => {

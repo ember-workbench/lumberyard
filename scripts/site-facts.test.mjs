@@ -18,11 +18,24 @@ const source = readdirSync(join(root, 'app/app'), { recursive: true, withFileTyp
   .map(entry => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
   .join('\n')
 
-for (const label of ['Pages', 'Comments', 'Notes', 'Inbox', 'Open the published page'])
-  test(`"${label}" is in the app and on the landing page`, () => {
-    assert.ok(source.includes(label), 'the app')
-    assert.ok(page.includes(label), 'the page')
+// The words are common, so the check looks for each one in the markup of the sidebar.
+const sidebar = readFileSync(join(root, 'app/app/components/sidebar-nav.gts'), 'utf8')
+for (const [label, markup] of [
+  ['Pages', "@label='Pages'"],
+  ['Comments', "@label='Comments'"],
+  ['Notes', "@label='Notes'"],
+  // The button of Dovetail gives the word.
+  ['Inbox', '<InboxMenu '],
+])
+  test(`"${label}" is in the sidebar of the app and of the landing page`, () => {
+    assert.ok(sidebar.includes(markup), 'the app')
+    assert.ok(html.includes(`<span>${label}</span`), 'the page')
   })
+
+test('"Open the published page" is in the app and on the landing page', () => {
+  assert.ok(source.includes('Open the published page'), 'the app')
+  assert.ok(page.includes('Open the published page'), 'the page')
+})
 
 test('the landing page names no part of the old layout', () => {
   assert.doesNotMatch(page, /top bar|the bell/i)

@@ -72,7 +72,9 @@ module('Acceptance | workspace sidebar', function (hooks) {
 
     test('the Comments link shows no count with no open thread', async function () {
       await visit('/ember-workbench')
-      await new WorkspaceSidebarHarness(ember()).commentsCount.should.equal('')
+      const side = new WorkspaceSidebarHarness(ember())
+      await side.links.should.deep.equal(['Pages', 'Comments', 'Notes'])
+      await side.commentsCount.should.equal('')
     })
 
     test('the brand has the app and the team, and it is the team menu', async function () {

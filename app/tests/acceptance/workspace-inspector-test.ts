@@ -6,7 +6,12 @@ import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { eventually, setupKb } from '../helpers/kb.ts'
 import { clickInPage, pageDocument, painted, selectInPage } from '../helpers/frame.ts'
-import { InspectorHarness, PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
+import {
+  InspectorHarness,
+  MissingPageHarness,
+  PageToolbarHarness,
+  PageViewHarness,
+} from '../harnesses/page.ts'
 import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { dateLabel } from 'kb/lib/time'
@@ -130,6 +135,9 @@ module('Acceptance | workspace inspector', function (hooks) {
 
     test('a page id that the index does not have shows no empty side panel', async function (assert) {
       await visit('/ember-workbench/p/millwork/prd/gone')
+      await new MissingPageHarness(ember()).text.should.contain(
+        'The index has no page millwork/prd/gone',
+      )
       const aside = find('.kb-aside')
       assert.true(aside === null || getComputedStyle(aside).display === 'none')
     })

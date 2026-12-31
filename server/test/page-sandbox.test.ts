@@ -8,8 +8,9 @@ import { Signer } from '../src/auth.ts'
 import type { Db } from '../src/db.ts'
 import { FileLinks } from '../src/file-links.ts'
 import { pageText } from '../src/page-text.ts'
+import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { testDb } from './helpers.ts'
-import { testKb } from './kb.ts'
+import { SECRET, testKb } from './kb.ts'
 import { PRD, fixtureCopy } from './world.ts'
 
 const ORIGIN = 'http://kb.test'
@@ -97,7 +98,6 @@ describe('a page of the server', () => {
     const wrong = base.href.replace(/~[^/]+/, '~wrong.link')
     for (const href of [
       new URL('../../assets/site.css', wrong).href,
-      new URL('../../../other/assets/site.css', base).href,
       new URL('../../.env', base).href,
       new URL('../../../', base).href,
       // The router decodes `fil%65s`. The first part after it must still be the link.
@@ -105,5 +105,33 @@ describe('a page of the server', () => {
       `${ORIGIN}/api/files/~x/files/${PRD}/index.html`,
     ])
       assert.equal((await kb.app.request(href)).status, 404, href)
+  })
+
+  it('opens with a link only the files of its team and its project', async () => {
+    const dir = await fixtureCopy()
+    const file = join(dir, 'index.json')
+    const index = JSON.parse(await readFile(file, 'utf8')) as { pages: object[] }
+    const page = { id: 'benchdog/prd/plan', project: 'benchdog', key: 'prd/plan' }
+    index.pages.push({ ...index.pages[0], ...page, url: 'pages/benchdog/prd/plan/index.html' })
+    await writeFile(file, JSON.stringify(index))
+    for (const project of ['millwork', 'benchdog']) {
+      await mkdir(join(dir, 'pages', project, 'assets'), { recursive: true })
+      await writeFile(join(dir, 'pages', project, 'assets', 'site.css'), project)
+    }
+    const { kb } = await testKb(db, { KB_INDEX: file })
+    // Each link has the signature of this server, so only its team and its project can refuse it.
+    const links = new FileLinks(new Signer(SECRET))
+    const get = (team: string, project: string, folder: string) =>
+      kb.app.request(`${ORIGIN}/api/files/${links.part(team, project)}/${folder}/assets/site.css`)
+
+    for (const project of ['millwork', 'benchdog']) {
+      const own = await get(CONFIGURED_TENANT, project, project)
+      assert.equal(own.status, 200, project)
+      assert.equal(await own.text(), project)
+    }
+    const other = await get(CONFIGURED_TENANT, 'millwork', 'benchdog')
+    assert.equal(other.status, 404, 'the link of another project')
+    const stranger = await get('gh-9001', 'millwork', 'millwork')
+    assert.equal(stranger.status, 404, 'the link of another team')
   })
 })
