@@ -50,7 +50,7 @@ class MarginStory extends Component {
         groups.set(section, group)
       }
       const outdated = thread.id === live.ids['outdated']
-      group.threads.push({ id: thread.id, thread, outdated, range: null, start: index })
+      group.threads.push({ id: thread.id, thread, outdated, quote: null, start: index })
     })
     return [...groups.values()]
   }

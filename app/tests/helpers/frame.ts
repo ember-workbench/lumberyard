@@ -10,13 +10,32 @@ function testRoot(): ParentNode {
   return document.querySelector('#ember-testing') ?? document
 }
 
-/** The document of the page in the frame, once its page has loaded. */
+/** Waits until the app and the page have each message that the other one sent before now. */
+async function delivered(page: Window): Promise<void> {
+  for (const to of [window, page, window])
+    await new Promise<void>(resolve => {
+      const channel = `test-${performance.now()}`
+      const onMessage = (event: MessageEvent) => {
+        if (event.data !== channel) return
+        to.removeEventListener('message', onMessage)
+        resolve()
+      }
+      to.addEventListener('message', onMessage)
+      to.postMessage(channel, '*')
+    })
+  await settled()
+}
+
+/** The document of the page in the frame, once its page has loaded and has the state of the app. */
 export async function pageDocument(timeout = 4000): Promise<Document> {
   const end = Date.now() + timeout
   for (;;) {
     const frame = testRoot().querySelector<HTMLIFrameElement>(FRAME)
     const doc = frame?.contentDocument
-    if (doc && doc.readyState === 'complete' && doc.querySelector('main')) return doc
+    if (doc?.defaultView && doc.readyState === 'complete' && doc.querySelector('main')) {
+      await delivered(doc.defaultView)
+      return doc
+    }
     if (Date.now() > end) throw new Error('The page in the frame did not load.')
     await new Promise(resolve => setTimeout(resolve, 10))
   }
@@ -55,7 +74,7 @@ export async function selectInPage(
   selection?.addRange(range)
   // `selectionchange` comes in a later task.
   await new Promise(resolve => setTimeout(resolve, 20))
-  await settled()
+  await pageDocument()
 }
 
 /** Clicks the page on the middle of `text`, as a reader clicks a highlight. */
@@ -74,7 +93,7 @@ export async function clickInPage(text: string, options: { section?: string } = 
   target.dispatchEvent(
     new win.MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }),
   )
-  await settled()
+  await pageDocument()
 }
 
 /** The text of each range that the app painted with the highlight `name`, in the page. */

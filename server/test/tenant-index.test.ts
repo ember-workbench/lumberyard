@@ -335,7 +335,7 @@ describe('the index of an installed tenant', () => {
     // Relative to the URL of the page, so it also works behind the prefix of a host app.
     assert.match(
       html,
-      /<base href="\.\.\/\.\.\/\.\.\/files\/billing-api\/prd\/2026-10-05-invoices\/">/,
+      /<base href="\.\.\/\.\.\/\.\.\/files\/~[^/]+\/billing-api\/prd\/2026-10-05-invoices\/">/,
     )
     assert.equal(gh.calls.length, calls, 'a page comes from the database, not from GitHub')
   })
@@ -349,6 +349,14 @@ describe('the index of an installed tenant', () => {
     assert.equal(svg.status, 200)
     assert.equal(svg.headers.get('content-type'), 'image/svg+xml')
     assert.equal(await svg.text(), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    // The team is private. The page gets its files with no cookie, through the link in its base.
+    const pageUrl = `/api/orgs/acme-labs/pages/${PRD}`
+    const html = await (await get(pageUrl, ANA)).text()
+    const base = /<base href="([^"]*)">/.exec(html)?.[1] ?? ''
+    const linked = new URL('flow.svg', new URL(base, `http://kb.test${pageUrl}`)).pathname
+    assert.equal((await get(linked, null)).status, 200)
+    assert.equal((await get(linked.replace(/~[^/]+\//, ''), null)).status, 404, 'with no link')
+    assert.equal((await get(linked.replace('acme-labs', 'other'), null)).status, 404)
     // `../../assets/site.css` of a page: the folder above the docs folders.
     const css = await get('/api/orgs/acme-labs/files/billing-api/assets/site.css', ANA)
     assert.equal(css.status, 200)

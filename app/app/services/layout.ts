@@ -76,6 +76,9 @@ function editable(target: EventTarget | null): boolean {
   return element.isContentEditable || element.matches('input, textarea, select')
 }
 
+/** The keys of `shortcut`: the page in the frame sends them to the app. */
+export const SHORTCUTS = ['b', '.'] as const
+
 /** True for a key with Cmd or Ctrl, and with no Alt or Shift. */
 const isShortcut = (event: KeyboardEvent): boolean =>
   (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
@@ -281,11 +284,15 @@ export default class LayoutService extends Service {
     if (this.drawer && !event.defaultPrevented && this.#drawerKey(event)) return
     if (!isShortcut(event) || event.defaultPrevented || editable(event.target)) return
     // With Caps Lock, the key is `B`.
-    const key = event.key.toLowerCase()
+    if (this.shortcut(event.key.toLowerCase())) event.preventDefault()
+  }
+
+  /** Does the shortcut of a key with Cmd or Ctrl. False: the key has none. */
+  shortcut(key: string): boolean {
     if (key === 'b') this.toggleSidebar()
     else if (key === '.') this.toggleInspector()
-    else return
-    event.preventDefault()
+    else return false
+    return true
   }
 
   /** Marks `root` for the livery styles and starts the shortcuts. Gives the function that stops. */

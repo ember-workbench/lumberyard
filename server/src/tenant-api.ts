@@ -12,9 +12,11 @@ import { isUuid } from './auth.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
 import { noteDocument, notesDocument, threadsDocument } from './documents.ts'
+import { isLink } from './file-links.ts'
+import type { FileLinks } from './file-links.ts'
 import { flagsFor } from './flags.ts'
 import { answer, fail, readLimited } from './http.ts'
-import { PageError } from './index-source.ts'
+import { PageError, SCRIPT_HASH } from './index-source.ts'
 import { isObject } from './jsonapi.ts'
 import { checkLivery, checkedRowOf, liveryResource } from './livery.ts'
 import type { LiveryResolver, LiveryStore } from './livery.ts'
@@ -35,6 +37,7 @@ const MAX_JSON_BYTES = 1024 * 1024
 export interface TenantApiOptions {
   auth: Auth
   config: Config
+  fileLinks: FileLinks
   store: TenantStore
   databases: TeamDatabases
   liveryStore: LiveryStore
@@ -99,7 +102,14 @@ function pageFailure(c: Context, error: unknown): Response {
   return fail(c, error.status, title, error.message)
 }
 
-const pageRoutes: Routes = (api, requests, { config, flagSet }) => {
+/**
+ * The scripts of a page run in an origin of their own, in the frame of the app and also when a
+ * person opens the page alone: they have no cookie, and no access to the app. Never add
+ * `allow-same-origin`. A link that a person opens in a new tab is a normal page.
+ */
+const PAGE_POLICY = 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox'
+
+const pageRoutes: Routes = (api, requests, { config, fileLinks, flagSet }) => {
   api.get('/index', async c => {
     const found = await requests.who(c)
     if (found instanceof Response) return found
@@ -117,30 +127,45 @@ const pageRoutes: Routes = (api, requests, { config, flagSet }) => {
       // The files route, relative to the URL of the page: one step up for each part of the id. It
       // also works behind a proxy that has a prefix.
       const up = '../'.repeat(rest.split('/').length)
-      const { html, sha256, base } = await found.t.index.served(id, `${up}files/`)
-      // The sha256 of the file, and a part of the sha256 of the base: a new base is a new page.
-      const etag = `"${sha256}-${createHash('sha256').update(base).digest('hex').slice(0, 8)}"`
+      const link = fileLinks.part(found.t.tenant.id, id.split('/')[0] ?? '')
+      const { html, sha256, base } = await found.t.index.served(id, `${up}files/${link}/`)
+      // The sha256 of the file, and a part of the sha256 of what we add: a new base is a new page.
+      const added = createHash('sha256').update(SCRIPT_HASH).update(base).digest('hex')
+      const etag = `"${sha256}-${added.slice(0, 8)}"`
       const headers = { etag, 'cache-control': 'no-cache' }
       if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers)
-      return c.body(html, 200, { ...headers, 'content-type': 'text/html; charset=utf-8' })
+      return c.body(html, 200, {
+        ...headers,
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': PAGE_POLICY,
+      })
     } catch (error) {
       return pageFailure(c, error)
     }
   })
 
-  // The files of a local page, for the relative URLs of the page (its base is this route).
+  // The files of a local page, for the relative URLs of the page. Its base is this route, with a
+  // signed link in the path: a page has no cookie. Without the link, the reader needs the right.
   api.get('/files/*', async c => {
-    const found = await requests.who(c)
+    const parts = decoded(() => (restOf(c, 'files') ?? '').split('/').map(decodeURIComponent))
+    if (parts === null) return fail(c, 404, 'Not found')
+    const [link = '', ...linked] = parts
+    const hasLink = isLink(link)
+    const path = hasLink ? linked : parts
+    const found = await (hasLink ? requests.indexed(c) : requests.who(c))
     if (found instanceof Response) return found
-    const path = decoded(() => (restOf(c, 'files') ?? '').split('/').map(decodeURIComponent))
-    if (path === null) return fail(c, 404, 'Not found')
+    const t = 't' in found ? found.t : found
+    if (hasLink && !fileLinks.opens(link, t.tenant.id, path[0] ?? ''))
+      return fail(c, 404, 'Not found')
     try {
-      const { bytes, type } = await found.t.index.file(path)
+      const { bytes, type } = await t.index.file(path)
       return c.body(bytes.slice(), 200, {
         'content-type': type,
         'cache-control': 'no-cache',
         // A page file opened alone runs in its own sandbox, with no access to the app.
         'content-security-policy': 'sandbox',
+        // A font or a module of a page needs it: the origin of the page is not this one.
+        ...(hasLink ? { 'access-control-allow-origin': '*' } : {}),
       })
     } catch (error) {
       if (error instanceof PageError) return fail(c, 404, 'Not found')

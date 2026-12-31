@@ -34,6 +34,9 @@ interface Anchor {
 }
 ```
 
+A page runs in a sandbox with an origin of its own, so its scripts cannot use the app as the reader. A
+script of Lumberyard in the page tells the app about the selection, and paints the highlights.
+
 The app makes the anchor from the HTML that `/api/pages` sends, before a script of the page
 changes it. The client and the server use the same text rule, so the server finds an anchor that
 the client made:

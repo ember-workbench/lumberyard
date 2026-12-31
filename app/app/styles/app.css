@@ -111,6 +111,15 @@
   min-height: 0;
 }
 
+/* What goes over the page stays in it: the page gives the place of the "Add comment" button. */
+.kb-frame-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+
 .kb-frame {
   flex: 1;
   width: 100%;

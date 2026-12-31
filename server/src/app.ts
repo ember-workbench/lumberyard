@@ -12,6 +12,7 @@ import { dovetailBus } from './bus.ts'
 import type { Bus } from './bus.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
+import { FileLinks } from './file-links.ts'
 import { mayInstall } from './flags.ts'
 import { HostKeysError, hostIdentity } from './host-token.ts'
 import { ConfiguredIndex, Host, Settings } from './host.ts'
@@ -258,11 +259,13 @@ function tenantRoutes(app: Hono, { options, host, index, settings, tenancy, auth
   // The livery is a setting of the tenant: it stays in the shared database, as its repos do.
   const liveryStore = new LiveryStore(db)
   const liveries = new LiveryResolver(db, liveryStore)
+  const fileLinks = new FileLinks(new Signer(config.secret))
   const api = (tenantOf: TenantOf) =>
     tenantApi(
       {
         auth,
         config,
+        fileLinks,
         store,
         databases,
         liveryStore,

@@ -5,7 +5,7 @@ import { on } from '@ember/modifier'
 import { Button } from '@ember-joinery/ember'
 import { AvatarStack, Typing } from '@dovetail-ts/ember'
 import type { PresenceSource } from '@dovetail-ts/ember'
-import type { Anchor } from 'kb/lib/anchor'
+import type { Anchor, Quote } from 'kb/lib/anchor'
 import type { CommentThread } from 'kb/lib/records'
 import CommentComposer from './comment-composer.gts'
 import ThreadCard from './thread-card.gts'
@@ -17,8 +17,8 @@ export interface PlacedThread {
   thread: CommentThread
   /** True when the anchor text is not in the page now. */
   outdated: boolean
-  /** The DOM range of the anchor text in the page, when it is there. */
-  range: Range | null
+  /** What the page in the frame highlights. Null for a text that is not in the page. */
+  quote: Quote | null
   /** Where the anchor text starts in the text of its section, for the order. */
   start: number
 }

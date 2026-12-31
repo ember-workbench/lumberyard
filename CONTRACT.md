@@ -284,6 +284,11 @@ installed tenants do not come from GitHub at the sign-in, only from the later ch
 The gateway must check the origin of each request, and then remove the `Cookie`, `Origin` and
 `Sec-Fetch-Site` headers. This server refuses a write with the origin of the host.
 
+A file of a page comes with no cookie (see "The page in the frame"). So the gateway must send a
+`GET` of `/api/orgs/<slug>/files/~<link>/…` also when it has no session, and then with no token:
+this server checks the link. The answer needs `Cross-Origin-Resource-Policy: cross-origin`, and the
+gateway must keep the `Content-Security-Policy` and the `Access-Control-Allow-Origin` of the answer.
+
 ## HTTP routes
 
 The routes of a tenant are under `/api/orgs/<slug>/`. The same routes under `/api/` are the
@@ -294,8 +299,8 @@ installed tenant").
 | Route                                                                                          | Answer                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/index`                                                                               | `index.json`.                                                                                                                                                                                                                                                                                                                                        |
-| `GET /api/pages/<page id>`                                                                     | The HTML of the page, from its `url`, with a relative `<base href>`, so its files load, also behind a path prefix. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`.                                                                       |
-| `GET /api/files/<page id>/<path>`                                                              | A file in the folder of a local page (the `<base href>` of a local page).                                                                                                                                                                                                                                                                            |
+| `GET /api/pages/<page id>`                                                                     | The HTML of the page, from its `url`, with a relative `<base href>`, so its files load, also behind a path prefix. It has our script and a sandbox (see "The page in the frame"). Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`.        |
+| `GET /api/files/~<link>/<page id>/<path>`                                                      | A file in the folder of a local page (the `<base href>` of a local page). The signed link opens the files of the project, with no session. Without `~<link>/`, the reader needs the right to read the pages.                                                                                                                                         |
 | `GET /api/me`                                                                                  | `{ data: user, meta: { editor, tenants, install } }`, or 401. `install` is the link that installs the GitHub App on an account (`GITHUB_APP_SLUG`), or null. `editor` is for the configured tenant. `tenants` is a list of `{ org, name, role, kind, publicComments }`: the configured tenant, then each installed tenant where the user has a role. |
 | `GET /api/token`                                                                               | `{ token, expiresAt }` for the Dovetail client, or 401.                                                                                                                                                                                                                                                                                              |
 | `GET /api/threads?page=<page id>&state=open`                                                   | JSON:API: `comment-thread` records, with their `comment` records and users in `included`. `page` and `state` are optional. Agents use this route too.                                                                                                                                                                                                |
@@ -357,9 +362,28 @@ each other route.
   transaction, with a lock on the entry. So a delete that fails changes nothing, and a save at the
   same time as a delete does not bring the document back.
 
-**Before you set `KB_DRIVE=1` for real files:** a page of the index can run scripts on the origin
-of the app. Such a script can read the drive with the session of the reader. Put the pages on an
-origin of their own first.
+A page of the index can run scripts, and it cannot read the drive: it has an origin of its own (see
+"The page in the frame").
+
+## The page in the frame
+
+A page has scripts of its author, so it must not act as its reader. The answer of
+`/api/pages/<page id>` has `Content-Security-Policy: sandbox allow-scripts allow-popups
+allow-popups-to-escape-sandbox`, and the frame of the app has the same `sandbox`. So the page has an
+origin of its own, in the frame and also alone in a tab. It has no cookie, no `localStorage`, and no
+access to the app. Never add `allow-same-origin`.
+
+- **Its files:** a request of the page has no cookie. The `<base href>` of the page has a signed
+  link in its path (`files/~<link>/…`). The link opens the files of one project of one team, for 12
+  to 24 hours. A person who loses the role can open these files until then.
+- **Its messages with the app:** the runtime of Skillsaw uses `skillsawKb: 1`. Our script
+  (`app/frame/page-script.ts`) uses `lumberyard`. The server puts it in the head of each page. It
+  sends the selection, the clicks on a highlight and the shortcuts, and it gets the highlights and
+  the colours (`app/app/lib/frame-messages.ts`).
+- **Trust:** each script of the page can read and send these messages. So the app checks each one,
+  and it sends only the ids and the quotes of the threads, and no comment and no person.
+
+After a change of our script, run `pnpm page-script`. It writes `server/src/page-script.ts`.
 
 ## Dovetail rooms
 

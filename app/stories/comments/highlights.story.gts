@@ -3,7 +3,8 @@
 // In the app they paint the page in the frame; here they paint a copy of a section.
 import { modifier } from 'ember-modifier'
 import { createStoryProps } from '@jig-ts/ember'
-import { paint, unpaint } from 'kb/lib/highlights'
+import { highlightCss } from 'kb/lib/highlights'
+import { paint } from '../../frame/highlights.ts'
 
 const props = createStoryProps({
   active: {
@@ -39,7 +40,7 @@ const ranges = (root: Element, texts: string[]) =>
 
 const highlights = modifier((element: HTMLElement, [active, draft]: [string, boolean]) => {
   const focused = THREADS.find(text => active !== 'none' && text.includes(active))
-  paint(document, {
+  paint({
     thread: ranges(
       element,
       THREADS.filter(text => text !== focused),
@@ -47,12 +48,15 @@ const highlights = modifier((element: HTMLElement, [active, draft]: [string, boo
     active: focused ? ranges(element, [focused]) : [],
     draft: draft ? ranges(element, [DRAFT]) : [],
   })
-  return () => unpaint(document)
+  return () => paint({})
 })
 
 export const story = { name: 'Comments/Highlights', props, parameters: { order: 5 } }
 
 export const template = <template>
+  <style>
+    {{(highlightCss)}}
+  </style>
   <article
     style='max-width: 40rem; padding: 1.5rem; background: var(--background); color: var(--foreground); line-height: 1.7'
     {{highlights props.active props.draft}}

@@ -1,18 +1,27 @@
-// A Skillsaw page in a frame, in embed mode (`?kb=1`). The page and the app have one origin, so
-// the app reads the document of the frame (for the anchors and the highlights) and talks to the
-// page with the embed messages of Skillsaw (`skillsawKb: 1`): the page sends `ready`, `nav`,
-// `at`, `open`, `md` and `save`; the app sends `theme` and `go`.
+// A Skillsaw page in a frame, in embed mode (`?kb=1`). The page has scripts of its author, so it
+// has an origin of its own (`sandbox`), and the app cannot read its document. Two scripts in the
+// page talk to the app with messages:
+//
+// - The runtime of Skillsaw (`skillsawKb: 1`): the page sends `ready`, `nav`, `at`, `open`, `md`
+//   and `save`; the app sends `theme` and `go`.
+// - Our script (`lib/frame-messages.ts`), for the selection and the highlights.
+//
+// Each script of the page can send these messages, so the app takes them as the text of a stranger.
 import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
 import { modifier } from 'ember-modifier'
 import { Alert } from '@ember-joinery/ember'
+import { pageEvent } from 'kb/lib/frame-messages'
+import type { Mark, PageEvent, PageState } from 'kb/lib/frame-messages'
+import { highlightCss } from 'kb/lib/highlights'
 import { pageIdAt } from 'kb/lib/kb-index'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type ApiService from 'kb/services/api'
 import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
+import { SHORTCUTS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 import type { Theme } from 'kb/services/layout'
 import type LiveryService from 'kb/services/livery'
@@ -46,8 +55,11 @@ export interface PageFrameSignature {
     page: IndexPage
     /** The section to show. A change scrolls the page to it. */
     section?: string | null
-    /** Gets the document of the page each time the frame has loaded it. */
-    onDocument?: (doc: Document | null) => void
+    /** The texts to highlight, and the id of the one that the page scrolls to. */
+    marks?: Mark[]
+    reveal?: string | null
+    /** Gets the events of the page: its load, the selection, a click on a mark. */
+    onEvent?: (event: PageEvent) => void
     /** A link of the page to one of its own sections. */
     onSection?: (section: string | null) => void
     /** The section that the reader sees now (the `at` message). */
@@ -69,6 +81,8 @@ export default class PageFrame extends Component<PageFrameSignature> {
   /** True when the frame has loaded the page. */
   @tracked loaded = false
   @tracked notice: string | null = null
+  /** Changes when a page has loaded with our script: it then gets its state. */
+  @tracked loads = 0
   #frame: HTMLIFrameElement | null = null
   /** The section of the last `go`. */
   #went: string | undefined
@@ -89,18 +103,12 @@ export default class PageFrame extends Component<PageFrameSignature> {
     this.#frame = iframe
     const onMessage = (event: MessageEvent) => {
       if (!iframe.contentWindow || event.source !== iframe.contentWindow) return
-      if (isPageMessage(event.data)) this.#receive(event.data, iframe.contentWindow)
+      if (isPageMessage(event.data)) this.#receive(event.data)
+      const ours = pageEvent(event.data)
+      if (ours) this.#hear(ours)
     }
     const onLoad = () => {
       this.loaded = true
-      this.args.onDocument?.(iframe.contentDocument)
-      // The team livery goes into the page in the frame only: the page file does not change.
-      try {
-        this.livery.applyTo(iframe.contentDocument)
-      } catch (error) {
-        // The livery only changes colours: the page works without it.
-        console.error('The team livery did not go into the page.', error)
-      }
     }
     window.addEventListener('message', onMessage)
     iframe.addEventListener('load', onLoad)
@@ -110,6 +118,28 @@ export default class PageFrame extends Component<PageFrameSignature> {
       this.#frame = null
     }
   })
+
+  /**
+   * Sends the marks and the styles, after each load and each change. A modifier runs after the
+   * render, so the colours of a new livery or theme are in the styles of the app then.
+   */
+  sendState = modifier(
+    (
+      _element: HTMLIFrameElement,
+      [loads, marks, reveal, theme]: [number, Mark[] | undefined, string | null | undefined, Theme],
+    ) => {
+      // `highlightCss` reads the colours of the theme from the page: the theme is not in the state.
+      void theme
+      if (loads === 0) return
+      const state: PageState = {
+        css: `${this.livery.pageCss}\n${highlightCss()}`,
+        marks: marks ?? [],
+        reveal: reveal ?? null,
+        shortcuts: SHORTCUTS,
+      }
+      this.#post({ lumberyard: state })
+    },
+  )
 
   /** Sends `theme` when the theme of the workspace changes, once the page is ready. */
   sendTheme = modifier((_element: HTMLIFrameElement, [theme]: [Theme]) => {
@@ -128,14 +158,21 @@ export default class PageFrame extends Component<PageFrameSignature> {
   })
 
   #tell(message: Record<string, unknown>): void {
-    try {
-      this.#frame?.contentWindow?.postMessage({ skillsawKb: 1, ...message }, location.origin)
-    } catch {
-      // The frame went away.
-    }
+    this.#post({ skillsawKb: 1, ...message })
   }
 
-  #receive(message: PageMessage, frame: Window): void {
+  /** The origin of the page has no name, so the target is `*`: send only what the page can know. */
+  #post(message: object): void {
+    this.#frame?.contentWindow?.postMessage(message, '*')
+  }
+
+  #hear(event: PageEvent): void {
+    if (event.type === 'loaded') this.loads++
+    if (event.type === 'shortcut') this.layout.shortcut(event.key)
+    else this.args.onEvent?.(event)
+  }
+
+  #receive(message: PageMessage): void {
     switch (message.type) {
       case 'ready':
         // The page takes the theme of the app. Then the section of the URL, if any.
@@ -144,7 +181,7 @@ export default class PageFrame extends Component<PageFrameSignature> {
         this.ready = true
         break
       case 'nav':
-        this.#navigate(text(message['path']), text(message['part']), frame)
+        this.#navigate(text(message['path']), text(message['part']))
         break
       case 'at':
         if (text(message['id'])) this.args.onAt?.(text(message['id']))
@@ -162,16 +199,11 @@ export default class PageFrame extends Component<PageFrameSignature> {
   }
 
   /** A link of the page: a part of the same page, another page of the index, or neither. */
-  #navigate(path: string, part: string, frame: Window): void {
+  #navigate(path: string, part: string): void {
     // The notice is about the link before.
     this.notice = null
     const own = this.args.page.id
-    let here = ''
-    try {
-      here = decode(frame.location.pathname)
-    } catch {
-      here = ''
-    }
+    const here = this.#frame ? decode(new URL(this.#frame.src).pathname) : ''
     const index = this.kb.index
     const target = path === here ? own : index ? pageIdAt(index, path, own) : null
     if (target === own) {
@@ -202,7 +234,7 @@ export default class PageFrame extends Component<PageFrameSignature> {
 
   /** The Markdown of the page, as a file. */
   #save(filename: string, data: string): void {
-    if (!filename) return
+    if (!/^[^/\\]+\.md$/i.test(filename)) return
     const url = URL.createObjectURL(new Blob([data], { type: 'text/markdown' }))
     const link = document.createElement('a')
     link.href = url
@@ -224,17 +256,21 @@ export default class PageFrame extends Component<PageFrameSignature> {
           <a.Description>{{this.notice}}</a.Description>
         </Alert>
       {{/if}}
-      <iframe
-        class='kb-frame'
-        title={{@page.title}}
-        src={{this.src}}
-        allow='clipboard-write'
-        data-test-page-frame
-        {{this.frame}}
-        {{this.sendTheme this.theme}}
-        {{this.goTo @section}}
-      ></iframe>
-      {{yield}}
+      <div class='kb-frame-view'>
+        <iframe
+          class='kb-frame'
+          title={{@page.title}}
+          src={{this.src}}
+          sandbox={{this.api.frameSandbox}}
+          allow='clipboard-write'
+          data-test-page-frame
+          {{this.frame}}
+          {{this.sendState this.loads @marks @reveal this.theme}}
+          {{this.sendTheme this.theme}}
+          {{this.goTo @section}}
+        ></iframe>
+        {{yield}}
+      </div>
     </div>
   </template>
 }

@@ -87,15 +87,17 @@ The host must send each request under `api` to the Lumberyard server, and remove
 `api = '/api/lumberyard'`, the server gets `/api/me` for `/api/lumberyard/api/me`.
 
 - Send the WebSocket too: `/api/lumberyard/dovetail/ws` goes to `/dovetail/ws`.
-- Keep the origin. The browser, the host and the prefix have one origin, because a page of the
-  knowledge base runs in a frame that the app reads.
+- Keep the origin. The browser, the host and the prefix have one origin.
+- Send a `GET` of `/api/lumberyard/api/orgs/<team>/files/~…` also with no session, and add
+  `Cross-Origin-Resource-Policy: cross-origin` to its answer. A page has an origin of its own, so its
+  images and scripts come with no cookie. The path has a signed link, which the server checks
+  ([CONTRACT.md](../../CONTRACT.md), "The page in the frame").
+- Keep the `Content-Security-Policy` of each answer: it gives a page an origin of its own.
 - Give the server the session of the person. It accepts its own cookie. With `KB_HOST_ISSUER`, it
   accepts the token of the host ([CONTRACT.md](../../CONTRACT.md), "A host app").
 
-- Give the engine and its pages to people who trust the repos in the index. A page can run scripts,
-  and it runs them on the origin of the host, with the session of the reader. Limit the accounts
-  that can install the GitHub App with the flag `lumberyard.installs`. Do not set `KB_DRIVE` for
-  real files yet ([CONTRACT.md](../../CONTRACT.md), "The drive").
+- Use the engine with a server of the same version or a newer one. From 0.2.0, the engine gets the
+  selection and the highlights from a script that the server puts in each page.
 
 ## A change of person
 

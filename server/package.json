@@ -14,6 +14,7 @@
     "typecheck": "tsc -p .",
     "token": "node src/token.ts",
     "load": "node src/load-cli.ts",
+    "page-script": "node scripts/page-script.ts",
     "build:vercel": "node scripts/vercel-build.mjs"
   },
   "dependencies": {

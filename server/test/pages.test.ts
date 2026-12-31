@@ -347,6 +347,13 @@ describe('IndexSource with remote pages', () => {
 
 describe('the base and the files of a page', () => {
   const FILES = '/api/files/'
+
+  /** A served page with no script of the frame (page-sandbox.test.ts). It must have one. */
+  function withNoScript(html: string): string {
+    const parts = html.split(/<script data-lumberyard>.*?<\/script>/s)
+    assert.equal(parts.length, 2)
+    return parts.join('')
+  }
   const isPageError = (status: number) => (e: unknown) =>
     e instanceof PageError && e.status === status
 
@@ -367,14 +374,15 @@ describe('the base and the files of a page', () => {
     return dir
   }
 
-  it('puts the files route of the page folder in the base of a local page, and changes nothing else', async () => {
+  it('puts the files route of the page folder in the base of a local page, and changes nothing else but our script', async () => {
     const source = new IndexSource({ location: join(FIXTURES, 'index.json') })
     await source.load()
     const original = await source.html(PRD)
     const served = await source.served(PRD, FILES)
     const tag = `<base href="/api/files/${PRD}/">`
-    assert.ok(served.html.startsWith(`<!doctype html>${tag}\n<meta charset="utf-8">`))
-    assert.equal(served.html.replace(tag, ''), original.html)
+    const html = withNoScript(served.html)
+    assert.ok(html.startsWith(`<!doctype html>${tag}\n<meta charset="utf-8">`))
+    assert.equal(html.replace(tag, ''), original.html)
     assert.equal(served.sha256, original.sha256, 'the sha256 of the original file')
     assert.equal(served.base, `/api/files/${PRD}/`)
   })
@@ -442,7 +450,7 @@ describe('the base and the files of a page', () => {
     const source = new IndexSource({ location: 'https://kb.example/kb/index.json', fetch })
     await source.load()
     assert.equal(
-      (await source.served('p/a', FILES)).html,
+      withNoScript((await source.served('p/a', FILES)).html),
       '<!doctype html><base href="https://docs.example/p/a/index.html"><img src="a.png">',
     )
     assert.equal((await source.served('p/a', FILES)).base, 'https://docs.example/p/a/index.html')
@@ -474,7 +482,7 @@ describe('the base and the files of a page', () => {
     })
     const source = new IndexSource({ location: join(dir, 'index.json') })
     await source.load()
-    assert.equal((await source.served(ADR, FILES)).html, html)
+    assert.equal(withNoScript((await source.served(ADR, FILES)).html), html)
   })
 
   it('serves the files of the project docs folder, also above the page folder', async () => {

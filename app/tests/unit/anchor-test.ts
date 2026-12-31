@@ -8,21 +8,31 @@ import {
   MAX_EXACT,
   NOT_IN_PAGE,
   TOO_LONG,
-  anchorElement,
-  anchorOfSelection,
+  anchorOfSelection as anchorOfText,
   anchorText,
   findAnchor,
   isLost,
   normalizeText,
   pageText,
-  placeAnchor,
+  placeAnchor as placeInText,
   quoteOf,
   sameAtEnd,
   sameAtStart,
-  spanOf,
-  textMap,
 } from 'kb/lib/anchor'
-import type { Anchor } from 'kb/lib/anchor'
+import type { Anchor, PageText } from 'kb/lib/anchor'
+import { anchorElement, rangeIn, selectionOf, spanOf, textMap } from '../../frame/anchor.ts'
+
+/** A selection in the frame, then its anchor in the app. */
+function anchorOfSelection(range: Range, page: PageText, hash: string) {
+  const selection = selectionOf(range)
+  return selection && anchorOfText(selection, page, hash)
+}
+
+/** The place of an anchor in the app, then its range in the frame. */
+function placeAnchor(anchor: Anchor, page: PageText | null, doc: Document) {
+  const { lost, start, quote } = placeInText(anchor, page)
+  return { lost, start, range: quote && rangeIn(doc, anchor.section, quote) }
+}
 
 const anchor = (
   exact: string,
@@ -413,7 +423,6 @@ module('Unit | anchor | a thread is placed with the HTML text, then in the frame
     const place = placeAnchor(anchor('is late', '', '', 's'), null, doc)
     assert.false(place.lost)
     assert.strictEqual(place.range?.toString(), 'is late')
-    assert.deepEqual(placeAnchor(anchor('is late', '', '', 's'), text(html), null).range, null)
   })
 
   test('an anchor is found again when the whitespace of the page changed', function (assert) {

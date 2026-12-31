@@ -125,10 +125,10 @@ module('Acceptance | team livery', function (hooks) {
       assert.true(hasColour(threadRule(doc), '#2f5bd3'), threadRule(doc))
       kb.backend.livery = { ...ACME_LIVERY, accent: '#1d4ed8' }
       await (this.owner.lookup('service:livery') as LiveryService).load()
-      await settled()
+      await pageDocument()
       assert.true(hasColour(threadRule(doc), '#1d4ed8'), threadRule(doc))
       ;(this.owner.lookup('service:layout') as LayoutService).toggleTheme()
-      await settled()
+      await pageDocument()
       assert.true(hasColour(threadRule(doc), '#8fb0ff'), threadRule(doc))
     })
 
@@ -193,28 +193,6 @@ module('Acceptance | team livery', function (hooks) {
       await visit('/ember-workbench')
       assert.strictEqual(token(root(), '--ly-accent'), '#2f5bd3')
       await new WorkspaceSidebarHarness(ember()).brandName.should.equal('Acme Labs')
-    })
-  })
-
-  module('a livery that cannot go into the page', function (hooks) {
-    const kb = setupKb(hooks, { flags: ON, livery: ACME_LIVERY })
-
-    test('does not stop the page: the frame gives its document, and the highlights show', async function (assert) {
-      this.owner.register(
-        'service:livery',
-        class extends LiveryService {
-          applyTo(): void {
-            throw new Error('No adopted style sheets in this browser.')
-          }
-        },
-      )
-      seedThread(kb.backend)
-      await visit(`/ember-workbench/p/${CODEGEN}`)
-      const list = await eventually(
-        () => painted('kb-thread'),
-        found => found.length === 1,
-      )
-      assert.deepEqual(list, ['the schemas, the enums and the validators'])
     })
   })
 })
