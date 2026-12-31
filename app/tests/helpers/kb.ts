@@ -1,8 +1,9 @@
 // The app on the in-page fake server, for an application test: `setupKb(hooks)` after
 // `setupApplicationTest(hooks)`. Each test gets a new fake server and new databases.
+import type Owner from '@ember/owner'
 import { FakeBackend } from '../../fake/backend.ts'
 import type { FakeBackendOptions } from '../../fake/backend.ts'
-import { useFakeBackend } from '../../fake/api.ts'
+import { fakeApi } from '../../fake/api.ts'
 import { FakeClient } from '../../fake/client.ts'
 import type { KbUser } from 'kb/services/session'
 import { clearLayout } from './workspace.ts'
@@ -14,6 +15,19 @@ export interface KbTest {
   client(user: KbUser): Promise<FakeClient>
 }
 
+/**
+ * Registers the fake server. The page keeps the origin of the test, so a test can select a text in
+ * it and read its highlights. The app must not need this: page-frame-test.ts has the real sandbox.
+ */
+export function useOpenFrame(owner: Owner, backend: FakeBackend): void {
+  owner.register(
+    'service:api',
+    class extends fakeApi(backend) {
+      frameSandbox = 'allow-scripts allow-same-origin'
+    },
+  )
+}
+
 export function setupKb(
   hooks: NestedHooks,
   options: FakeBackendOptions | (() => FakeBackendOptions) = {},
@@ -23,7 +37,7 @@ export function setupKb(
   hooks.beforeEach(function () {
     clearLayout()
     backend = new FakeBackend(typeof options === 'function' ? options() : options)
-    useFakeBackend(this.owner, backend)
+    useOpenFrame(this.owner, backend)
   })
   hooks.afterEach(async function () {
     await Promise.all(clients.map(client => client.stop()))

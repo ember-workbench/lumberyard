@@ -72,17 +72,8 @@ module('Unit | livery service', function (hooks) {
     const service = this.owner.lookup('service:livery') as LiveryService
     service.use(livery('#2f5bd3', 'default'))
     assert.strictEqual(service.css, '')
-    const before = [...document.adoptedStyleSheets]
-    service.applyTo(document)
-    assert.deepEqual(document.adoptedStyleSheets, before)
-    document.adoptedStyleSheets = before
-  })
-
-  test('a document with no adopted style sheets does not stop applyTo', function (assert) {
-    const service = this.owner.lookup('service:livery') as LiveryService
+    assert.strictEqual(service.pageCss, '')
     service.use(livery('#2f5bd3'))
-    const old = { defaultView: window } as unknown as Document
-    service.applyTo(old)
-    assert.ok(true, 'no error')
+    assert.true(service.pageCss.includes('#2f5bd3'))
   })
 })

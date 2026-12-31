@@ -13,6 +13,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { withBase } from './base.ts'
 import { typeOf } from './mime.ts'
+import { PAGE_SCRIPT } from './page-script.ts'
 
 export interface IndexSection {
   id: string
@@ -128,7 +129,11 @@ function addProjects(mounts: Map<string, string>, projects: Map<string, Set<stri
   }
 }
 
-/** A served page: the HTML with its base, the sha256 of the original file, and the base. */
+const SCRIPT = `<script data-lumberyard>${PAGE_SCRIPT}</script>`
+/** The version of our script, for the etag of a page. */
+export const SCRIPT_HASH = createHash('sha256').update(SCRIPT).digest('hex')
+
+/** A served page: the HTML with its base and our script, the sha256 of the original file, and the base. */
 export interface ServedPage {
   html: string
   sha256: string
@@ -217,7 +222,7 @@ export class IndexSource {
   readonly #cacheSize: number
   /** The original HTML, by sha256. */
   readonly #cache = new Map<string, string>()
-  /** The HTML with its base, by sha256 and base. */
+  /** The HTML with its base and our script, by sha256 and base. */
   readonly #served = new Map<string, string>()
   #index: KbIndex | null = null
   #pages = new Map<string, IndexPage>()
@@ -348,7 +353,7 @@ export class IndexSource {
     const key = `${sha256}\n${base}`
     const cached = page.sha256 ? recall(this.#served, key) : undefined
     if (cached !== undefined) return { html: cached, sha256, base }
-    const served = withBase(html, base)
+    const served = withBase(html, base, SCRIPT)
     if (page.sha256) remember(this.#served, key, served, this.#cacheSize)
     return { html: served, sha256, base }
   }

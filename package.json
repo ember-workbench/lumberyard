@@ -18,6 +18,7 @@
     "test:ember": "pnpm --filter kb test",
     "test:guide": "pnpm --filter docs-app test",
     "dev": "pnpm --filter lumberyard-server dev",
+    "page-script": "pnpm --filter lumberyard-server page-script",
     "release": "pnpm build && node scripts/release-kit/publish.mjs",
     "build:vercel": "pnpm build:app && pnpm --filter lumberyard-server build:vercel",
     "guide:build": "pnpm --filter docs-app build",

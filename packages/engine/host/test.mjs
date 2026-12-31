@@ -170,10 +170,11 @@ try {
     ana.frames().find(f => f.url().includes(`/api/lumberyard/api/orgs/${ORG}/pages/${PAGE}`)),
   )
   await until('the text of the page', async () => (await frame.locator('h1').count()) > 0)
+  const file = await frame.evaluate(() => new URL('a.svg', document.baseURI).pathname)
   assert.equal(
-    await frame.evaluate(() => new URL('a.svg', document.baseURI).pathname),
-    `/api/lumberyard/api/orgs/${ORG}/files/${PAGE}/a.svg`,
-    'a file of the page is behind the prefix',
+    file.replace(/\/~[\w.-]+\//, '/~link/'),
+    `/api/lumberyard/api/orgs/${ORG}/files/~link/${PAGE}/a.svg`,
+    'a file of the page is behind the prefix, with its signed link',
   )
   await root.locator('.kb-tree-link[aria-current="page"]', { hasText: TITLE }).waitFor()
   await root.locator('.kb-aside').waitFor()

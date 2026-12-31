@@ -20,22 +20,22 @@ come from the teams of a GitHub org. See [Roles from GitHub teams](#roles-from-g
 
 ## Optional
 
-| Variable                          | Value                                                                                                                                                                                                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KB_PEOPLE`                       | The path of `people.json`, for the notifications of the page owners.                                                                                                                                  |
-| `KB_PUBLIC_COMMENTS`              | `1`: each signed-in user can read the comments and the notes.                                                                                                                                         |
-| `KB_DRIVE`                        | `1`: each tenant has files: Inlay documents with folders, versions and a trash. Off by default. A page of the index can run scripts on the origin of the app, so do not set it yet for private files. |
-| `KB_API_TOKENS`                   | The read-only tokens of the agents. See [API tokens](../agents/api-tokens.md).                                                                                                                        |
-| `KB_FLAGS`                        | A Benchdog flag set. See [Feature flags](../concepts/feature-flags.md).                                                                                                                               |
-| `KB_BUS`                          | `1`: the instances share a bus. `vercel.ts` sets it.                                                                                                                                                  |
-| `CRON_SECRET`                     | The bearer token of the cron routes. Vercel sets it and sends it.                                                                                                                                     |
-| `KB_GITHUB_ORG`                   | The GitHub org whose teams give the roles of the configured tenant. Default `Ember-Workbench`.                                                                                                        |
-| `KB_TEAM_PREFIX`                  | The start of the team slugs of Lumberyard in that org. Default `lumberyard-`.                                                                                                                         |
-| `KB_ROLES_URL`, `KB_ROLES_SECRET` | The server that hosts Benchdog, and the secret of Lumberyard there. Benchdog then gives the roles in place of the teams.                                                                              |
-| `KB_HOST_ISSUER`                  | The origin of a host app that signs people in.                                                                                                                                                        |
-| `KB_WORKBENCH_REPO`               | The repo of the notes of the project `workbench`.                                                                                                                                                     |
-| `KB_RECORD`                       | `postgres` or `claude`: the record setting of each tenant of your own deploy. See [Storage modes](../concepts/storage-modes.md).                                                                      |
-| `KB_DATABASE_KEY`                 | At least 32 characters: the key that seals the URL of each team database. Without it, an owner cannot link one.                                                                                       |
+| Variable                          | Value                                                                                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `KB_PEOPLE`                       | The path of `people.json`, for the notifications of the page owners.                                                             |
+| `KB_PUBLIC_COMMENTS`              | `1`: each signed-in user can read the comments and the notes.                                                                    |
+| `KB_DRIVE`                        | `1`: each tenant has files: Inlay documents with folders, versions and a trash. Off by default.                                  |
+| `KB_API_TOKENS`                   | The read-only tokens of the agents. See [API tokens](../agents/api-tokens.md).                                                   |
+| `KB_FLAGS`                        | A Benchdog flag set. See [Feature flags](../concepts/feature-flags.md).                                                          |
+| `KB_BUS`                          | `1`: the instances share a bus. `vercel.ts` sets it.                                                                             |
+| `CRON_SECRET`                     | The bearer token of the cron routes. Vercel sets it and sends it.                                                                |
+| `KB_GITHUB_ORG`                   | The GitHub org whose teams give the roles of the configured tenant. Default `Ember-Workbench`.                                   |
+| `KB_TEAM_PREFIX`                  | The start of the team slugs of Lumberyard in that org. Default `lumberyard-`.                                                    |
+| `KB_ROLES_URL`, `KB_ROLES_SECRET` | The server that hosts Benchdog, and the secret of Lumberyard there. Benchdog then gives the roles in place of the teams.         |
+| `KB_HOST_ISSUER`                  | The origin of a host app that signs people in.                                                                                   |
+| `KB_WORKBENCH_REPO`               | The repo of the notes of the project `workbench`.                                                                                |
+| `KB_RECORD`                       | `postgres` or `claude`: the record setting of each tenant of your own deploy. See [Storage modes](../concepts/storage-modes.md). |
+| `KB_DATABASE_KEY`                 | At least 32 characters: the key that seals the URL of each team database. Without it, an owner cannot link one.                  |
 
 The variables of the GitHub App are on the [GitHub App](github-app.md) page.
 

@@ -54,6 +54,30 @@ module('Acceptance | page', function (hooks) {
     await view.notice.should.contain('No page of the knowledge base has the link')
   })
 
+  test('a page opens another site in a new tab, and no address of the app', async function (assert) {
+    await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
+    await new PageViewHarness(ember()).isReady.should.equal(true)
+    const page = document.querySelector<HTMLIFrameElement>('[data-test-page-frame]')
+    const opened: unknown[] = []
+    const { open } = window
+    window.open = url => {
+      opened.push(url)
+      return null
+    }
+    try {
+      for (const href of [`${location.origin}/api/me`, 'https://example.com/a'])
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { skillsawKb: 1, type: 'open', href },
+            source: page?.contentWindow ?? null,
+          }),
+        )
+    } finally {
+      window.open = open
+    }
+    assert.deepEqual(opened, ['https://example.com/a'])
+  })
+
   test('the notice of a bad link goes away at the next link that works', async function () {
     await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
     const view = new PageViewHarness(ember())

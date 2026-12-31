@@ -1,23 +1,22 @@
 // A page with its comments: the page in a frame, the highlights of the threads in it, the "Add
 // comment" button on a selection, and the comment margin.
 //
-// The app reads the document of the frame (same origin) and never changes it: the highlights are
-// CSS Custom Highlights, and the button is over the frame, in the app.
+// The page has an origin of its own. Our script in it gives the selection and its place, and paints
+// the highlights (`lib/frame-messages.ts`). The button is over the frame, in the app.
 //
 // The anchors are made and found in the text of the HTML of the page (`lib/anchor.ts`), as the
-// server does. The page in the frame only gives the selection and the place of each highlight.
+// server does.
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { cached, tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { htmlSafe } from '@ember/template'
 import type { SafeString } from '@ember/template'
-import { modifier } from 'ember-modifier'
 import type { DovetailService, LivePresence } from '@dovetail-ts/ember'
 import type { JsonApiDocument } from '@dovetail-ts/protocol'
 import { anchorOfSelection, placeAnchor, pageText } from 'kb/lib/anchor'
-import type { Anchor, PageText } from 'kb/lib/anchor'
-import { paint, pointAt, unpaint } from 'kb/lib/highlights'
+import type { Anchor, PageText, SelectionAnchor } from 'kb/lib/anchor'
+import type { Box, Mark, PageEvent } from 'kb/lib/frame-messages'
 import type { IndexPage } from 'kb/lib/kb-index'
 import { orgApi } from 'kb/lib/org'
 import { anchorOf, pageRoom, withLinkage } from 'kb/lib/records'
@@ -33,18 +32,8 @@ import PageFrame from './page-frame.gts'
 import Inspector from './inspector.gts'
 import SelectionTools from './selection-tools.gts'
 
-/** The text of a new thread: its anchor, and its range in the frame. */
-interface Selected {
-  anchor: Anchor
-  range: Range
-}
-
-/** A selection in the page: its anchor, or the reason why it cannot have one. */
-interface SelectedText {
-  range: Range
-  anchor: Anchor | null
-  problem: string | null
-}
+/** The id of the mark of the new thread. The id of a thread is a UUID. */
+const DRAFT = 'draft'
 
 export interface PageReaderSignature {
   Args: {
@@ -66,23 +55,19 @@ export default class PageReader extends Component<PageReaderSignature> {
   @service declare session: SessionService
   @service declare store: StoreService
 
-  /** The document of the page in the frame, once it has loaded. */
-  @tracked doc: Document | null = null
-  @tracked frame: HTMLIFrameElement | null = null
   /** The text of the HTML of the page, where the anchors are. */
   @tracked text: PageText | null = null
   /** The text that the reader selected in the page, with its anchor. */
-  @tracked selected: SelectedText | null = null
+  @tracked selected: SelectionAnchor | null = null
+  /** Where the selection is in the window of the frame. */
+  @tracked box: Box | null = null
   /** The text of a new thread, while its first comment is written. */
-  @tracked draft: Selected | null = null
+  @tracked draft: Anchor | null = null
   @tracked showResolved = false
   @tracked loading = false
   @tracked error: string | null = null
-  /** Changes when the page in the frame scrolls or resizes, for the place of the button. */
-  @tracked layout = 0
   /** The readers of the page. */
   presence: LivePresence | null = null
-  #revealed: string | null = null
 
   constructor(owner: Owner, args: PageReaderSignature['Args']) {
     super(owner, args)
@@ -141,21 +126,30 @@ export default class PageReader extends Component<PageReaderSignature> {
    */
   @cached
   get placed(): PlacedThread[] {
-    const { doc, text } = this
     return this.comments.threadsOf(this.args.page.id).map(thread => {
-      const place = placeAnchor(anchorOf(thread), text, doc)
+      const place = placeAnchor(anchorOf(thread), this.text)
       return {
         id: thread.id,
         thread,
         outdated: Boolean(thread.state?.isOutdated) || place.lost,
-        range: place.range,
+        quote: place.quote,
         start: place.start ?? Number.MAX_SAFE_INTEGER,
       }
     })
   }
 
-  get draftAnchor(): Anchor | null {
-    return this.draft?.anchor ?? null
+  /** The open threads, the thread in focus and the draft, for the page in the frame. */
+  @cached
+  get marks(): Mark[] {
+    const marks = this.placed.flatMap(({ id, thread, outdated, quote }): Mark[] => {
+      const active = id === this.args.thread
+      if (!quote || outdated || (thread.state?.isResolved && !active)) return []
+      const section = thread.anchor?.section ?? null
+      return [{ id, section, ...quote, look: active ? 'active' : 'thread' }]
+    })
+    if (!this.draft) return marks
+    const { section, exact, prefix, suffix } = this.draft
+    return [...marks, { id: DRAFT, section, exact, prefix, suffix, look: 'draft' }]
   }
 
   get openCount(): number {
@@ -191,14 +185,10 @@ export default class PageReader extends Component<PageReaderSignature> {
 
   /** Where the "Add comment" button goes: under the selection, over the frame. */
   get buttonStyle(): SafeString | null {
-    void this.layout
-    const { selected, frame } = this
-    if (!selected || !frame || !this.live || !this.session.canComment) return null
-    const rect = selected.range.getBoundingClientRect()
-    if (rect.bottom < 0 || rect.top > frame.clientHeight) return null
-    const top = frame.offsetTop + rect.bottom + 6
-    const left = frame.offsetLeft + Math.max(8, Math.min(rect.left, frame.clientWidth - 150))
-    return htmlSafe(`top: ${Math.round(top)}px; left: ${Math.round(left)}px;`)
+    const { selected, box } = this
+    if (!selected || !box || !this.live || !this.session.canComment) return null
+    const top = Math.round(box.bottom + 6)
+    return htmlSafe(`top: ${top}px; left: max(8px, min(${Math.round(box.left)}px, 100% - 150px));`)
   }
 
   /** True when the selection can get a comment. */
@@ -206,15 +196,27 @@ export default class PageReader extends Component<PageReaderSignature> {
     return Boolean(this.selected?.anchor)
   }
 
-  setDocument = (doc: Document | null): void => {
-    this.doc = doc
-    const frame = doc?.defaultView?.frameElement
-    this.frame = frame instanceof HTMLIFrameElement ? frame : null
-    this.selected = null
+  onPage = (event: PageEvent): void => {
+    switch (event.type) {
+      case 'selected':
+        if (!this.live) return
+        this.box = event.box
+        this.selected = this.text
+          ? anchorOfSelection(event.selection, this.text, this.args.page.sha256)
+          : null
+        break
+      case 'moved':
+        this.box = event.box
+        break
+      case 'clicked':
+        this.#click(event.ids)
+        break
+      default:
+        this.selected = null
+    }
   }
 
   setFocus = (threadId: string): void => {
-    this.#revealed = null
     this.args.onThread(threadId)
   }
 
@@ -228,8 +230,8 @@ export default class PageReader extends Component<PageReaderSignature> {
 
   addComment = (): void => {
     const anchor = this.selected?.anchor
-    if (!this.selected || !anchor) return
-    this.draft = { anchor, range: this.selected.range }
+    if (!anchor) return
+    this.draft = anchor
     this.selected = null
     // In the workspace, the form is in the Comments tab of the inspector: show it.
     this.panes.openComments()
@@ -242,100 +244,21 @@ export default class PageReader extends Component<PageReaderSignature> {
   submitDraft = async (body: string): Promise<void> => {
     const draft = this.draft
     if (!draft) return
-    const id = await this.comments.createThread(this.args.page.id, draft.anchor, body)
+    const id = await this.comments.createThread(this.args.page.id, draft, body)
     this.draft = null
     this.presence?.stopTyping()
-    this.doc?.getSelection()?.removeAllRanges()
     this.setFocus(id)
   }
 
-  #readSelection(doc: Document): void {
-    if (!this.live) return
-    const selection = doc.getSelection()
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
-      this.selected = null
-      return
-    }
-    const range = selection.getRangeAt(0)
-    const found = this.text ? anchorOfSelection(range, this.text, this.args.page.sha256) : null
-    this.selected = found ? { range: range.cloneRange(), ...found } : null
-  }
-
   /** A click on the text of a thread focuses the thread. */
-  #click(doc: Document, event: MouseEvent): void {
-    const selection = doc.getSelection()
-    if (selection && !selection.isCollapsed) return
-    const point = pointAt(doc, event.clientX, event.clientY)
-    if (!point) return
-    const hit = this.placed.find(placed => {
-      if (!placed.range || placed.outdated || placed.thread.state?.isResolved) return false
-      try {
-        return placed.range.isPointInRange(point.node, point.offset)
-      } catch {
-        return false
-      }
-    })
+  #click(ids: string[]): void {
+    const hit = this.placed.find(
+      placed => ids.includes(placed.id) && !placed.outdated && !placed.thread.state?.isResolved,
+    )
     if (!hit) return
-    this.setFocus(hit.thread.id)
+    this.setFocus(hit.id)
     this.panes.openComments()
   }
-
-  /** Listens to the page in the frame: the selection, the clicks, the scroll. */
-  listen = modifier((_element: HTMLElement, [doc]: [Document | null]) => {
-    if (!doc) return
-    const win = doc.defaultView
-    const onSelection = () => this.#readSelection(doc)
-    const onClick = (event: MouseEvent) => this.#click(doc, event)
-    const onLayout = () => {
-      this.layout++
-    }
-    // The shortcuts of the workspace also work when the focus is in the page.
-    const onKey = this.panes.onKey
-    doc.addEventListener('selectionchange', onSelection)
-    doc.addEventListener('click', onClick)
-    if (onKey) doc.addEventListener('keydown', onKey)
-    win?.addEventListener('scroll', onLayout, { passive: true })
-    win?.addEventListener('resize', onLayout)
-    return () => {
-      doc.removeEventListener('selectionchange', onSelection)
-      doc.removeEventListener('click', onClick)
-      if (onKey) doc.removeEventListener('keydown', onKey)
-      win?.removeEventListener('scroll', onLayout)
-      win?.removeEventListener('resize', onLayout)
-    }
-  })
-
-  /** Paints the open threads, the thread in focus and the draft in the page. */
-  highlight = modifier(
-    (
-      _element: HTMLElement,
-      [doc, placed, focused, draft]: [
-        Document | null,
-        PlacedThread[],
-        string | null,
-        Selected | null,
-      ],
-    ) => {
-      if (!doc) return
-      const shown = placed.filter(p => p.range && !p.outdated)
-      const ranges = (list: PlacedThread[]) => list.flatMap(p => (p.range ? [p.range] : []))
-      paint(doc, {
-        thread: ranges(shown.filter(p => p.thread.id !== focused && !p.thread.state?.isResolved)),
-        active: ranges(shown.filter(p => p.thread.id === focused)),
-        draft: draft ? [draft.range] : [],
-      })
-      return () => unpaint(doc)
-    },
-  )
-
-  /** Scrolls the page to the text of the thread in focus, once for each thread. */
-  reveal = modifier((_element: HTMLElement, [focused, placed]: [string | null, PlacedThread[]]) => {
-    if (!focused || focused === this.#revealed) return
-    const range = placed.find(p => p.thread.id === focused)?.range
-    if (!range) return
-    this.#revealed = focused
-    range.startContainer.parentElement?.scrollIntoView({ block: 'center' })
-  })
 
   <template>
     {{#let
@@ -349,7 +272,7 @@ export default class PageReader extends Component<PageReaderSignature> {
         focused=@thread
         onFocus=this.setFocus
         presence=this.presence
-        draft=this.draftAnchor
+        draft=this.draft
         onSubmitDraft=this.submitDraft
         onCancelDraft=this.cancelDraft
         onTyping=this.typing
@@ -363,7 +286,9 @@ export default class PageReader extends Component<PageReaderSignature> {
           @page={{@page}}
           @section={{@section}}
           @onSection={{@onSection}}
-          @onDocument={{this.setDocument}}
+          @marks={{this.marks}}
+          @reveal={{@thread}}
+          @onEvent={{this.onPage}}
         >
           {{#if this.buttonStyle}}
             <SelectionTools
@@ -373,12 +298,6 @@ export default class PageReader extends Component<PageReaderSignature> {
               @onAdd={{this.addComment}}
             />
           {{/if}}
-          <span
-            hidden
-            {{this.listen this.doc}}
-            {{this.highlight this.doc this.placed @thread this.draft}}
-            {{this.reveal @thread this.placed}}
-          ></span>
         </PageFrame>
 
       </div>

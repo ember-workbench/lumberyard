@@ -135,12 +135,13 @@ describe('the index and the pages', () => {
     const filesOf = async (path: string) => {
       const html = await (await call(kb, path)).text()
       const href = /<base href="([^"]*)">/.exec(html)?.[1] ?? ''
-      return new URL(href, `http://kb.example/prefix${path}`).pathname
+      // The signed link in the path has its own tests (page-sandbox.test.ts).
+      return new URL(href, `http://kb.example/prefix${path}`).pathname.replace(/~[^/]+/, '~')
     }
-    assert.equal(await filesOf(`/api/pages/${PRD}`), `/prefix/api/files/${PRD}/`)
+    assert.equal(await filesOf(`/api/pages/${PRD}`), `/prefix/api/files/~/${PRD}/`)
     assert.equal(
       await filesOf(`/api/pages/${encodeURIComponent(PRD)}`),
-      `/prefix/api/files/${PRD}/`,
+      `/prefix/api/files/~/${PRD}/`,
       'an encoded id is one part of the URL',
     )
     assert.match(text, /<h1>/)

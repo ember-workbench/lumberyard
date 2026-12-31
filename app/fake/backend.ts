@@ -32,6 +32,7 @@ import { DEFAULT_ORG, setOrg } from 'kb/lib/org'
 import { DEFAULT_LIVERY, checkDraft } from 'kb/lib/livery'
 import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
+import { PAGE_SCRIPT } from '../../server/src/page-script.ts'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 import { FakeFiles } from './files.ts'
 import { bodyOf, databaseRefusal, error, json, logoRefusal } from './http.ts'
@@ -418,7 +419,9 @@ export class FakeBackend {
       const html =
         this.html(pageId) ??
         '<!doctype html><title>Not found</title><p>The server has no such page.</p>'
-      url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+      // Our script of the frame, as the server adds it.
+      const served = html.replace('<head>', () => `<head><script>${PAGE_SCRIPT}</script>`)
+      url = URL.createObjectURL(new Blob([served], { type: 'text/html;charset=utf-8' }))
       this.#urls.set(pageId, url)
     }
     return url

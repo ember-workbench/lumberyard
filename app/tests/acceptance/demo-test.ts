@@ -16,13 +16,13 @@ import type Owner from '@ember/owner'
 import { ember } from '@harnessed-ts/ember'
 import type DemoService from 'kb/services/demo'
 import { selectInPage } from '../helpers/frame.ts'
+import { useOpenFrame } from '../helpers/kb.ts'
 import { appWidth, audit, boxOf, clearLayout, resetAppWidth } from '../helpers/workspace.ts'
 import { InboxPopoverHarness, WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { DemoNoticeHarness } from '../harnesses/demo.ts'
 import { PublishPanelHarness } from '../harnesses/notes.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
 import { FakeBackend } from '../../fake/backend.ts'
-import { useFakeBackend } from '../../fake/api.ts'
 import { demoOptions, siteDemo } from '../../fake/demo.ts'
 import { ANA, CODEGEN } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
@@ -39,7 +39,7 @@ module('Acceptance | the demo of the site', function (hooks) {
 
   /** The app of the demo on `server`. `restart` gets each call of the person switch. */
   function startDemo(owner: Owner, server: FakeBackend, restart: () => void = () => {}): void {
-    useFakeBackend(owner, server)
+    useOpenFrame(owner, server)
     ;(owner.lookup('service:demo') as DemoService).demo = siteDemo(server, restart)
   }
 
@@ -168,7 +168,7 @@ module('Acceptance | the demo of the site', function (hooks) {
 
   test('the app shows no demo notice', async function () {
     backend = new FakeBackend()
-    useFakeBackend(this.owner, backend)
+    useOpenFrame(this.owner, backend)
     await visit(`/ember-workbench/p/${CODEGEN}`)
 
     await new PageViewHarness(ember()).isReady.should.equal(true)

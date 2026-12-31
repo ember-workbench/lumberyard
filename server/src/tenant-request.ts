@@ -20,11 +20,14 @@ export interface Who {
   grant: Grant
 }
 
-/** The path of the request after `/<name>/` in the routes of the tenant. */
+/**
+ * The path of the request after `/<name>/` in the routes of the tenant. Null when the route has a
+ * different spelling (`fil%65s`), which the router accepts: the rest is then not what it looks like.
+ */
 export function restOf(c: Context, name: string): string | null {
+  const start = `${baseOf(c)}/${name}/`
   const path = new URL(c.req.url).pathname
-  const at = path.indexOf(`/${name}/`, path.startsWith('/api/orgs/') ? '/api/orgs/'.length : 0)
-  return at < 0 ? null : path.slice(at + name.length + 2)
+  return path.startsWith(start) ? path.slice(start.length) : null
 }
 
 /** The base of the routes of the tenant of the request: `/api/orgs/<org>` or `/api`. */
@@ -53,12 +56,22 @@ export class TenantRequests {
     return this.#tenantOf(c)
   }
 
-  /** The tenant and the user of a request, or the answer: 404 for no tenant (or a hidden one). */
-  async who(c: Context): Promise<Who | Response> {
+  /**
+   * The tenant of a request, with its index, for a route that has its own right (a signed link of a
+   * file). It does not check the user.
+   */
+  async indexed(c: Context): Promise<TenantContext | Response> {
     const t = await this.#tenantOf(c)
     if (!t) return fail(c, 404, 'Not found')
     if (t.tenant.id === CONFIGURED_TENANT && !(await this.#ensureIndex()))
       return fail(c, 503, 'The index is not loaded. Try again soon.')
+    return t
+  }
+
+  /** The tenant and the user of a request, or the answer: 404 for no tenant (or a hidden one). */
+  async who(c: Context): Promise<Who | Response> {
+    const t = await this.indexed(c)
+    if (t instanceof Response) return t
     const user = await this.#auth.user(c)
     const grant = await t.grant(user)
     // A private tenant does not tell a stranger that it exists.

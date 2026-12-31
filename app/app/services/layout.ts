@@ -66,15 +66,13 @@ function write(key: string, value: string): void {
 const afterFrame = (): Promise<void> =>
   new Promise(resolve => requestAnimationFrame(() => resolve()))
 
-/**
- * True when the key goes to a text field or an editor, which has its own Ctrl+B. A duck type: an
- * element of the page in the frame is not an `HTMLElement` of the app window.
- */
-function editable(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null
-  if (!element || typeof element.matches !== 'function') return false
-  return element.isContentEditable || element.matches('input, textarea, select')
-}
+/** True when the key goes to a text field or an editor, which has its own Ctrl+B. */
+const editable = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches('input, textarea, select'))
+
+/** The keys of `shortcut`: the page in the frame sends them to the app. */
+export const SHORTCUTS = ['b', '.'] as const
 
 /** True for a key with Cmd or Ctrl, and with no Alt or Shift. */
 const isShortcut = (event: KeyboardEvent): boolean =>
@@ -281,11 +279,15 @@ export default class LayoutService extends Service {
     if (this.drawer && !event.defaultPrevented && this.#drawerKey(event)) return
     if (!isShortcut(event) || event.defaultPrevented || editable(event.target)) return
     // With Caps Lock, the key is `B`.
-    const key = event.key.toLowerCase()
+    if (this.shortcut(event.key.toLowerCase())) event.preventDefault()
+  }
+
+  /** Does the shortcut of a key with Cmd or Ctrl. False: the key has none. */
+  shortcut(key: string): boolean {
     if (key === 'b') this.toggleSidebar()
     else if (key === '.') this.toggleInspector()
-    else return
-    event.preventDefault()
+    else return false
+    return true
   }
 
   /** Marks `root` for the livery styles and starts the shortcuts. Gives the function that stops. */
