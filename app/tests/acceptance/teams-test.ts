@@ -8,10 +8,20 @@ import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { eventually, setupKb } from '../helpers/kb.ts'
 import { selectInPage } from '../helpers/frame.ts'
-import { FeatureOffHarness, TeamListHarness, TeamMenuHarness } from '../harnesses/app.ts'
-import { NoteHarness, NotesListHarness, PublishPanelHarness } from '../harnesses/notes.ts'
+import {
+  FeatureOffHarness,
+  TeamListHarness,
+  TeamMenuHarness,
+  WorkspaceSidebarHarness,
+} from '../harnesses/app.ts'
+import {
+  NewNoteHarness,
+  NoteHarness,
+  NotesListHarness,
+  PublishPanelHarness,
+} from '../harnesses/notes.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
-import type { FakeBackendOptions } from '../../fake/backend.ts'
+import type { FakeBackend, FakeBackendOptions } from '../../fake/backend.ts'
 import { ANA, BEN, CAL, CODEGEN, USERS } from '../../fake/fixtures.ts'
 import type { KbUser } from 'kb/services/session'
 
@@ -26,6 +36,21 @@ const TEAMS: FakeBackendOptions = {
     { org: 'acme-labs', name: 'Acme Labs', roles: { ana: 'member' } },
     { org: 'secret', name: 'Secret', roles: { cal: 'owner' } },
   ],
+}
+
+/** Makes a note with the form of `/<org>/notes/new`. Gives its id, when the server has it. */
+async function makeNote(backend: FakeBackend, org: string, title: string): Promise<string> {
+  await visit(`/${org}/notes/new`)
+  const form = new NewNoteHarness(ember())
+  await form.title(title)
+  await form.submit()
+  await new NoteHarness(ember()).title.should.equal(title)
+  const id = currentURL().replace(`/${org}/notes/`, '')
+  await eventually(
+    () => backend.get('document', id),
+    note => note !== undefined,
+  )
+  return id
 }
 
 const INSTALL = 'https://github.com/apps/lumberyard/installations/new'
@@ -113,15 +138,28 @@ module('Acceptance | teams', function (hooks) {
     const kb = setupKb(hooks, TEAMS)
 
     test('makes, changes and publishes notes', async function (assert) {
-      const id = kb.backend.seedDocument({ title: 'Release checklist', owner: BEN })
+      kb.backend.seedDocument({ title: 'Sync questions', owner: BEN })
       await visit('/ember-workbench/notes')
       await new NotesListHarness(ember()).total.should.equal('1 note')
       assert.notStrictEqual(find('[data-test-notes-new]'), null, 'the "New note" link')
-      await visit(`/ember-workbench/notes/${id}`)
+
+      const id = await makeNote(kb.backend, 'ember-workbench', 'Release checklist')
+      const title = () => kb.backend.get('document', id)?.attributes?.['title']
+      assert.strictEqual(title(), 'Release checklist', 'the server has the note')
       const note = new NoteHarness(ember())
       await note.isReadOnly.should.equal(false)
-      await note.canEditDetails.should.equal(true)
-      await new PublishPanelHarness(ember()).hasButton.should.equal(true)
+
+      const details = await note.editDetails()
+      await details.title('The release checklist')
+      await details.submit()
+      await note.title.should.equal('The release checklist')
+      const saved = await eventually(title, text => text === 'The release checklist')
+      assert.strictEqual(saved, 'The release checklist', 'the server has the change')
+
+      const panel = new PublishPanelHarness(ember())
+      await panel.publish()
+      await panel.state.should.equal('pending')
+      assert.deepEqual(kb.backend.publishes, [id], 'the server got the publish')
     })
   })
 
@@ -159,7 +197,7 @@ module('Acceptance | teams', function (hooks) {
   })
 
   module('an owner', function (hooks) {
-    setupKb(hooks, { ...TEAMS, me: CAL })
+    const kb = setupKb(hooks, { ...TEAMS, me: CAL })
 
     test('owns a team of the GitHub App, and makes notes in it', async function (assert) {
       await visit('/secret/notes')
@@ -171,6 +209,12 @@ module('Acceptance | teams', function (hooks) {
         'Ember Workbench Reader',
         'Secret Owner',
       ])
+      const id = await makeNote(kb.backend, 'secret', 'The plan of the team')
+      assert.strictEqual(
+        kb.backend.get('document', id)?.attributes?.['title'],
+        'The plan of the team',
+        'the server has the note',
+      )
     })
   })
 
@@ -216,6 +260,7 @@ module('Acceptance | teams', function (hooks) {
 
     test('the bar has no team menu', async function (assert) {
       await visit('/ember-workbench')
+      await new WorkspaceSidebarHarness(ember()).canSignIn.should.equal(true)
       assert.strictEqual(find('[data-test-team-menu]'), null)
     })
 

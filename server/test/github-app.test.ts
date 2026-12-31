@@ -277,7 +277,11 @@ describe('the role of a person from GitHub', () => {
     }))
     for (const r of many) gh.permissions.set(`${r.repo}/ana`, 'none')
     assert.equal(await app.roleOf(ORG, many, PERSON), null)
-    assert.equal(gh.calls.filter(c => c.includes('/collaborators/')).length, 50)
+    const reads = () => gh.calls.filter(c => c.includes('/collaborators/')).length
+    assert.equal(reads(), 50)
+    gh.permissions.set('Acme-Labs/r1/ana', 'write')
+    assert.equal(await app.roleOf(ORG, many, PERSON), 'editor')
+    assert.equal(reads(), 52, 'the second repo has push, so it reads two')
   })
 
   it('gives no role with no install, and none for a repo that GitHub does not find', async () => {

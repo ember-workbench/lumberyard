@@ -162,6 +162,8 @@ module('Unit | layout', function (hooks) {
     root.append(input, editor)
     document.body.append(root)
     const stop = layout.start(root)
+    // With no inspector on the screen, its shortcut does nothing.
+    layout.mountInspector()
     try {
       key(root, { key: 'b', ctrlKey: true }, input)
       key(root, { key: 'b', ctrlKey: true }, editor)
