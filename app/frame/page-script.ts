@@ -120,7 +120,10 @@ function keepParts(): void {
   const go = (event: Event) => {
     const target = event.target instanceof Element ? event.target : null
     const part = target?.closest('a.sk-part-link')?.getAttribute('href')
-    if (part?.startsWith('#')) location.hash = part
+    if (!part?.startsWith('#')) return
+    // In the frame, the app has the history: an entry of the page would need one more press of Back.
+    if (parent === window) location.hash = part
+    else location.replace(new URL(part, location.href).href)
   }
   // Before the runtime, which then finds the part in the URL.
   document.addEventListener('click', go, true)

@@ -286,8 +286,8 @@ The gateway must check the origin of each request, and then remove the `Cookie`,
 
 A file of a page comes with no cookie (see "The page in the frame"). So the gateway must send a
 `GET` of `/api/orgs/<slug>/files/~<link>/…` also when it has no session, and then with no token:
-this server checks the link. The answer needs `Cross-Origin-Resource-Policy: cross-origin`, and the
-gateway must keep the `Content-Security-Policy` and the `Access-Control-Allow-Origin` of the answer.
+this server checks the link. The answer needs `Cross-Origin-Resource-Policy: cross-origin` and no
+`X-Frame-Options`, because a page can have a file in a frame. The gateway must keep the `Content-Security-Policy` and the `Access-Control-Allow-Origin` of the answer.
 
 ## HTTP routes
 

@@ -9,7 +9,7 @@ const PAGE = `<!doctype html><head><base href="https://files.test/~link/a/"><scr
 <div style="height: 3000px"></div><section id="two"><p>last words</p></section></main>
 <script>
 const say = () => parent.postMessage({ test: {
-  hash: location.hash, atHome: location.protocol === 'blob:', scroll: scrollY,
+  hash: location.hash, entries: history.length, atHome: location.protocol === 'blob:', scroll: scrollY,
   layers: [...CSS.highlights.keys()],
 } }, '*')
 addEventListener('message', ({ data }) => {
@@ -26,6 +26,7 @@ document.querySelector('main').addEventListener('click', e => {
 
 interface Said {
   hash: string
+  entries: number
   atHome: boolean
   scroll: number
   layers: string[]
@@ -80,6 +81,8 @@ module('Unit | the script in a page', function (hooks) {
     assert.deepEqual([went.hash, went.atHome], ['#two', true])
     const clicked = await run('click')
     assert.deepEqual([clicked.hash, clicked.atHome], ['#one', true])
+    // The app has the history: an entry of the page would need one more press of Back.
+    assert.strictEqual(clicked.entries, went.entries, 'no entry of the history')
   })
 
   test('the page scrolls to a thread again, after one that has no text in the page', async function (assert) {

@@ -89,7 +89,7 @@ The host must send each request under `api` to the Lumberyard server, and remove
 - Send the WebSocket too: `/api/lumberyard/dovetail/ws` goes to `/dovetail/ws`.
 - Keep the origin. The browser, the host and the prefix have one origin.
 - Send a `GET` of `/api/lumberyard/api/orgs/<team>/files/~…` also with no session, and add
-  `Cross-Origin-Resource-Policy: cross-origin` to its answer. A page has an origin of its own, so its
+  `Cross-Origin-Resource-Policy: cross-origin` to its answer, with no `X-Frame-Options`. A page has an origin of its own, so its
   images and scripts come with no cookie. The path has a signed link, which the server checks
   ([CONTRACT.md](../../CONTRACT.md), "The page in the frame").
 - Keep the `Content-Security-Policy` of each answer: it gives a page an origin of its own.
