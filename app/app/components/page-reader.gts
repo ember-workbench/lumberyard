@@ -188,7 +188,13 @@ export default class PageReader extends Component<PageReaderSignature> {
     const { selected, box } = this
     if (!selected || !box || !this.live || !this.session.canComment) return null
     const top = Math.round(box.bottom + 6)
-    return htmlSafe(`top: ${top}px; left: max(8px, min(${Math.round(box.left)}px, 100% - 150px));`)
+    // At the end of the view there is no room under the selection: the button (28 px) or the note
+    // (two lines) then goes over it.
+    const room = this.canAdd ? 36 : 64
+    return htmlSafe(
+      `top: min(${top}px, 100% - ${room}px); ` +
+        `left: max(8px, min(${Math.round(box.left)}px, 100% - 150px));`,
+    )
   }
 
   /** True when the selection can get a comment. */

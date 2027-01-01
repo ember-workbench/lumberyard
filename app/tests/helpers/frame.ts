@@ -61,14 +61,22 @@ function rangeOf(doc: Document, text: string, section?: string, occurrence = 0):
   throw new Error(`The page has no "${text}".`)
 }
 
+/** How many pixels of `selector` are under the end of the page view, where nobody can see them. */
+export function pixelsUnderTheView(selector: string): number {
+  const bottom = (one: string) => testRoot().querySelector(one)?.getBoundingClientRect().bottom
+  const [end, view] = [bottom(selector), bottom(FRAME)]
+  if (end === undefined || view === undefined) throw new Error(`The app has no ${selector}.`)
+  return Math.max(0, end - view)
+}
+
 /** Selects `text` in the page, as a reader does with the mouse. */
 export async function selectInPage(
   text: string,
-  options: { section?: string; occurrence?: number } = {},
+  options: { section?: string; occurrence?: number; block?: ScrollLogicalPosition } = {},
 ): Promise<void> {
   const doc = await pageDocument()
   const range = rangeOf(doc, text, options.section, options.occurrence)
-  range.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+  range.startContainer.parentElement?.scrollIntoView({ block: options.block ?? 'center' })
   const selection = doc.getSelection()
   selection?.removeAllRanges()
   selection?.addRange(range)

@@ -6,7 +6,7 @@ import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { eventually, setupKb } from '../helpers/kb.ts'
-import { clickInPage, painted, selectInPage } from '../helpers/frame.ts'
+import { clickInPage, painted, pixelsUnderTheView, selectInPage } from '../helpers/frame.ts'
 import type CommentsService from 'kb/services/comments'
 import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
@@ -110,6 +110,17 @@ module('Acceptance | comments', function (hooks) {
     await selectInPage('contract → Generated', { section: 'design' })
     await view.selectionNote.should.equal('Select text in the page, not in a diagram.')
     await view.canAddComment.should.equal(false)
+  })
+
+  test('the button and the note are in the view when the selection is at its end', async function (assert) {
+    const view = await openPage()
+    await selectInPage('One contract for each record', { section: 'goals', block: 'end' })
+    await view.canAddComment.should.equal(true)
+    assert.strictEqual(pixelsUnderTheView('[data-test-add-comment]'), 0)
+
+    await selectInPage('contract → Generated', { section: 'design', block: 'end' })
+    await view.selectionNote.should.equal('Select text in the page, not in a diagram.')
+    assert.strictEqual(pixelsUnderTheView('[data-test-selection-note]'), 0)
   })
 
   test('an empty comment is not sent', async function () {
