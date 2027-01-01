@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { JsonObject } from '@dovetail-ts/protocol'
 import type { Db } from '../src/db.ts'
-import { NO_PUBLISH } from '../src/types.ts'
 import { testDb } from './helpers.ts'
 import {
   ADR,
