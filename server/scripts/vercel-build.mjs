@@ -57,11 +57,11 @@ async function copyStatics(files) {
   }
 }
 
-/** Puts the server and its packages in one file. */
-const bundle = () =>
+/** Puts the server and its packages in one file, `outfile`. */
+export const bundle = (outfile = join(fn, 'index.mjs')) =>
   build({
     entryPoints: [join(server, 'src', 'vercel.ts')],
-    outfile: join(fn, 'index.mjs'),
+    outfile,
     bundle: true,
     platform: 'node',
     format: 'esm',

@@ -12,13 +12,14 @@
 //
 // `startObserve` must run before the server modules load (main.ts, dev.ts): the instrumentation
 // patches `http` and `pg` when they load.
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { SpanStatusCode, trace } from '@opentelemetry/api'
 import type { Attributes } from '@opentelemetry/api'
 import type { ObserveRules } from '@benchdog-ts/core'
 import type { MiddlewareHandler } from 'hono'
 import { routePath } from 'hono/route'
+// An import, not a read of the file: the bundle of the Vercel Function has no package.json.
+import serverPackage from '../package.json' with { type: 'json' }
 
 type Env = Record<string, string | undefined>
 
@@ -38,12 +39,6 @@ export interface ObserveSettings {
   /** The git sha of the build, for the code links. Null: not known. */
   commit: string | null
 }
-
-const PACKAGE_VERSION = (
-  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
-    version?: string
-  }
-).version
 
 const text = (value: string | undefined): string | null => {
   const trimmed = value?.trim()
@@ -69,7 +64,7 @@ export function observeSettings(env: Env): ObserveSettings {
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(environment))
     throw new Error('KB_OTLP_ENVIRONMENT must be letters, digits, ., _ and - (at most 64).')
   const commit = text(env['RAILWAY_GIT_COMMIT_SHA']) ?? text(env['GITHUB_SHA'])
-  const release = text(env['KB_RELEASE']) ?? commit ?? PACKAGE_VERSION ?? '0.0.0'
+  const release = text(env['KB_RELEASE']) ?? commit ?? serverPackage.version
   return { endpoint, environment, release, commit }
 }
 
