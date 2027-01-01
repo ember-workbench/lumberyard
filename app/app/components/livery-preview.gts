@@ -15,6 +15,7 @@ export interface LiveryPreviewSignature {
 const LiveryPreview: TOC<LiveryPreviewSignature> = <template>
   <section class='kb-livery-stage' aria-labelledby='kb-livery-preview-title'>
     <h2 id='kb-livery-preview-title'>Preview</h2>
+    {{! eslint-disable-next-line ember/template-no-forbidden-elements -- the preview shows the CSS of the colours that the person picks }}
     <style>{{@css}}</style>
     <div class='kb-livery-preview' data-test-livery-preview>
       <div class='kb-lp-side'>

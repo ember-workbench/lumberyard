@@ -92,6 +92,7 @@ export default class ApplicationTemplate extends Component {
     <Palette />
     {{#if this.livery.css}}
       {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}
+      {{! eslint-disable-next-line ember/template-no-forbidden-elements -- each team has its own colours, so no stylesheet has them }}
       <style data-kb-livery>{{this.livery.css}}</style>
     {{/if}}
     <AppShell
@@ -128,6 +129,7 @@ export default class ApplicationTemplate extends Component {
       {{! It is fixed, out of the grid of the shell. }}
       {{#if this.drawer}}
         {{! A click out of the drawer closes it. Esc closes it too (LayoutService). }}
+        {{! eslint-disable-next-line ember/template-no-invalid-interactive -- only for a pointer: the keyboard has Esc }}
         <div
           class='kb-backdrop'
           aria-hidden='true'

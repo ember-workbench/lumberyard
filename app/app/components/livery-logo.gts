@@ -21,7 +21,7 @@ const LiveryLogo: TOC<LiveryLogoSignature> = <template>
     <div class='kb-livery-logo-row'>
       <span class='kb-livery-logo-box'>
         {{#if @logo}}
-          <img src={{@logo}} alt='Current logo' />
+          <img src={{@logo}} alt='Current brand of the team' />
         {{else}}
           <span aria-hidden='true'>{{@mark}}</span>
         {{/if}}

@@ -14,18 +14,18 @@ export interface ThreadActionsSignature {
 
 const ThreadActions: TOC<ThreadActionsSignature> = <template>
   <div class='kb-thread-actions'>
-    {{#unless @resolved}}
+    {{#if @resolved}}
+      <Button @variant='ghost' @size='sm' data-test-thread-reopen {{on 'click' @onReopen}}>
+        Reopen
+      </Button>
+    {{else}}
       <Button @variant='outline' @size='sm' data-test-thread-reply {{on 'click' @onReply}}>
         Reply
       </Button>
       <Button @variant='ghost' @size='sm' data-test-thread-resolve {{on 'click' @onResolve}}>
         Resolve
       </Button>
-    {{else}}
-      <Button @variant='ghost' @size='sm' data-test-thread-reopen {{on 'click' @onReopen}}>
-        Reopen
-      </Button>
-    {{/unless}}
+    {{/if}}
   </div>
 </template>
 
