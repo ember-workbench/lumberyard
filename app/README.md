@@ -39,7 +39,6 @@ For production, `pnpm build` writes the app to `dist/`. The server serves `dist/
 | `pnpm build:jig` | The stories page as a static site, in `dist-jig/`. It needs no server.                                                              |
 | `pnpm test`      | Builds the tests (in `dist-test/`) and runs them in headless Chrome.                                                                |
 | `pnpm typecheck` | Glint and TypeScript (`ember-tsc`), for the `.ts` and `.gts` files.                                                                 |
-| `pnpm lint`      | ESLint, with the recommended rules of ESLint, typescript-eslint and eslint-plugin-ember.                                            |
 | `pnpm codegen`   | Writes `app/generated/` from `../contract/openapi.json` (Millwork). Run it after each change of the contract, and commit the files. |
 
 The tests use Chrome or Chromium: `CHROME_BIN`, or else `/opt/pw-browsers/chromium` when it is

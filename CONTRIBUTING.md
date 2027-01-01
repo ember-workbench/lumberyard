@@ -9,7 +9,7 @@ pnpm install
 pnpm format:check
 pnpm build
 pnpm typecheck       # the server and the app
-pnpm lint            # the app
+pnpm lint            # ESLint: the server, the app, the guide, the engine and the scripts
 pnpm test            # node:test: the release kit is current, and the server tests
 pnpm test:ember      # the app tests, in headless Chrome
 ```

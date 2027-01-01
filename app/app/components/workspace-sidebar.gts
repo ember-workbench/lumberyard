@@ -79,6 +79,7 @@ export default class WorkspaceSidebar extends Component {
   }
 
   <template>
+    {{! eslint-disable-next-line ember/template-no-invalid-interactive -- the click comes up from a link, which has the focus and the keys }}
     <div
       class='kb-side'
       data-state={{if this.expanded 'open' 'closed'}}
