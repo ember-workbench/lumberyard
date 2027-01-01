@@ -8,7 +8,7 @@
     "publish.mjs": "80537559c561e666b74830c9af7a25df6da3840bf15cf9fa32473b4e5beb7a11",
     "registry.mjs": "58f9aeb894f7d65bfe098261add68f33c591779d62efc7ca5b30b5a9843edc4c",
     "release-kit.mjs": "c11ecb47ffbbfa2fb32105f9f1a8cfdcbf2418c91bb3cda2c71fd124af059d47",
-    "templates/release.yml": "1f2cdf2abac12c91e22618c2e22139e43769cf92b3153fac6bec3b73bae6583a",
+    "templates/release.yml": "113eaaa7251ccd40b96706efd974cc1f957d65ab71fd11c90728d0d771e4905b",
     "trust.mjs": "82ce0b7a370f5602961632dff3656a26f6ba000770abec085dca92a8e5c8c81b",
     "unpublished.mjs": "ddbdc4aa65b57c1d067831993f0fb54f4cc253a65c6d4d078e38284f0b194385"
   }
