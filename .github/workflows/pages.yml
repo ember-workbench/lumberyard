@@ -53,7 +53,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm guide:build
       # The stories, the demo and the knowledge base bundle:
-      # `npx -y @skillsaw/cli@0.5 publish tree --assets files --out docs/site/docs`.
+      # `npx -y @skillsaw/cli@0.31.0 publish tree --assets files --out docs/site/docs`.
       - run: pnpm site:build
       - run: pnpm site:check
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6

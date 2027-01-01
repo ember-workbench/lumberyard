@@ -15,10 +15,15 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-1",
         "NFR-1"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Tenant tables and row-level security"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-10": {
@@ -31,10 +36,15 @@
         "WI-9"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-7",
         "NFR-4"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Rebuild from the Claude record"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-11": {
@@ -44,9 +54,14 @@
         "WI-9"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-8"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Publish a note to Claude"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-12": {
@@ -61,9 +76,14 @@
         "WI-3"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-10"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The link package @ember-workbench/links"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-13": {
@@ -77,9 +97,14 @@
         "WI-16"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-11"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The Linked panel"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-14": {
@@ -91,9 +116,14 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-16"
       ],
+      "state": null,
+      "team": "Benchdog",
       "title": "Hosted Benchdog with tenants"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-15": {
@@ -108,9 +138,14 @@
         "WI-3"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-16"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Lumberyard flags from hosted Benchdog"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-16": {
@@ -125,10 +160,15 @@
         "WI-12"
       ],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-10",
         "FR-11"
       ],
+      "state": null,
+      "team": "Kiln",
       "title": "Kiln tenant URLs and links"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-17": {
@@ -138,10 +178,15 @@
         "WI-3"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-12",
         "NFR-7"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The Electron build of Lumberyard"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-18": {
@@ -154,10 +199,15 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-13",
         "NFR-5"
       ],
+      "state": null,
+      "team": "Dovetail",
       "title": "A read cache in Dovetail"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-19": {
@@ -173,10 +223,15 @@
         "WI-18"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-13",
         "NFR-5"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Offline prefetch of a tenant"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-2": {
@@ -191,10 +246,15 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-1",
         "FR-2"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Install webhook of the Lumberyard GitHub App"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-20": {
@@ -204,9 +264,14 @@
         "WI-17"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-14"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Local repo files"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-21": {
@@ -221,11 +286,16 @@
         "WI-9"
       ],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-15",
         "FR-17",
         "NFR-2"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Claude Code in the desktop app"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-22": {
@@ -237,9 +307,14 @@
         "WI-18"
       ],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-18"
       ],
+      "state": null,
+      "team": "Kiln",
       "title": "Kiln offline"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-3": {
@@ -257,11 +332,16 @@
         "WI-2"
       ],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-2",
         "FR-3",
         "FR-10"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Sign-in, roles and tenant URLs"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-4": {
@@ -275,9 +355,14 @@
         "WI-2"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-4"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "An index for each tenant"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-5": {
@@ -294,9 +379,14 @@
         "WI-4"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "NFR-6"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Deploy and load test"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-6": {
@@ -310,11 +400,16 @@
         "WI-4"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-5",
         "FR-9",
         "NFR-3"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Notify API and tenant tokens"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-7": {
@@ -328,9 +423,14 @@
         "WI-6"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-5"
       ],
+      "state": null,
+      "team": "Skillsaw",
       "title": "skillsaw lumberyard notify"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-8": {
@@ -346,9 +446,14 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-6"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Sync API, versions and history"
     },
     "prd/2026-12-06-lumberyard-for-teams#WI-9": {
@@ -364,10 +469,15 @@
         "WI-8"
       ],
       "issue": null,
+      "max": null,
+      "median": 4,
+      "min": null,
       "reqs": [
         "FR-6",
         "NFR-2"
       ],
+      "state": null,
+      "team": "Skillsaw",
       "title": "The lumberyard skill and the scheduled task"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-1": {
@@ -375,11 +485,16 @@
       "decisions": [],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-1",
         "FR-7",
         "NFR-1"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Livery tokens, LayoutService and the flag"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-2": {
@@ -392,11 +507,16 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-2",
         "FR-7",
         "NFR-2"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Workspace sidebar in place of the bar"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-3": {
@@ -406,11 +526,16 @@
         "WI-2"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-3",
         "FR-4",
         "FR-8"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Page tree in the sidebar, with sticky headers"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-4": {
@@ -422,9 +547,14 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-5"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Page toolbar"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-5": {
@@ -436,10 +566,15 @@
         "WI-4"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-6",
         "FR-9"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Inspector with Comments, Outline and Details"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-6": {
@@ -450,9 +585,14 @@
         "WI-5"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "NFR-3"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Drawers below 768px and the demo fixtures"
     },
     "prd/2026-12-07-lumberyard-viewer-redesign#WI-7": {
@@ -462,25 +602,39 @@
         "WI-6"
       ],
       "issue": null,
+      "max": null,
+      "median": 1,
+      "min": null,
       "reqs": [
         "FR-1"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Remove the old layout and the flag"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-1": {
       "adrs": [],
-      "decisions": [],
+      "decisions": [
+        "DEC-7"
+      ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-1",
         "FR-7",
         "NFR-1"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Livery tokens, LayoutService and the flag"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-10": {
-      "adrs": [],
+      "adrs": [
+        "adr/0009-team-logos-in-postgres-and-svg-checks"
+      ],
       "decisions": [
         "DEC-5",
         "DEC-6"
@@ -489,11 +643,16 @@
         "WI-9"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-14",
         "NFR-5",
         "NFR-6"
       ],
+      "state": null,
+      "team": "Backend",
       "title": "Logo check, upload and serve"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-11": {
@@ -506,15 +665,22 @@
         "WI-2"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-16",
         "FR-17",
         "FR-18"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Apply the livery to the workspace and the pages"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-12": {
-      "adrs": [],
+      "adrs": [
+        "adr/0009-team-logos-in-postgres-and-svg-checks"
+      ],
       "decisions": [
         "DEC-5"
       ],
@@ -524,12 +690,17 @@
         "WI-11"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-12",
         "FR-13",
         "FR-14",
         "NFR-4"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Team livery settings screen"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-13": {
@@ -541,26 +712,37 @@
         "WI-12"
       ],
       "issue": null,
+      "max": null,
+      "median": 1,
+      "min": null,
       "reqs": [
         "FR-10"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Guide page and the flag removal"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-2": {
       "adrs": [],
       "decisions": [
         "DEC-1",
+        "DEC-7",
         "DEC-4"
       ],
       "depends": [
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-2",
         "FR-7",
         "NFR-2"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Workspace sidebar in place of the bar"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-3": {
@@ -570,11 +752,16 @@
         "WI-2"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-3",
         "FR-4",
         "FR-8"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Page tree in the sidebar, with sticky headers"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-4": {
@@ -586,9 +773,14 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-5"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Page toolbar"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-5": {
@@ -600,10 +792,15 @@
         "WI-4"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-6",
         "FR-9"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Inspector with Comments, Outline and Details"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-6": {
@@ -614,9 +811,14 @@
         "WI-5"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "NFR-3"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Drawers below 768px and the demo fixtures"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-7": {
@@ -626,9 +828,14 @@
         "WI-6"
       ],
       "issue": null,
+      "max": null,
+      "median": 1,
+      "min": null,
       "reqs": [
         "FR-1"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Remove the old layout and the flag"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-8": {
@@ -638,10 +845,15 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-11",
         "FR-15"
       ],
+      "state": null,
+      "team": "Backend",
       "title": "Read the repo livery and resolve the effective livery"
     },
     "prd/2026-12-07-reskin-and-team-livery#WI-9": {
@@ -653,11 +865,16 @@
         "WI-8"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-10",
         "FR-12",
         "FR-13"
       ],
+      "state": null,
+      "team": "Backend",
       "title": "tenant_livery table, save and delete"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-1": {
@@ -668,10 +885,15 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-1",
         "NFR-2"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The record setting and the record gate"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-10": {
@@ -682,10 +904,15 @@
         "WI-9"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-8",
         "FR-9"
       ],
+      "state": null,
+      "team": "Kiln",
       "title": "Kiln guide and marketing site: the same modes"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-11": {
@@ -697,11 +924,16 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 8,
+      "min": null,
       "reqs": [
         "FR-10",
         "FR-11",
         "NFR-5"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Team databases on the hosted server: the URL form"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-12": {
@@ -713,9 +945,14 @@
         "WI-11"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-10"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The Neon login"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-13": {
@@ -727,9 +964,14 @@
         "WI-11"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-10"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The Supabase login"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-14": {
@@ -740,9 +982,14 @@
         "WI-13"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-8"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Guide page \"Bring your own Postgres\", with screenshots"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-2": {
@@ -754,9 +1001,14 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-2"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The storage dialog and the PATCH route"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-3": {
@@ -768,11 +1020,16 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-3",
         "NFR-3",
         "NFR-4"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The Lumberyard Docker image"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-4": {
@@ -787,10 +1044,15 @@
         "WI-6"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-4",
         "NFR-1"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The shared Compose file and its e2e test"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-5": {
@@ -800,9 +1062,14 @@
         "WI-4"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-5"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "The self-hosting guide page"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-6": {
@@ -810,9 +1077,14 @@
       "decisions": [],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-7"
       ],
+      "state": null,
+      "team": "Kiln",
       "title": "The Kiln image reads KILN_RECORD"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-7": {
@@ -822,9 +1094,14 @@
         "WI-6"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-6"
       ],
+      "state": null,
+      "team": "Kiln",
       "title": "A server URL in the Kiln PWA and the Electron apps"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-8": {
@@ -835,9 +1112,14 @@
         "WI-5"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-8"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Lumberyard guide: the modes"
     },
     "prd/2026-12-07-storage-and-hosting-modes#WI-9": {
@@ -847,9 +1129,14 @@
         "WI-8"
       ],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-9"
       ],
+      "state": null,
+      "team": "Lumberyard",
       "title": "Lumberyard marketing site: modes and Docker"
     },
     "prd/2026-12-07-team-livery#WI-1": {
@@ -859,10 +1146,15 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 2,
+      "min": null,
       "reqs": [
         "FR-2",
         "FR-6"
       ],
+      "state": null,
+      "team": "Backend",
       "title": "Read the repo livery and resolve the effective livery"
     },
     "prd/2026-12-07-team-livery#WI-2": {
@@ -874,11 +1166,16 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-1",
         "FR-3",
         "FR-4"
       ],
+      "state": null,
+      "team": "Backend",
       "title": "tenant_livery table, save and delete"
     },
     "prd/2026-12-07-team-livery#WI-3": {
@@ -889,11 +1186,16 @@
       ],
       "depends": [],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-5",
         "NFR-2",
         "NFR-3"
       ],
+      "state": null,
+      "team": "Backend",
       "title": "Logo check, upload and serve"
     },
     "prd/2026-12-07-team-livery#WI-4": {
@@ -905,11 +1207,16 @@
         "WI-1"
       ],
       "issue": null,
+      "max": null,
+      "median": 3,
+      "min": null,
       "reqs": [
         "FR-7",
         "FR-8",
         "FR-9"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Apply the livery to the workspace and the pages"
     },
     "prd/2026-12-07-team-livery#WI-5": {
@@ -923,12 +1230,17 @@
         "WI-4"
       ],
       "issue": null,
+      "max": null,
+      "median": 5,
+      "min": null,
       "reqs": [
         "FR-3",
         "FR-4",
         "FR-5",
         "NFR-1"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Team livery settings screen"
     },
     "prd/2026-12-07-team-livery#WI-6": {
@@ -940,9 +1252,14 @@
         "WI-5"
       ],
       "issue": null,
+      "max": null,
+      "median": 1,
+      "min": null,
       "reqs": [
         "FR-1"
       ],
+      "state": null,
+      "team": "Frontend",
       "title": "Guide page and the flag removal"
     }
   },
@@ -1003,6 +1320,27 @@
       "title": "Lumberyard and Kiln Give Four Storage Modes, and a Team Can Bring Its Own Postgres or Its Own Server",
       "tracker": null
     },
+    "adr/0009-team-logos-in-postgres-and-svg-checks": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0009-team-logos-in-postgres-and-svg-checks/index.html",
+      "title": "Team Logos Are Stored in Postgres and SVGs Are Checked",
+      "tracker": null
+    },
+    "adr/0010-github-org-team-roles": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0010-github-org-team-roles/index.html",
+      "title": "Lumberyard Takes Roles from GitHub Org Teams",
+      "tracker": null
+    },
+    "adr/0011-files-in-lumberyard": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0011-files-in-lumberyard/index.html",
+      "title": "Lumberyard Keeps the Files of a Team",
+      "tracker": null
+    },
     "prd/2026-12-06-lumberyard-for-teams": {
       "kind": "prd",
       "onePager": null,
@@ -1040,5 +1378,5 @@
     }
   },
   "tracker": null,
-  "version": 1
+  "version": 3
 }
