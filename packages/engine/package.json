@@ -1,6 +1,6 @@
 {
   "name": "@lumberyard-ts/engine",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Lumberyard as an Ember engine: the live knowledge base, mounted in a route of a host app.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

@@ -1,5 +1,11 @@
 # @lumberyard-ts/engine
 
+## 0.2.1
+
+### Patch Changes
+
+- 8fef196: The alternative text of the logo in the livery settings does not say "logo" again: it is "Current brand of the team".
+
 ## 0.2.0
 
 ### Minor Changes
