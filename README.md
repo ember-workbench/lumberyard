@@ -37,7 +37,7 @@ history came here with it.
 
 ## Release
 
-Releases use the Ember Workbench release kit (`scripts/release-kit/`). Each publish uses
+Releases use the Ember Workbench release kit (`.github/workflows/release.yml`). Each publish uses
 OIDC trusted publishing. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

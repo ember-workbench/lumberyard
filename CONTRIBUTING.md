@@ -24,18 +24,21 @@ serves `docs/site` at `/lumberyard/`, and checks that a comment of Ana shows in 
 
 ## Release
 
-`release.yml` comes from the Ember Workbench release kit. Do not edit it. Change
-`release-kit.json`, then run `node scripts/release-kit/release-kit.mjs`.
+The [release kit](https://github.com/ember-workbench/release-kit) manages releases through `.github/workflows/release.yml`.
+Each push to `main` starts Changesets and CI in parallel.
+Changesets opens a draft version PR when changesets are pending. Updates preserve its draft or ready state.
 
-1. Add a changeset to each PR that changes a package: `pnpm changeset`.
-2. A push to `main` opens or updates the "chore: version packages" PR. Merge it to bump the
-   versions.
-3. Push a tag of the new version. `release.yml` publishes each version that npm does not have,
-   through OIDC, and makes the GitHub release:
+1. Add a changeset with `pnpm changeset` for each change to a published package.
+2. Review the proposed versions and changelogs in the version PR.
+3. Select **Ready for review** to run product tests. All draft PRs skip these tests.
+4. Merge the version PR after the checks pass.
 
-   ```bash
-   git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
-   ```
+After CI passes on the merge commit, the release App verifies the version changes and creates the tag.
+The tag starts automatic publication. You can ignore the generic Changesets suggestion to publish manually.
+The npm job uses trusted publishing with provenance and skips published versions.
+The optional `NPM_TOKEN` supports packages without trusted publishing.
+
+For the local tools, install dependencies in an adjacent `release-kit` checkout with `npm ci`.
 
 ### A new package
 
@@ -43,10 +46,10 @@ npm cannot set trust on a name that does not exist. For each new `@lumberyard-ts
 on your laptop (npm 11.15.0 or later, your npm login and 2FA):
 
 ```bash
-node scripts/release-kit/claim.mjs @lumberyard-ts/<name>         # dry run
-node scripts/release-kit/claim.mjs @lumberyard-ts/<name> --yes   # claim the name, set trust
+node ../release-kit/tools/claim.mjs @lumberyard-ts/<name>         # dry run
+node ../release-kit/tools/claim.mjs @lumberyard-ts/<name> --yes   # claim the name, set trust
 ```
 
 The trusted publisher is the repository `ember-workbench/lumberyard` and the workflow `release.yml`.
-To add PyPI or RubyGems.org, add `pypi` or `rubygems` to `release-kit.json`, and add a pending
+To add PyPI or RubyGems.org, add the build and upload jobs to `.github/workflows/release.yml`, and add a pending
 trusted publisher on the registry with the same repository and workflow.
