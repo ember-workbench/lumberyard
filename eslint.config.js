@@ -25,8 +25,7 @@ export default ts.config(
       '*/public/',
       // The built site, its guide and its stories.
       'docs/',
-      // The Workbench release kit and the shared footer: copies, written by their scripts.
-      'scripts/release-kit/',
+      // The shared footer is a generated copy.
       'scripts/workbench-footer/',
       'docs-app/app/components/workbench-{footer,header}.gts',
     ],
